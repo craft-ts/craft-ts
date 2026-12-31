@@ -73,6 +73,7 @@ const { TodoStore } = craftService(
 
 - Two exposed primitives cannot share a name: the service throws when it is
   created.
+- A service accessor is a function, so avoid the names a function already has: through `TodoStore.<name>`, a member named `name`, `length`, `caller`, `arguments`, `prototype`, `constructor`, `apply`, `bind`, `toString`, `valueOf`, `toLocaleString`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__`, `__lookupSetter__`, `then` or `OmitInputs` is not reachable. `yield* TodoStore()` still reads it.
 
 A `return` is a type error, and an error at runtime. The
 `craft-ts/no-craft-service-return` lint rule reports it, and fixes the simple
@@ -271,6 +272,17 @@ context, and `function` for reusable per-call logic — see
 [start call](/guide/routing/setup) reports it at compile time when the service is
 reached from a route, a screen or the root component. Outside of those, it fails
 at runtime.
+
+**Delegating to an `any` value.** A `yield*` of an `any` value types every yield
+of the generator `any`: the services read beside it are lost and no provider is
+asked for them. A `Generator<any, …>` annotation does the same without any
+`yield*`. It is refused with `ERROR_untyped_yield`, on `craftComponent`
+for a template, and on `assertExhaustiveRouteExceptions` for `canActivate`,
+`canMatch`, `holdUntil` and `redirectTo`. Type the value delegated to, or what the
+annotation yields. One limit:
+the callers of a function generic over what a template yields
+(`load: () => Generator<Y, void, unknown>` delegated to inside `craftComponent`)
+are not checked, because the type is not known where the template is declared.
 
 **Exposing the whole world.** What a service yields is its API. Keep what
 consumers do not need in `craftPrivate(...)`; consumers that need more can

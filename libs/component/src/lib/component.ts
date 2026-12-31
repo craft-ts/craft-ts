@@ -25,6 +25,7 @@ import {
   type TemplateAsyncSources,
   type TemplateSettledExceptions,
   type ValidComponentFactoryInputs,
+  type ValidFactoryYields,
 } from './types';
 import type {
   ComponentNode,
@@ -360,7 +361,8 @@ export function craftComponent<
     ValidPendingSources<NoInfer<Template>> &
     ValidSettledExceptions<NoInfer<Template>> &
     ValidAsyncSlots<NoInfer<Template>> &
-    ValidHeadingNeed<NoInfer<Template>>,
+    ValidHeadingNeed<NoInfer<Template>> &
+    ValidFactoryYields<NoInfer<Template>>,
 ): ComponentOf<Name, EmptyComponentMeta, Template> {
   return createCraftComponent<Name, EmptyComponentMeta, Template>({
     name,

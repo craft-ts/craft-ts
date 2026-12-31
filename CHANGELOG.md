@@ -2,6 +2,28 @@
 
 ### ⚠️ Breaking changes
 
+- **core, component: a `yield*` of an `any` value is refused.** It typed every
+  yield `any`, so no provider was asked for the services read beside it. The
+  error is `ERROR_untyped_yield`: on `craftComponent` for a template, on
+  `assertExhaustiveRouteExceptions` for `canActivate`, `canMatch`, `holdUntil`
+  and `redirectTo`. A generator annotated `Generator<any, …>` is refused too.
+  Type the value delegated to, or what the annotation yields.
+
+  ```ts
+  // before: compiles, and nobody asks for the provider of A
+  craftComponent('Page', function* () {
+    yield* A();
+    yield* legacy.load(); // legacy: any
+    return p('ok');
+  });
+
+  // after: the declaration of `legacy.load` says what it yields
+  // load: () => Generator<never, void, unknown>
+  ```
+
+  A generic helper still compiles. The callers of a helper generic over what a
+  template yields are not checked: an `any` passed to it is not reported.
+
 - **core: reading a member through its service keeps the obligations of its
   source.** A `craftComputed` of a service, or a generator binding, that read a
   derived value as `yield* View.rows()` compiled without any `asyncStateNode` or
@@ -89,6 +111,34 @@
   });
   ```
 
+- **router: a `redirectTo` that lets an exception out is refused.** No handler
+  runs for a redirect, so the navigation does nothing and draws nothing: the
+  exception only reaches `CraftGlobalError()`.
+  `assertExhaustiveRouteExceptions` now reports `redirectToRaises`. Catch the
+  code inside the redirect.
+
+  An assertion inside a generic function compiles, including one over what a
+  guard yields, which was refused before. The routes that are not known there are
+  not checked, neither there nor at the callers; the others still are.
+
+  ```ts
+  // before: compiles, stays on the previous page when the user is not found
+  redirectTo: function* () {
+    return (yield* Profile.user.settledValue()).isAdmin ? '/admin' : '/home';
+  },
+
+  // after
+  redirectTo: function* () {
+    return yield* craftGen(function* () {
+      return (yield* Profile.user.settledValue()).isAdmin ? '/admin' : '/home';
+    })().pipe(
+      catchTag('NOT_FOUND', function* () {
+        return '/login';
+      }),
+    );
+  },
+  ```
+
 - **core: effects created in the same turn as a `state` run in the order they
   have when created later.** Creating a named state read its value once, to
   name its members. Until the end of that turn, the effects that read the value
@@ -111,6 +161,26 @@
 
 ### 🩹 Fixes
 
+- **router: a `redirectTo` that reads a source still loading no longer leaves an
+  unhandled `CraftNotSettled` rejection**, when the read comes before any
+  `await`: the redirection runs again once the source settles, as before. After
+  an `await` it does not run again, as before, and the error handler of the
+  router now says so, with the route and the source. It also reports a read made
+  in another `async` function called before any `await`, although that one does run
+  again. Wait for the source first:
+  `yield* craftUntilSettled(yield* Profile.user())`.
+- **router: an exception that leaves a `redirectTo` is published as the global
+  error.** The navigation did nothing and said nothing. It still does not move,
+  and `CraftGlobalError` now holds the exception, as for a guard without handler.
+- **core: a service member named `call` is reached through its service.**
+  `yield* Level.call()` type-checked and returned what the accessor function
+  itself answers, without any error. So `Level.call(null)` on a service without
+  a `call` member no longer calls the accessor natively: it reads a member that
+  is not there. `inject.call` stays the method of a function, and is now typed
+  so: `META.inject.call()` promised the member and gave the whole service. The
+  names of `Object.prototype` (`valueOf`, `hasOwnProperty`, …) stay native: a
+  member bearing one is not reached through `Level.<name>`, although the types
+  announce it. Read it from `yield* Level()`.
 - **core: an async derived value exposed under another name can be read.**
   `craftExpose('total', count)` in the insertion of a `state` or a `query` typed
   the member `never` for `yield* s.total()`.

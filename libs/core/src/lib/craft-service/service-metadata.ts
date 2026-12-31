@@ -122,6 +122,18 @@ export function isReservedShortcutProperty(property: string): boolean {
   );
 }
 
+/**
+ * Every member a function answers to stays its own, except `call`: the one name
+ * a service is likely to give a member. The language reads the others itself
+ * (conversion, comparison), so they stay native.
+ */
+export function isAccessorOwnProperty(
+  accessor: object,
+  property: string,
+): boolean {
+  return property === 'then' || (property in accessor && property !== 'call');
+}
+
 /** Members a generator keeps for itself; every other name continues the chain. */
 export function isReservedGeneratorProperty(property: string): boolean {
   return (

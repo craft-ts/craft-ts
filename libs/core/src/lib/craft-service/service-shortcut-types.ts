@@ -1113,7 +1113,7 @@ type InjectPropertyShortcuts<
   ? {
       [Key in Exclude<
         OutputDependencyKeys<Output>,
-        Exclude<keyof Function, 'call'> | 'then'
+        keyof Function | 'then'
       >]: InjectPropertyShortcut<Scope, Inputs, Output, Metadata, Key>;
     }
   : {};
@@ -1140,7 +1140,7 @@ type OmitInputsInjectShortcuts<
   ? {
       [Key in Exclude<
         OutputDependencyKeys<Output>,
-        Exclude<keyof Function, 'call'> | 'then'
+        keyof Function | 'then'
       >]: OmitInputsInjectPropertyShortcut<
         Scope,
         Inputs,

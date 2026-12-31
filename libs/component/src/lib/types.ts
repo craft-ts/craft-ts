@@ -512,6 +512,35 @@ export type FactoryYielded<Factory extends ComponentFactory> =
     ? Yielded
     : never;
 
+/**
+ * A `yield*` of an `any` value types every yield of the template `any`: the
+ * services read beside it are lost, and the route check asks for no provider.
+ */
+export type ValidFactoryYields<Factory> = Factory extends (
+  ...args: never[]
+) => infer Result
+  ? // A template that only throws returns `never`: nothing to distribute over.
+    [Result] extends [never]
+    ? unknown
+    : 0 extends 1 & Result
+      ? unknown
+      : Result extends Generator<infer Yielded, unknown, never>
+        ? // Double test: while `Yielded` is a type parameter, TypeScript drops
+          // the refusal branch of `… extends never`, so a generic helper
+          // compiles. A single `0 extends 1 & Yielded ? message : unknown`
+          // refuses it.
+          (
+            [0 extends 1 & Yielded ? true : never] extends [never]
+              ? true
+              : never
+          ) extends never
+          ? {
+              readonly ERROR_untyped_yield: 'This generator yields `any` (a `yield*` of an `any` value, or a `Generator<any, …>` annotation), which hides the services it needs, so their providers are never asked for. Type the value delegated to, or what the annotation yields.';
+            }
+          : unknown
+        : unknown
+  : unknown;
+
 /** A component template may be a direct renderer or generator adapter. */
 export type ComponentTemplate<
   Output extends CraftNodeChildren = CraftNodeChildren,

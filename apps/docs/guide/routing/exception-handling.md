@@ -237,6 +237,23 @@ assertExhaustiveRouteExceptions(demoRoutes);
 A missing code (e.g. the query behind `holdUntil` can raise `USER_DISABLED` but no handler) **and** an extra code (a
 handler for a code nothing can produce) are both type errors, naming the offending route + codes.
 
+No handler runs for a `redirectTo`: an exception that leaves it cancels the navigation and only
+reaches the [global error](./global-error-component.md). The same assertion refuses it
+(`redirectToRaises`), so answer it inside the redirect:
+
+```ts
+redirectTo: function* () {
+  return yield* craftGen(function* () {
+    const user = yield* Profile.user.settledValue();
+    return user.isAdmin ? '/admin' : '/home';
+  })().pipe(
+    catchTag('NOT_FOUND', function* () {
+      return '/login';
+    }),
+  );
+},
+```
+
 ## Pitfalls
 
 **`HttpError` appears or disappears depending on the `craftUntilSettled` form.**
@@ -259,6 +276,22 @@ Declared business exceptions remain routable in both forms.
 the handler is declared under. With one (`craftExceptionHandler<E>(…)`),
 TypeScript cannot infer what the handler returns, so the application refuses to
 start and names the handler to correct.
+
+**A `redirectTo` does not wait for a source read after an `await`.** Before any
+`await`, reading a source still loading is enough: the function runs again, from
+its first line, once the source settles. After an `await`, nothing tracks the
+read: the page stays, and the error handler of the router names the route and the
+source. It also does when the read sits in another `async` function, called before
+any `await`, although the redirection then runs again. Wait for the source instead
+of reading it:
+
+```ts
+redirectTo: function* () {
+  yield* craftUntilSettled(CraftHttpClient.post(/* … */));
+  const user = yield* craftUntilSettled(yield* Profile.user());
+  return user.isAdmin ? '/admin' : '/home';
+},
+```
 
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.

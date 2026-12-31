@@ -89,6 +89,7 @@ import {
   readShortcutMember,
   isShortcutMethod,
   isReservedShortcutProperty,
+  isAccessorOwnProperty,
   isReservedGeneratorProperty,
   createServiceRequirement,
   createServiceMetaData,
@@ -403,7 +404,9 @@ function createInjectHelper(
         return Reflect.get(target, property, receiver);
       }
 
-      if (property === 'then' || property in target) {
+      // `inject` is synchronous: its `call` stays the one of a function, whose
+      // first argument is a `thisArg` and not the inputs.
+      if (property === 'call' || isAccessorOwnProperty(target, property)) {
         return Reflect.get(target, property, receiver);
       }
 
@@ -763,7 +766,7 @@ function createHelper(
         return Reflect.get(target, property, receiver);
       }
 
-      if (property === 'then' || property in target) {
+      if (isAccessorOwnProperty(target, property)) {
         return Reflect.get(target, property, receiver);
       }
 
