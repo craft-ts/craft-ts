@@ -571,6 +571,27 @@ describe('ɵcraftRunAgainIfReached', () => {
     expect([seen, value()]).toEqual([[0, 1, 2], 2]);
   });
 
+  it('keeps the effect it creates when the run it asked for makes another one fail', () => {
+    const poison = craftSignal(false);
+    const value = craftSignal(0);
+    let runs = 0;
+    ɵcraftDetachedEffect(() => {
+      if (poison()) throw new Error('boom');
+    });
+
+    expect(() =>
+      ɵcraftDetachedEffect(() => {
+        ɵcraftRunAgainIfReached();
+        runs++;
+        if (value() === 0) value.set(1);
+        else if (value() === 1) poison.set(true);
+      }),
+    ).toThrow('boom');
+    value.set(5);
+
+    expect(runs).toBe(3);
+  });
+
   /** Writes for ever what it reads, while `on`. */
   function endless(on: () => boolean) {
     const value = craftSignal(0);
