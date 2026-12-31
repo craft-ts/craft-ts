@@ -71,7 +71,10 @@
 
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
   unhandled `CraftNotSettled` rejection.** The redirection runs again once the
-  source settles, as before.
+  source settles, also when it is read after an `await`, where it used to stay
+  on the previous page for good. It runs again from its first line. A read that
+  gives no handle on its source (a query by identifier with no entry yet) cannot
+  be waited for after an `await`: the error handler of the router says so.
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
   and `CraftGlobalError` now holds the exception, as for a guard without handler.

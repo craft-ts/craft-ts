@@ -42,7 +42,8 @@ active exception, typed `AnyCraftException | null`; discriminate on `_tag`. When
 
 An exception that leaves a `redirectTo` is published there too: no handler answers for a
 redirection. The navigation does not move and no error component is drawn, so only a reader of
-`CraftGlobalError()` shows it.
+`CraftGlobalError()` shows it. It stays there after the next navigation, as for a guard, and the
+typed union of `injectCraftGlobalError()` does not contain it: keep a default branch.
 
 ## The registry (auto-maintained)
 
