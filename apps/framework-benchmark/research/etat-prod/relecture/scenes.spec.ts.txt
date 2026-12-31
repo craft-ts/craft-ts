@@ -1,0 +1,67 @@
+// @ts-nocheck
+// Scènes choisies, main contre la copie. Une sortie JSON par copie.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import * as C from '@craft-ts/core';
+import * as I from '@craft-ts/core/internal';
+import { DestroyRef, CraftInjector, runInCraftContext, inject, effect, CraftToken, computed } from './host/craft-compat';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+import { provideFnWrapper } from './fn-wrapper';
+import { injectHostName, HOST_TAG_LIST, provideHostName } from './host-tag';
+const { state, craftMethod, craftExpose, craftService, craftRegisterFor, craftSignal, withProviders, craftComputed, query, mutation, asyncProcess, craftStateMachine, withStateMachineHistory, withBackNavigation, source$, on$, transition, Console, craftUnique } = C;
+const u = C.craftUse; const o = {};
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e?.message ?? e).slice(0, 120); } };
+const tour = async (n = 6) => { for (let k = 0; k < n; k++) await new Promise((r) => setTimeout(r, 0)); };
+const enfant = (p, providers = []) => CraftInjector.create({ providers, parent: p });
+const sous = (i, f) => runInCraftContext(i, f);
+const bye = (l, n) => inject(DestroyRef).onDestroy(() => l.push(n));
+
+o.registre = () => { // craftRegisterFor : API publique, « currently alive »
+  const { Panier, providePanier } = craftService({ name: 'Panier', providedIn: 'toProvide' }, function* () { yield* state('total', 0, function* ({ update }) { yield* craftMethod('plus', () => update((v) => v + 1)); }); });
+  const { RegisterForPanier, provideRegisterForPanier } = craftRegisterFor('Panier', Panier);
+  const r = CraftInjector.create({ providers: [...provideRegisterForPanier(), providePanier()] });
+  const l = []; const vus = () => { const g = sous(r, () => u(RegisterForPanier())); const x = g(); return x === undefined ? 'undefined' : x.map((e) => e.hostName); };
+  const v1 = enfant(r), v2 = enfant(r);
+  const a = sous(v1, () => u(state('a', 0, function* () { yield* craftMethod('ajoute', function* () { const p = yield* Panier(); return yield* p.total.plus(); }); yield* craftMethod('lit', function* () { const p = yield* Panier(); return yield* p.total(); }); })));
+  const b = sous(v2, () => u(state('b', 0, function* () { yield* craftMethod('retire', function* () { const p = yield* Panier(); return yield* p.total.plus(); }); })));
+  l.push(['avant', vus()]); u(a.ajoute()); l.push(['a.ajoute', vus()]); u(a.lit()); l.push(['a.lit', vus()]); u(b.retire()); l.push(['b.retire', vus()]);
+  v1.destroy(); l.push(['vue 1 détruite', vus()]); l.push(['b marche encore', u(b.retire()), vus()]);
+  v2.destroy(); l.push(['vue 2 détruite', vus()]); return l; };
+
+o.registreTout = () => { // le « incrementAll » de la doc, sur ce registre
+  const { Compteur, provideCompteur } = craftService({ name: 'Compteur', providedIn: 'toProvide' }, function* () { yield* state('n', 0, function* ({ update }) { yield* craftMethod('plus', () => update((v) => v + 1)); }); });
+  const { RegisterForCompteur, provideRegisterForCompteur } = craftRegisterFor('Compteur', Compteur);
+  const r = CraftInjector.create({ providers: [...provideRegisterForCompteur(), provideCompteur()] });
+  return sous(r, () => { const m = u(craftMethod('m', function* () { return (yield* Compteur()).n; })); const q = u(craftMethod('q', function* () { return (yield* Compteur()).n; })); u(m()); u(q()); const n = u(Compteur()).n; const g = u(RegisterForCompteur()); for (const { ref } of g() ?? []) u(ref.n.plus()); return [g()?.length, u(n())]; }); };
+
+o.hote = () => { const l = []; const i = CraftInjector.create({ providers: [] });
+  sous(i, () => { const n = u(state('n', 0, function* () { yield* craftMethod('m', () => l.push(lu(injectHostName), inject(HOST_TAG_LIST))); })); lu(() => u(n.m())); });
+  const j = CraftInjector.create({ providers: [...provideHostName('page')] }); sous(j, () => { const n = u(state('n', 0, function* () { yield* craftMethod('m', () => l.push(lu(injectHostName), inject(HOST_TAG_LIST).map((t) => t.replace(/#\d+/, '')))); })); u(n.m()); }); return l; };
+
+o.enveloppe = () => { // un enveloppeur de production qui nomme l'appel
+  const l = []; const i = CraftInjector.create({ providers: [provideFnWrapper('Warning: dependency injection here is not type-safe and may fail at runtime', function* (f, self, args) { l.push(injectHostName()); return yield* f.apply(self, args); })] });
+  return lu(() => sous(i, () => { const n = u(state('n', 0, function* ({ set }) { yield* craftMethod('m', (v) => set(v)); })); u(n.m(4)); return [l, u(n())]; })) + ' ' + JSON.stringify(l); };
+
+o.serviceEcrit = () => { const l = []; const { S, provideS } = craftService({ name: 'S', providedIn: 'toProvide' }, function* () { const c = lu(() => injectStateMethodRuntimeContext()); l.push(['fabrique', !!c && typeof c]); lu(() => c?.set?.(9)); yield* craftMethod('ecrit', () => { const d = lu(() => injectStateMethodRuntimeContext()); l.push(['méthode', !!d && typeof d]); d?.set?.(99); }); });
+  const i = CraftInjector.create({ providers: [] }); sous(i, () => { const n = u(state('n', 0, function* () { const s = yield* S(); yield* craftMethod('m', () => u(s.ecrit())); yield* craftExpose('f', () => { const c = injectStateMethodRuntimeContext(); return Object.keys(c).sort().join() + ' ' + typeof c.originalSource + ' ' + c.originalSource.length; }); }).pipe(withProviders(() => [provideS()]))); lu(() => u(n.m())); l.push(u(n()), lu(() => u(n.f()))); }); return l; };
+
+o.horsContexte = () => { const l = []; l.push(lu(() => { const n = state('n', 0); return typeof n; })); l.push(lu(() => u(u(state('n', 0))()))); l.push(lu(() => Object.keys(u(state('n', 0, function* () {}))))); return l; };
+o.injecteurMort = () => { const l = []; const i = CraftInjector.create({ providers: [] }); sous(i, () => { i.destroy(); l.push(lu(() => u(u(state('a', 5))()))); const s = craftSignal(1); l.push(lu(() => { const n = u(state('b', s.asReadonly())); s.set(2); return u(n()); })); l.push(lu(() => { const n = u(state('c', 0, function* ({ set }) { yield* craftMethod('m', (v) => set(v)); })); u(n.m(3)); return u(n()); })); }); return l; };
+o.dansOnDestroy = () => { const l = []; const r = CraftInjector.create({ providers: [] }); const i = enfant(r); const s = craftSignal(1); sous(i, () => inject(DestroyRef).onDestroy(() => { l.push(lu(() => sous(i, () => u(u(state('a', 5))())))); l.push(lu(() => sous(r, () => { const n = u(state('b', s.asReadonly(), function* ({ set }) { yield* craftMethod('m', (v) => set(v)); })); u(n.m(8)); s.set(4); return u(n()); }))); })); i.destroy(); return l; };
+o.dansEffet = () => { const l = []; const r = CraftInjector.create({ providers: [] }); const s = craftSignal(1); let n; sous(r, () => effect(() => { const v = s(); n = u(state('d', () => 0, function* ({ set }) { yield* craftMethod('m', (x) => set(x)); })); const p = u(state('p', v)); l.push(u(p())); })); s.set(2); s.set(3); const c = sous(r, () => computed(() => { const v = s(); const q = u(state('q', v * 2)); return u(q()); })); l.push(lu(() => c())); s.set(4); l.push(lu(() => c()), lu(() => c())); return l; };
+o.asyncTard = async () => { const l = []; const r = CraftInjector.create({ providers: [] }); let g; sous(r, () => { const s = u(state('s', 0, function* ({ set, state }) { yield* craftMethod('m', function* (v) { yield* set(v); return yield* state(); }); yield* craftMethod('as', async (v) => { await null; return lu(() => u(set(v))); }); })); g = s; effect(() => l.push(u(s()))); }); l.push(u(g.m(2))); l.push(await u(g.as(3))); r.destroy(); l.push(await u(g.as(5)), u(g())); return l; };
+
+o.requetes = async () => { const l = []; const r = CraftInjector.create({ providers: [] }); const id = craftSignal(1);
+  const x = sous(r, () => ({ q: u(query('q', { params: () => id(), loader: async ({ params }) => { l.push('charge' + params); return params * 10; } }, function* ({ set }) { bye(l, 'q.i'); yield* craftMethod('pose', (v) => { bye(l, 'q.pose'); set(v); }); yield* state('note', 0, function* ({ update }) { bye(l, 'q.note'); yield* craftMethod('plus', () => { bye(l, 'q.note.plus'); return update((v) => v + 1); }); }); })),
+    m: u(mutation('m', { method: (v) => v, loader: async ({ params }) => { l.push('mute' + params); if (params === 3) throw new Error('trois'); return params; } }, function* () { yield* craftMethod('k', () => bye(l, 'm.k')); })),
+    p: u(asyncProcess('p', { method: (v) => v, loader: async ({ params }) => params + 1 }, function* () { yield* craftMethod('k', () => bye(l, 'p.k')); })) }));
+  const v = (y) => lu(() => { const z = u(y.value()); return z; }); const st = (y) => lu(() => u(y.status()));
+  await tour(); l.push(v(x.q), st(x.q)); lu(() => u(x.q.pose(77))); l.push(v(x.q)); u(x.q.note.plus()); l.push(u(x.q.note())); id.set(2); await tour(); l.push(v(x.q), u(x.q.note()));
+  lu(() => u(x.m.mutate?.(2))); await tour(); l.push(v(x.m), st(x.m)); lu(() => u(x.m.mutate?.(3))); await tour(); l.push(st(x.m)); lu(() => u((x.p.method ?? x.p.call)?.(4))); await tour(); l.push(v(x.p), st(x.p), Object.keys(x.p).join()); lu(() => u(x.m.k())); lu(() => u(x.p.k())); r.destroy(); return l; };
+
+o.source = () => { const l = []; const r = CraftInjector.create({ providers: [] }); sous(r, () => { const n = u(state('n', 0, function* ({ update }) { const s = yield* source$('s$'); yield* on$(s, (v) => { l.push('on' + v); u(update((x) => x + v)); }); })); effect(() => l.push('n' + u(n()))); u(n.s$(2)); u(n.s$(2)); l.push(lu(() => Object.keys(n).join())); r.destroy(); lu(() => u(n.s$(5))); l.push(u(n())); }); return l; };
+o.journal = async () => { const l = []; const c = console.log; console.log = (...a) => l.push(a[0], JSON.stringify(a[1]?.from)); try { const r = CraftInjector.create({ providers: [] }); await sous(r, () => { const n = u(state('n', 0, function* () { yield* craftMethod('m', function* () { yield* Console.log('dit'); }); })); return lu(() => u(n.m())); }); } finally { console.log = c; } return l; };
+
+const machine = (options, contexte, r) => sous(r, () => u(craftStateMachine('m', function* () { yield* source$('edit$'); const z = yield* contexte(); return z; }, function* ({ context, transition }) { return { reading: { initial: true, on: transition('editing', function* ({ transit }) { yield* on$(context.edit$, () => transit()); }) }, editing: transition('reading', function* ({ transit }) { yield* on$(context.edit$, () => transit()); }) }; }, function* () { return { reading: {}, editing: {} }; }, withStateMachineHistory(options, withBackNavigation()))));
+globalThis.__machine = machine;
+it('scenes', async () => { const s = {}; for (const [k, f] of Object.entries(o)) { try { s[k] = await f(); } catch (e) { s[k] = 'LEVE ' + String(e?.stack ?? e).slice(0, 300); } } writeFileSync(process.env.SORTIE, JSON.stringify(s, (k, v) => v === undefined ? '__undef' : typeof v === 'function' ? 'fn' : v)); }, 60000);

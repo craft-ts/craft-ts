@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Sonde P1 : l'historique d'une machine lit les états par le registre. On relève
+// des valeurs, jamais des adresses, et l'on compare main à l'état de production.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext, inject } from './host/craft-compat';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftUse as u } from './craft-use';
+import { craftUnique } from './craft-unique';
+import {
+  provideStorageService,
+  SessionStorageService,
+} from './browser-boundaries';
+import { state } from './state';
+import { source$ } from './source$';
+import { on$ } from './on$';
+import { craftMethod } from './craft-method';
+import { insertDeepYieldable } from './reactive-read';
+import {
+  craftStateMachine,
+  initStateMachine,
+  transitionStep,
+} from './craft-state-machine';
+import {
+  withBackNavigation,
+  withStateMachineHistory,
+} from './craft-machine-history';
+
+const lu = (f) => {
+  try {
+    return f();
+  } catch (e) {
+    return 'ERR ' + String(e.message ?? e).slice(0, 120);
+  }
+};
+const mets = function* ({ set }) {
+  yield* craftMethod('to', (v) => set(v));
+};
+const machine = (nom, options, dedans) =>
+  u(
+    craftStateMachine(
+      nom,
+      function* () {
+        const edit$ = yield* source$('edit$');
+        const extra = dedans ? yield* dedans() : {};
+        return { edit$, ...extra };
+      },
+      function* (context, transit) {
+        return {
+          reading: transitionStep(function* () {
+            yield* initStateMachine(() => transit());
+            yield* on$(context.edit$, () => transit());
+          }),
+          editing: transitionStep(function* () {
+            yield* on$(context.edit$, () => transit());
+          }),
+        };
+      },
+      function* () {
+        return { reading: {}, editing: {} };
+      },
+      withStateMachineHistory(options, withBackNavigation()),
+    ),
+  );
+const photos = (m) => lu(() => u(m.history()).map((e) => e.snapshot));
+const valeurs = (m) => lu(() => u(m.history()).map((e) => Object.values(e.snapshot)));
+function banc(f) {
+  CraftTestBed.resetTestingModule();
+  CraftTestBed.configureTestingModule({
+    providers: [
+      provideStorageService(function* () {
+        return yield* SessionStorageService();
+      }),
+    ],
+  });
+  return lu(() => CraftTestBed.runInCraftContext(() => f(inject(CraftInjector))));
+}
+/** Écrire, avancer, écrire, revenir, relire. */
+function tour(m, ecritures, lectures) {
+  const l = [];
+  m.context.edit$.emit();
+  ecritures('1');
+  m.context.edit$.emit();
+  ecritures('2');
+  m.context.edit$.emit();
+  l.push(valeurs(m), lu(lectures));
+  lu(() => m.back()); lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.back()); lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.forward());
+  l.push(lu(lectures));
+  return l;
+}
+
+
+const imb = (nom, val) => u(state(nom, 0, function* () { const t = yield* state('texte', val, mets); yield* craftMethod('to', (v) => u(t.to(v))); yield* craftMethod('voir', () => u(t())); }));
+const deux = (recreer) => () => {
+  const r = []; let mi, gi, g, d; const ouvre = () => { gi = CraftInjector.create({ providers: [], parent: mi }); g = runInCraftContext(gi, () => imb('gauche', 'g-neuf')); };
+  const m = machine('m', {}, function* () { mi = inject(CraftInjector); ouvre(); d = runInCraftContext(CraftInjector.create({ providers: [], parent: mi }), () => imb('droite', 'd0')); return {}; });
+  u(g.to('g1')); u(d.to('d1')); m.context.edit$.emit();
+  gi.destroy(); if (recreer) ouvre(); u(d.to('d2')); m.context.edit$.emit();
+  const avant = [recreer ? u(g.voir()) : null, u(d.voir())]; lu(() => m.back()); lu(() => m.back());
+  return [r, avant, 'retour', recreer ? u(g.voir()) : null, u(d.voir())];
+};
+const cas = {
+  'temoin: deux imbriques, rien ne bouge': () => { const r = []; let g, d; const m = machine('m', {}, function* () { g = imb('gauche', 'g0'); d = imb('droite', 'd0'); return {}; }); u(g.to('g1')); u(d.to('d1')); m.context.edit$.emit(); u(g.to('g2')); u(d.to('d2')); m.context.edit$.emit(); lu(() => m.back()); lu(() => m.back()); return [r, u(g.voir()), u(d.voir())]; },
+  'panneau gauche ferme': deux(false),
+  'panneau gauche ferme puis rouvert': deux(true),
+};
+it('machine', () => { const o = {}; for (const [k, f] of Object.entries(cas)) o[k] = banc(f); writeFileSync(process.env.SORTIE, JSON.stringify(o)); });

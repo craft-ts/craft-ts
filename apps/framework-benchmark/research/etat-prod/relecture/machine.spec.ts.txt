@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Sonde P1 : l'historique d'une machine lit les états par le registre. On relève
+// des valeurs, jamais des adresses, et l'on compare main à l'état de production.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext, inject } from './host/craft-compat';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftUse as u } from './craft-use';
+import { craftUnique } from './craft-unique';
+import {
+  provideStorageService,
+  SessionStorageService,
+} from './browser-boundaries';
+import { state } from './state';
+import { source$ } from './source$';
+import { on$ } from './on$';
+import { craftMethod } from './craft-method';
+import { insertDeepYieldable } from './reactive-read';
+import {
+  craftStateMachine,
+  initStateMachine,
+  transitionStep,
+} from './craft-state-machine';
+import {
+  withBackNavigation,
+  withStateMachineHistory,
+} from './craft-machine-history';
+
+const lu = (f) => {
+  try {
+    return f();
+  } catch (e) {
+    return 'ERR ' + String(e.message ?? e).slice(0, 120);
+  }
+};
+const mets = function* ({ set }) {
+  yield* craftMethod('to', (v) => set(v));
+};
+const machine = (nom, options, dedans) =>
+  u(
+    craftStateMachine(
+      nom,
+      function* () {
+        const edit$ = yield* source$('edit$');
+        const extra = dedans ? yield* dedans() : {};
+        return { edit$, ...extra };
+      },
+      function* (context, transit) {
+        return {
+          reading: transitionStep(function* () {
+            yield* initStateMachine(() => transit());
+            yield* on$(context.edit$, () => transit());
+          }),
+          editing: transitionStep(function* () {
+            yield* on$(context.edit$, () => transit());
+          }),
+        };
+      },
+      function* () {
+        return { reading: {}, editing: {} };
+      },
+      withStateMachineHistory(options, withBackNavigation()),
+    ),
+  );
+const photos = (m) => lu(() => u(m.history()).map((e) => e.snapshot));
+const valeurs = (m) => lu(() => u(m.history()).map((e) => Object.values(e.snapshot)));
+function banc(f) {
+  CraftTestBed.resetTestingModule();
+  CraftTestBed.configureTestingModule({
+    providers: [
+      provideStorageService(function* () {
+        return yield* SessionStorageService();
+      }),
+    ],
+  });
+  return lu(() => CraftTestBed.runInCraftContext(() => f(inject(CraftInjector))));
+}
+/** Écrire, avancer, écrire, revenir, relire. */
+function tour(m, ecritures, lectures) {
+  const l = [];
+  m.context.edit$.emit();
+  ecritures('1');
+  m.context.edit$.emit();
+  ecritures('2');
+  m.context.edit$.emit();
+  l.push(valeurs(m), lu(lectures));
+  lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.forward());
+  l.push(lu(lectures));
+  return l;
+}
+
+const cas = {
+  'sous la machine, avec et sans insertion': () => {
+    const m = machine('m', {}, function* () {
+      const a = yield* state('a', 'a0', mets);
+      const b = yield* state('b', 'b0');
+      const d = yield* state('d', a);
+      return { a, b, d };
+    });
+    return tour(
+      m,
+      (s) => u(m.context.a.to('a' + s)),
+      () => [u(m.context.a()), u(m.context.b()), u(m.context.d())],
+    );
+  },
+  'état imbriqué dans une insertion': () => {
+    const m = machine('m', {}, function* () {
+      const a = yield* state('a', 'a0', function* () {
+        const p = yield* state('p', 'p0', mets);
+        yield* craftMethod('to', (v) => u(p.to(v)));
+        yield* craftMethod('voir', () => u(p()));
+      });
+      return { a };
+    });
+    return tour(
+      m,
+      (s) => u(m.context.a.to('p' + s)),
+      () => [u(m.context.a.voir())],
+    );
+  },
+  'include : état extérieur sans insertion, avec, et dérivé': () => {
+    const x = u(state('x', 'x0', mets));
+    const y = u(state('y', 'y0'));
+    const z = u(state('z', x, mets));
+    const m = machine('m', { include: [x, y, z] });
+    return tour(
+      m,
+      (s) => {
+        u(x.to('x' + s));
+        u(z.to('z' + s));
+      },
+      () => [u(x()), u(y()), u(z())],
+    );
+  },
+  'include deux fois le même état': () => {
+    const x = u(state('x', 'x0', mets));
+    const m = machine('m', { include: [x, x] });
+    return tour(
+      m,
+      (s) => u(x.to('x' + s)),
+      () => u(x()),
+    );
+  },
+  'include : racine deepYieldable': () => {
+    const x = u(state('x', { k: 'x0' }, mets, insertDeepYieldable()));
+    const m = machine('m', { include: [x] });
+    return tour(
+      m,
+      (s) => u(x.to({ k: 'x' + s })),
+      () => u(x()),
+    );
+  },
+  'include : état déjà détruit': (racine) => {
+    const enfant = CraftInjector.create({ providers: [], parent: racine });
+    const x = runInCraftContext(enfant, () => u(state('x', 'x0', mets)));
+    enfant.destroy();
+    const m = machine('m', { include: [x] });
+    m.context.edit$.emit();
+    return [valeurs(m), lu(() => u(x()))];
+  },
+  'include : état détruit après la création': (racine) => {
+    const enfant = CraftInjector.create({ providers: [], parent: racine });
+    const x = runInCraftContext(enfant, () => u(state('x', 'x0', mets)));
+    const m = machine('m', { include: [x] });
+    m.context.edit$.emit();
+    enfant.destroy();
+    m.context.edit$.emit();
+    return [valeurs(m), lu(() => m.back()) !== undefined, lu(() => u(x()))];
+  },
+  'deux machines sur un état partagé': () => {
+    const x = u(state('x', 'x0', mets));
+    const m = machine('m', { include: [x] });
+    const n = machine('n', { include: [x] });
+    u(x.to('x1'));
+    m.context.edit$.emit();
+    u(x.to('x2'));
+    n.context.edit$.emit();
+    lu(() => m.back());
+    return [valeurs(m), valeurs(n), u(x())];
+  },
+};
+
+it('machine', () => {
+  const o = {};
+  for (const [k, f] of Object.entries(cas)) o[k] = banc(f);
+  // Persistance : deux vies dans le même code.
+  sessionStorage.clear();
+  const options = () => ({ persist: craftUnique({ storeName: 's1', key: 'k' }) });
+  const vie = () => {
+    const m = machine('m', options(), function* () {
+      const a = yield* state('a', 'a0', mets);
+      const b = yield* state('b', 'b0', mets);
+      return { a, b };
+    });
+    return m;
+  };
+  o['persistance'] = [
+    banc(() => {
+      const m = vie();
+      u(m.context.a.to('a1'));
+      m.context.edit$.emit();
+      u(m.context.b.to('b1'));
+      m.context.edit$.emit();
+      return valeurs(m);
+    }),
+    banc(() => {
+      const m = vie();
+      const avant = [u(m.context.a()), u(m.context.b()), valeurs(m)];
+      lu(() => m.back());
+      lu(() => m.back());
+      return [avant, u(m.context.a()), u(m.context.b())];
+    }),
+  ];
+  writeFileSync(process.env.SORTIE, JSON.stringify(o));
+});

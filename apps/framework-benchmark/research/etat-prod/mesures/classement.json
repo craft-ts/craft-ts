@@ -1,0 +1,267 @@
+{
+  "total": 29,
+  "autreChose": 0,
+  "tests": [
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry addresses a primitive by its host chain and name",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry writes a value back through the address",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry notifies observers when a registered state value changes",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry Craft exceptions captures an invalid Date in an exception payload as \"Invalid Date\" and keeps the other primitives",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry captures and restores a snapshot",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry restores a replay snapshot when a unique primitive has a different instance ordinal",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry keeps two instances of the same host apart",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry leaves a singleton host unnumbered",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-primitive-registry.spec.ts",
+      "test": "craft primitive registry keeps a global service lazily defined under a host out of that host",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le registre : adresses, lecture, écriture, restauration",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "craft-state-machine.spec.ts",
+      "test": "craftStateMachine registers insertion methods so replay can invoke them by address",
+      "repasseAvec": "M",
+      "choseRetiree": "rejeu des méthodes",
+      "eprouve": "le rejeu appelle une méthode d’insertion par son adresse",
+      "repasseAussiAvec": ["M", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "dev-tools-hook.spec.ts",
+      "test": "the CraftTS DevTools page hook lists the live primitives with their owner chain and current value",
+      "repasseAvec": "RM",
+      "choseRetiree": "registre et rejeu",
+      "eprouve": "le crochet des outils liste les états et publie leurs changements",
+      "repasseAussiAvec": ["RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "dev-tools-hook.spec.ts",
+      "test": "the CraftTS DevTools page hook notifies a subscriber with the id of the primitive that changed",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le crochet des outils liste les états et publie leurs changements",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "insert-typed-pipes.spec.ts",
+      "test": "typed insertion pipes registers methods from every stateful primitive insertion for replay",
+      "repasseAvec": "M",
+      "choseRetiree": "rejeu des méthodes",
+      "eprouve": "les méthodes d’insertion sont inscrites au rejeu",
+      "repasseAussiAvec": ["M", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "named-primitive-work.spec.ts",
+      "test": "the work of creating a named primitive still finds a recorded value by its normalized address",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "une valeur rejouée ou hydratée retrouve son état par son adresse",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "core",
+      "fichier": "named-primitive-work.spec.ts",
+      "test": "the work of creating a named primitive still hands a hydrated value to the primitive it was read from",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "une valeur rejouée ou hydratée retrouve son état par son adresse",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "generic-component-runtime.spec.ts",
+      "test": "a generic component at run time gives its name to the devtools as the owner of its primitives",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "les outils voient le composant propriétaire d’un état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "server-render-node.spec.ts",
+      "test": "Craft server renderer without browser globals keeps the values of list rows, even a lone one, and sends the rest",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "le rendu serveur transfère les valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "Craft SSR and hydration renders deterministic HTML, CSS and a serializable state snapshot",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "Craft SSR and hydration keeps concurrent request state isolated",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows never gives the state of two rows to the rows that replaced them",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows never gives the state of one row to the rows that replaced them",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows sends no row value, and says so even for an identical list",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows takes nothing for content projected into a list row",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows still hands a primitive declared once its server value",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-hydration.spec.ts",
+      "test": "transferred values of repeated rows never shows a row the state of another one",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert et hydratation des valeurs d’état",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-route-snapshot.spec.ts",
+      "test": "SSR snapshot of a page under a route transfers the state of profile/:id",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert des valeurs d’état d’une page sous route",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-route-snapshot.spec.ts",
+      "test": "SSR snapshot of a page under a route transfers the state of tab/:id?",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert des valeurs d’état d’une page sous route",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "component",
+      "fichier": "ssr-route-snapshot.spec.ts",
+      "test": "SSR snapshot of a page under a route transfers the state of **",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "transfert des valeurs d’état d’une page sous route",
+      "repasseAussiAvec": ["R", "RM"]
+    },
+    {
+      "suite": "ssr",
+      "fichier": "server.spec.ts",
+      "test": "CraftTS SSR demo transfers the data the allowlist names",
+      "repasseAvec": "R",
+      "choseRetiree": "entrée de registre",
+      "eprouve": "la démo SSR transfère les données autorisées",
+      "repasseAussiAvec": ["R", "RM"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -1038,7 +1038,7 @@
+       },
+       configurable: true,
+     });
+-    if (ownInjector) {
++    if (isSignalState && ownInjector) {
+       // The registry watched every state, and that watch shows: an unread
+       // derived state follows its source (a value written on it is dropped when
+       // the source changes, a schema judges each value), and an effect writing

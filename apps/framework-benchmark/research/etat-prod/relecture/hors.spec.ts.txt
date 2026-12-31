@@ -1,0 +1,15 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Second passage : un etat cree HORS contexte d'injection (niveau module), nomme par include. Sans hydratation ni rejeu.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { state, craftMethod, craftSignal, craftStateMachine, withStateMachineHistory, withBackNavigation, source$, on$, craftUse as u } from '@craft-ts/core';
+import { CraftInjector, runInCraftContext, effect } from './host/craft-compat';
+import { initStateMachine, transitionStep } from './craft-state-machine';
+import { provideStorageService, SessionStorageService } from './browser-boundaries';
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e?.message ?? e).slice(0, 120); } };
+const src = craftSignal('0'); const partage = lu(() => u(state('partage', src)));
+it('hors', () => { const l = []; const r = CraftInjector.create({ providers: [provideStorageService(function* () { return yield* SessionStorageService(); })].flat() });
+  const m = runInCraftContext(r, () => u(craftStateMachine('m', function* () { const edit$ = yield* source$('edit$'); return { edit$ }; }, function* (c, t) { return { a: transitionStep(function* () { yield* initStateMachine(() => t()); yield* on$(c.edit$, () => t()); }), b: transitionStep(function* () { yield* on$(c.edit$, () => t()); }) }; }, function* () { return { a: {}, b: {} }; }, withStateMachineHistory({ include: [partage] }, withBackNavigation()))));
+  l.push(typeof partage === 'string' ? partage : 'cree', lu(() => u(partage()))); src.set('1'); m.context.edit$.emit(); src.set('2'); m.context.edit$.emit(); l.push(u(partage())); m.back(); m.back(); l.push(['apres retour', u(partage()), src()], u(m.history()).map((e) => e.snapshot));
+  writeFileSync(process.env.SORTIE, JSON.stringify({ hors: l })); });
