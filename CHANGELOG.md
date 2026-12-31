@@ -207,7 +207,9 @@
   `/q?`, `/a b` or `/é` used to loop for ever and freeze the tab. The count
   starts again at a page, at `''` and after an error, so a chain the visitor
   interrupts halfway more than 20 times in a row, without any of these, is
-  reported as a loop too. A redirection that waits inside
+  reported as a loop too. Only answers are counted: functions that all call
+  `navigateByUrl` and answer nothing can still loop for ever, so answer the
+  address instead. A redirection that waits inside
   `loadChildren` routes is followed, and a server render waits for it. "Once"
   has two limits: another navigation made while it waits, to the same address
   included, runs it again; and a server render then the hydration of its page run

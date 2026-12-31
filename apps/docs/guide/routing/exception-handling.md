@@ -304,7 +304,9 @@ again, only the `:name` segments of the params of the route are filled. A
 function that answers the address it was asked for is reported as a loop to the
 error handler of the router; answer `''` to stay. Functions whose answers send
 to one another are stopped after 20 redirections and reported too. The count
-starts again at a page, at `''` and after an error.
+starts again at a page, at `''` and after an error. Only answers are counted:
+answer the address rather than call `navigateByUrl` in the function, or a loop
+is not stopped.
 
 It is followed after the navigation that reached it, so `router.url` still shows
 the previous address right after `navigateByUrl` returns. What it throws reaches
