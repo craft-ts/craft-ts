@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftException } from './craft-exception';
+import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { ɵinjectCraftMatch } from './craft-router-tokens';
 import { craftService } from './craft-service';
@@ -59,7 +60,10 @@ describe('redirectTo reading a source', () => {
     });
     return CraftTestBed.runInCraftContext(() => {
       ɵinjectCraftMatch();
-      return { router: craftUse(CraftRouter()) };
+      return {
+        router: craftUse(CraftRouter()),
+        globalError: ɵinjectCraftGlobalError(),
+      };
     });
   };
 
@@ -71,5 +75,15 @@ describe('redirectTo reading a source', () => {
 
     expect(router.url).toBe('/a');
     expect(rejections).toEqual([]);
+  });
+
+  it('publishes the exception of the source as the global error', async () => {
+    const { router, globalError } = setup(false);
+
+    await router.navigateByUrl('/go');
+    await after(100);
+
+    expect(router.url).toBe('/go');
+    expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
   });
 });

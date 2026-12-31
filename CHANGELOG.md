@@ -72,6 +72,9 @@
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
   unhandled `CraftNotSettled` rejection.** The redirection runs again once the
   source settles, as before.
+- **router: an exception that leaves a `redirectTo` is published as the global
+  error.** The navigation did nothing and said nothing. It still does not move,
+  and `CraftGlobalError` now holds the exception, as for a guard without handler.
 - **core: a service member named `call`, `valueOf`, `toLocaleString`,
   `hasOwnProperty`, `isPrototypeOf` or `propertyIsEnumerable` is reached through
   its service.** `yield* Level.call()` type-checked and returned what the

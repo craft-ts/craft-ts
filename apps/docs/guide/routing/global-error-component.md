@@ -40,6 +40,10 @@ active exception, typed `AnyCraftException | null`; discriminate on `_tag`. When
 **union of every exception** any route delegates to the global component, read it with
 `injectCraftGlobalError()`, typed from the registry below.
 
+An exception that leaves a `redirectTo` is published there too: no handler answers for a
+redirection. The navigation does not move and no error component is drawn, so only a reader of
+`CraftGlobalError()` shows it.
+
 ## The registry (auto-maintained)
 
 The union comes from `CraftGlobalExceptionRegistry`, keyed by route path and code:

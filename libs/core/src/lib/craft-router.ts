@@ -60,7 +60,12 @@ import {
   getCraftRouteMeta,
   type CraftSearchMiddleware,
 } from './craft-route-meta';
-import { craftException, isCraftException } from './craft-exception';
+import {
+  craftException,
+  isCraftException,
+  type AnyCraftException,
+} from './craft-exception';
+import { ɵinjectCraftGlobalErrorIn } from './craft-route-exceptions';
 import {
   ɵCRAFT_HEAD_STORE,
   type ɵCraftHeadStore,
@@ -863,10 +868,11 @@ function commitCraftMatch(
   }
 }
 
+/** The address to go to, or the exception the redirection let out. */
 async function resolveFunctionRedirectTo(
   match: CraftMatch,
   parent: CraftInjector,
-): Promise<string | null> {
+): Promise<string | AnyCraftException | null> {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo !== 'function') {
     return null;
@@ -896,12 +902,19 @@ async function resolveFunctionRedirectTo(
     // A source read here is not there yet: the watch that read it runs the
     // redirection again once it settles.
     if (error instanceof CraftNotSettled) return null;
+    if (isCraftException(error)) return error;
     throw error;
+  }
+  if (settled.kind === 'shortCircuit') {
+    return settled.exception;
   }
   if (settled.kind !== 'done') {
     return null;
   }
   const value = settled.value;
+  if (isCraftException(value)) {
+    return value;
+  }
   if (typeof value === 'string' && value.length > 0) {
     return value;
   }
@@ -1068,6 +1081,12 @@ function provideCraftRouterRuntime(
           void redirection
             .then((redirectUrl) => {
               if (current !== generation || !redirectUrl) return;
+              // No handler answers for a redirection: the exception goes where
+              // the one of a guard without handler goes. The page stays.
+              if (typeof redirectUrl !== 'string') {
+                ɵinjectCraftGlobalErrorIn(environmentInjector).set(redirectUrl);
+                return;
+              }
               const target = toAbsoluteRedirectUrl(redirectUrl);
               if (target !== serializeLocation(nextLocation)) {
                 redirections.push(serializeLocation(nextLocation));
