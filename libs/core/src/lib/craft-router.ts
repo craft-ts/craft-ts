@@ -20,6 +20,7 @@ import type {
 } from './app-needs';
 import {
   ɵCRAFT_MAX_REDIRECTS,
+  ɵredirectBackError,
   ɵredirectLoopError,
 } from './craft-redirect-limit';
 import {
@@ -118,7 +119,6 @@ import {
   findUnresolvedLoadChildrenRoute,
   ɵmatchCraftRoutes,
   ɵmatchCraftRoutesAsync,
-  resolveRedirectUrl,
   parseSearchParams,
   parseUrl,
   serializeLocation,
@@ -871,6 +871,28 @@ function commitCraftMatch(
 }
 
 /**
+ * The address a `redirectTo` function answered, as it is: nothing is decoded nor
+ * encoded again, only the `:name` segments of the route it leaves are filled.
+ */
+function fillRedirectParams(
+  answer: string,
+  params: Record<string, string>,
+): string {
+  const end = answer.search(/[?#]/);
+  const path = end < 0 ? answer : answer.slice(0, end);
+  const filled = path
+    .split('/')
+    .map((segment) => {
+      const name = segment.slice(1);
+      return segment.startsWith(':') && Object.hasOwn(params, name)
+        ? encodeURIComponent(params[name])
+        : segment;
+    })
+    .join('/');
+  return `${filled.startsWith('/') ? '' : '/'}${filled}${answer.slice(path.length)}`;
+}
+
+/**
  * The address to go to, the exception the redirection let out, or the read
  * nothing could wait for: one made without `yield*`. Stopped by `stopSignal`.
  */
@@ -1087,6 +1109,7 @@ function provideCraftRouterRuntime(
             : resolveFunctionRedirectTo(matched, environmentInjector, signal),
         );
         const redirected = holdNavigation(redirection);
+        let moved = false;
         const followed = redirection
           .then((redirectUrl) => {
             if (current !== generation || !redirectUrl) return;
@@ -1104,8 +1127,17 @@ function provideCraftRouterRuntime(
               ɵinjectCraftGlobalErrorIn(environmentInjector).set(redirectUrl);
               return;
             }
-            const target = resolveRedirectUrl(redirectUrl, matched);
-            if (target === url) return;
+            const target = fillRedirectParams(redirectUrl, matched.params);
+            if (target === url) {
+              // `matched` differs when a `redirectTo` string led to it.
+              const through =
+                matched.pathname === from.pathname ? [] : [matched.pathname];
+              errorHandler.handleError(
+                ɵredirectBackError([url, ...through, url]),
+              );
+              redirections = [];
+              return;
+            }
             redirections.push(url);
             if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
               errorHandler.handleError(ɵredirectLoopError(redirections));
@@ -1113,12 +1145,19 @@ function provideCraftRouterRuntime(
               return;
             }
             redirectedTo = target;
+            moved = true;
             history.replace(target, history.getState());
           })
           .catch((error: unknown) => {
             if (!signal.aborted) errorHandler.handleError(error);
           })
-          .finally(redirected);
+          .finally(() => {
+            // A redirection that reaches no address ends its navigation here.
+            if (current === generation && !moved) {
+              state.navigation.current = null;
+            }
+            redirected();
+          });
         // A server answers with the page reached; hydration keeps its DOM.
         ssrRuntime?.track('route redirection', followed);
         hydrationRuntime?.track('route redirection', followed);

@@ -278,7 +278,7 @@ TypeScript cannot infer what the handler returns, so the application refuses to
 start and names the handler to correct.
 
 **A `redirectTo` waits only where it says `yield*`.** It runs once per
-navigation and is never run again. In a generator,
+navigation: nothing it reads makes it run again. In a generator,
 `yield* source.settledValue()`, `craftUntilSettled` and `craftGen` wait on their
 line:
 
@@ -294,10 +294,19 @@ An ordinary or `async` function cannot wait for a source: when it reads one with
 no value yet, the page stays and the error handler of the router names the route
 and the source.
 
-The address it gives is followed after the navigation that reached it, so
-`router.url` still shows the previous one right after `navigateByUrl` returns.
-What it throws reaches the error handler of the router. `router.preload` does not
-run it.
+"Once per navigation" does not mean once per visit. Another navigation made while
+it waits, to the same address included, runs it again. A server render and then
+the hydration of its page run it once each. Do not spend a single-use token in a
+`redirectTo` unless the server can answer twice.
+
+The address it answers is followed as it is: nothing is decoded nor encoded
+again, only the `:name` segments of the params of the route are filled. A
+function that answers the address it was asked for is reported as a loop to the
+error handler of the router; answer `''` to stay.
+
+It is followed after the navigation that reached it, so `router.url` still shows
+the previous address right after `navigateByUrl` returns. What it throws reaches
+the error handler of the router. `router.preload` does not run it.
 
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.

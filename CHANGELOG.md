@@ -25,9 +25,10 @@
   Migration: make it a generator, and read with
   `yield* source.settledValue()`.
 - **router: the address a `redirectTo` function gives is followed after the
-  navigation that reached it.** A function that waited for nothing was followed
-  before `navigateByUrl` returned; wait for the router to reach the page instead
-  of reading `router.url` right after it. A `redirectTo` string is unchanged.
+  navigation that reached it.** Only a synchronous function that read no service
+  was followed before `navigateByUrl` returned; wait for the router to reach the
+  page instead of reading `router.url` right after it. A `redirectTo` string is
+  unchanged.
 
 - **core: `craftRoute` refuses `canDeactivate`.** The router has no such step:
   the function compiled and was never called, so the visitor left the page
@@ -193,7 +194,8 @@
 
 ### 🩹 Fixes
 
-- **router: a `redirectTo` function runs once, and waits where it stands.** It
+- **router: a `redirectTo` function runs once per navigation, and waits where
+  it stands.** It
   was called outside its injection context by the route matcher, then again
   whenever it waited, threw, or gave no address: a redirection that sends a
   `POST` could send it twice, or for ever. In a generator,
@@ -201,7 +203,20 @@
   their line, before as well as after an `await`. What the function throws
   reaches the error handler of the router. Redirections that lead to one another
   stop after 20, whatever their form. A redirection that waits inside
-  `loadChildren` routes is followed, and a server render waits for it.
+  `loadChildren` routes is followed, and a server render waits for it. "Once"
+  has two limits: another navigation made while it waits, to the same address
+  included, runs it again; and a server render then the hydration of its page run
+  it once each. Do not spend a single-use token there unless the server can
+  answer twice.
+- **router: the address a `redirectTo` function answers is followed as it is.**
+  A synchronous function had it decoded then encoded again: `/f/a%3Fb` became
+  `/f/a?b`, another page. Only the `:name` segments of the params of the route
+  are filled.
+- **router: a `redirectTo` function that answers the address it was asked for is
+  reported.** Alone or behind a `redirectTo` string, it did nothing and said
+  nothing; the error handler of the router now names the loop.
+- **router: `getCurrentNavigation()` is `null` again after a redirection that
+  reaches no address.**
 - **router: `router.preload` no longer runs a `redirectTo` function.** It ran
   the writes of a redirection before anyone navigated. A `redirectTo` string is
   still followed.
