@@ -166,11 +166,22 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
   ? Ref
   : Ref extends { readonly [DEEP_YIELDABLE]: true }
     ? Ref
-    : Ref extends YieldableReactiveValue<infer State, any>
-      ? RenamedReactiveValueMembers<Ref> & YieldableReactiveValue<State, Name>
+    : Ref extends YieldableReactiveValue<infer State, any, any>
+      ? RenamedReactiveValueMembers<Ref> &
+          YieldableReactiveValue<State, Name, ReaderYieldsOf<Ref>>
       : Ref extends Signal<any>
         ? Ref & YieldableValueName<Name>
         : Ref;
+
+/**
+ * What `yield* reader()` yields. A reader is also a signal, whose call signature
+ * comes last, so the generator one is the first of the two.
+ */
+type ReaderYieldsOf<Ref> = Ref extends { (): infer Read; (): unknown }
+  ? Read extends Generator<infer Yielded, unknown, unknown>
+    ? Yielded
+    : never
+  : never;
 
 /**
  * The members a {@link NamedPrimitive} keeps from a renamed reactive value:

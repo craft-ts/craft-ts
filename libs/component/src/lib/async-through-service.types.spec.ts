@@ -4,6 +4,7 @@ import {
   craftExpose,
   craftService,
   query,
+  state,
 } from '@craft-ts/core';
 import { describe, expectTypeOf, it } from 'vitest';
 import { asyncStateNode, div, forNode, li, span, ul } from '../index';
@@ -80,6 +81,28 @@ const { Raw } = craftService(
     yield* craftComputed('rawValue', function* () {
       return yield* Loose.raw.settledValue();
     });
+  },
+);
+
+const { Renamed } = craftService(
+  { name: 'Renamed', providedIn: 'toProvide' },
+  function* () {
+    const count = yield* craftComputed('count', function* () {
+      return (yield* Users.list.settledValue()).length;
+    });
+    const holder = yield* state('inState', 1, function* () {
+      yield* craftExpose('total', count);
+    });
+    yield* craftComputed('readLocally', function* () {
+      return (yield* holder.total()) + 1;
+    });
+    yield* query(
+      'inQuery',
+      { params: () => 1, loader: async () => 1 },
+      function* () {
+        yield* craftExpose('total', count);
+      },
+    );
   },
 );
 
@@ -178,5 +201,29 @@ describe('a phase read through another service', () => {
     expectTypeOf<Errors<typeof _text>>().toHaveProperty(
       'ERROR_async_source_loading_without_a_handler',
     );
+  });
+
+  it('follows a derived value exposed under another name', () => {
+    expectTypeOf<
+      [typeof Renamed.inState.total] extends [never] ? true : false
+    >().toEqualTypeOf<false>();
+    expectTypeOf<
+      [typeof Renamed.inQuery.total] extends [never] ? true : false
+    >().toEqualTypeOf<false>();
+    const _state = () => div([span(Renamed.inState.total)]);
+    expectTypeOf<Errors<typeof _state>>().toEqualTypeOf<Loading>();
+    const _query = () => div([span(Renamed.inQuery.total)]);
+    expectTypeOf<
+      'ERROR_async_source_loading_without_a_handler' extends keyof Errors<
+        typeof _query
+      >
+        ? true
+        : false
+    >().toEqualTypeOf<true>();
+  });
+
+  it('follows it when read locally too', () => {
+    const _text = () => div([span(Renamed.readLocally)]);
+    expectTypeOf<Errors<typeof _text>>().toEqualTypeOf<Loading>();
   });
 });

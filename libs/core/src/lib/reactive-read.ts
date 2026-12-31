@@ -408,7 +408,7 @@ export type YieldableReactiveAction<Action extends (...args: any[]) => any> = ((
 
 /** Recursively restores the raw signal-shaped contract used by Craft internals. */
 export type RawReactiveProperties<Shape> =
-  Shape extends YieldableReactiveValue<infer Value, any>
+  Shape extends YieldableReactiveValue<infer Value, any, any>
     ? Signal<Value>
     : Shape extends { readonly [RAW_REACTIVE_ACTION]: infer Action }
       ? Action
@@ -429,7 +429,7 @@ export type YieldableReactiveProperties<Shape> = Shape extends SourceBranded
   ? Shape extends Signal<any>
     ? YieldableReactiveSignal<Shape, string>
     : Shape
-  : Shape extends YieldableReactiveValue<any, any>
+  : Shape extends YieldableReactiveValue<any, any, any>
     ? Shape
     : Shape extends Signal<any>
       ? YieldableReactiveSignal<Shape, string>
@@ -457,13 +457,13 @@ export type YieldableReactiveObject<Shape> = {
         ? YieldableReactiveSignal<Shape[Key], Key extends string ? Key : string>
         : Shape[Key]
       : Shape[Key] extends Signal<any>
-        ? Shape[Key] extends YieldableReactiveValue<any, any>
+        ? Shape[Key] extends YieldableReactiveValue<any, any, any>
           ? Shape[Key]
           : YieldableReactiveSignal<
               Shape[Key],
               Key extends string ? Key : string
             >
-        : Shape[Key] extends YieldableReactiveValue<any, any>
+        : Shape[Key] extends YieldableReactiveValue<any, any, any>
           ? Shape[Key]
           : Shape[Key] extends (...args: any[]) => any
             ? Key extends 'select' | 'selectOrCreate'
