@@ -1281,14 +1281,11 @@ type RouteChildrenDefinitionCheck<Def> = Def extends {
 declare const CAN_DEACTIVATE_IS_NEVER_CALLED: unique symbol;
 
 // Distributed over a union of definitions, so one member declaring the key is
-// enough. An open-keyed definition (`any`, `Record<string, unknown>`) declares
-// nothing, and `canDeactivate?: undefined` is the same as leaving it out.
+// enough. `canDeactivate?: undefined` is the same as leaving it out.
 type DeclaredCanDeactivate<Def> = Def extends unknown
-  ? string extends keyof Def
-    ? never
-    : 'canDeactivate' extends keyof Def
-      ? Exclude<Def['canDeactivate'], undefined>
-      : never
+  ? 'canDeactivate' extends keyof Def
+    ? Exclude<Def['canDeactivate'], undefined>
+    : never
   : never;
 
 /**
