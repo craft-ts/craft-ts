@@ -3,15 +3,25 @@
  * can wait for ever: a tool never does. With `0`, only a navigation refused at
  * once answers `false`.
  */
-export function ɵcraftNavigationWithin<Answer>(
-  answer: Answer | PromiseLike<Answer>,
+export async function ɵcraftNavigationWithin(
+  answer: unknown,
   limitMs: number,
-): Promise<Answer | undefined> {
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([
-    Promise.resolve(answer),
-    new Promise<undefined>((done) => {
-      timer = setTimeout(() => done(undefined), limitMs);
-    }),
-  ]).finally(() => clearTimeout(timer));
+): Promise<unknown> {
+  let answered: unknown;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: () => void = () => undefined;
+  const late = new Promise<void>((done) => {
+    stop = done;
+    timer = setTimeout(done, limitMs);
+  });
+  const read = async () => {
+    answered = await answer;
+    stop();
+  };
+  try {
+    await Promise.race([read(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return answered;
 }

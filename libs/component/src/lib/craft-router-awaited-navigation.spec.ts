@@ -77,8 +77,7 @@ function compile(...routes: object[]) {
   >;
   return compiled[`${name}Routes`]!.toRoutes();
 }
-const page = (step: object) =>
-  compile({ path: 'p', component: Page, ...step });
+const page = (step: object) => compile({ path: 'p', component: Page, ...step });
 
 let destroy: (() => void) | undefined;
 afterEach(() => {
@@ -243,7 +242,10 @@ describe('the answer waits for the page', () => {
         },
       ],
     ],
-    ['a redirectTo that answers its own address', [{ path: 'p', redirectTo: () => '/p' }]],
+    [
+      'a redirectTo that answers its own address',
+      [{ path: 'p', redirectTo: () => '/p' }],
+    ],
     [
       'a loadChildren that fails',
       [
