@@ -663,7 +663,35 @@ function textOf(event: Event): unknown {
   return (event.target as { readonly value?: unknown } | null)?.value;
 }
 
-const reportedCallbackKeys = new Set<string>();
+// The HTML attributes some element has no property of the same name for, on
+// that element or at all. Hyphenated ones are left out: a hyphen is enough.
+const HTML_ATTRIBUTES = new Set(
+  `abbr about accept accesskey action align allow allowfullscreen alpha alt archive
+  as async autocapitalize autocomplete autocorrect autofocus autoplay axis bgcolor
+  blocking border capture cellpadding cellspacing char charoff charset checked
+  cite class classid closedby code codebase codetype color colorspace cols
+  colspan command commandfor content contenteditable controls controlslist coords
+  credentialless crossorigin csp data datatype datetime declare decoding default
+  defer dir dirname disabled disablepictureinpicture disableremoteplayback
+  download draggable elementtiming enctype enterkeyhint exportparts fetchpriority
+  for form formaction formenctype formmethod formnovalidate formtarget frameborder
+  headers height hidden high href hreflang id imagesizes imagesrcset incremental
+  inert inlist inputmode integrity is ismap itemid itemprop itemref itemscope
+  itemtype kind label lang language list loading loop low marginheight marginwidth
+  max maxlength media method min minlength multiple muted name nomodule nonce
+  novalidate nowrap open optimum part pattern ping placeholder playsinline popover
+  popovertarget popovertargetaction poster prefix preload profile property
+  readonly referrerpolicy rel required resource rev reversed role rows rowspan
+  sandbox scheme scope scrolling selected shadowrootclonable
+  shadowrootcustomelementregistry shadowrootdelegatesfocus shadowrootmode
+  shadowrootreferencetarget shadowrootserializable shape size sizes slot span
+  spellcheck src srcdoc srclang srcset standby start step style summary tabindex
+  target title translate type typeof usemap valign value valuetype version vocab
+  width wrap writingsuggestions xmlns`.split(/\s+/),
+);
+
+// One verdict per tag and key: a list asks the same question on every row.
+const examinedCallbackKeys = new Set<string>();
 
 /**
  * `div({ advance: () => … })` types, since any attribute name does: the function
@@ -672,19 +700,21 @@ const reportedCallbackKeys = new Set<string>();
  * expected to be called later.
  */
 function reportCallbackAsAttribute(element: NativeElement, key: string): void {
-  // Hyphens and `for` are attributes; a custom element or SVG has its own names.
-  if (key === 'for' || key.includes('-')) return;
+  // A hyphen or a colon is an attribute; a custom element or SVG has its own
+  // names.
+  if (key.includes('-') || key.includes(':')) return;
   if (typeof HTMLElement === 'undefined') return;
   if (!(element instanceof HTMLElement) || element.localName.includes('-')) {
     return;
   }
+  const place = `"${key}" on <${element.localName}>`;
+  if (examinedCallbackKeys.has(place)) return;
+  examinedCallbackKeys.add(place);
   const lowerKey = key.toLowerCase();
+  if (HTML_ATTRIBUTES.has(lowerKey) || key in element) return;
   for (const property in element) {
     if (property.toLowerCase() === lowerKey) return;
   }
-  const place = `"${key}" on <${element.localName}>`;
-  if (reportedCallbackKeys.has(place)) return;
-  reportedCallbackKeys.add(place);
   console.warn(
     `[craft render] ${place} is not an event or a property of this element, so its function ran while rendering, to give the value of an attribute, and returned nothing. Name an event (\`click\`, \`onClick\`) to run it later, or return null if it is an attribute to remove.`,
   );

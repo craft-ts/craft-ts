@@ -53,4 +53,38 @@ describe('a function under a key the element does not know', () => {
 
     expect(warned()).toEqual([]);
   });
+
+  // None of these has a property of its own name on every element.
+  it.each([
+    'class',
+    'role',
+    'popover',
+    'popovertarget',
+    'popovertargetaction',
+    'itemprop',
+    'itemscope',
+    'itemtype',
+    'inputmode',
+    'enterkeyhint',
+    'contenteditable',
+    'inert',
+    'list',
+    'form',
+    'maxlength',
+    'colspan',
+    'crossorigin',
+    'referrerpolicy',
+    'fetchpriority',
+    'property',
+    'xml:lang',
+  ])('never reports the standard attribute %s', async (attribute) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const App = craftComponent('StandardAttribute', () =>
+      div([div({ [attribute]: () => undefined }, 'x')]),
+    );
+
+    await renderCraftComponent(App);
+
+    expect(warned()).toEqual([]);
+  });
 });

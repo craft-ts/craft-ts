@@ -267,9 +267,9 @@ with `.pipe(catchNode.exhaustive(...))` — see
 
 **Unknown keys.** A key that is not an event name is an attribute, and a function
 there is its reader: it runs while rendering. `div({ advance: () => next() })`
-calls `next` at once. When the key is no property of the element and the
-function returns nothing, the console says so; name an event (`click`,
-`onClick`) instead.
+calls `next` at once. When the key is neither a standard HTML attribute nor a
+property of the element and the function returns nothing, the console says so;
+name an event (`click`, `onClick`) instead.
 
 ## See Also
 
