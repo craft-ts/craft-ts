@@ -103,6 +103,8 @@ import {
   type CraftPrimitiveGen,
   type InsertionOutputs,
   type PipeableNamedCraftPrimitiveGen,
+  type RefuseReservedMembersOnName,
+  type ShortcutReservedMemberName,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -1644,7 +1646,8 @@ export function query<
       | ɵSchemaException<LoaderSchema>;
   },
 >(
-  name: Name,
+  name: Name &
+    RefuseReservedMembersOnName<Insertion1Yielded, ShortcutReservedMemberName>,
   queryConfig: QueryConfig<
     QueryState,
     QueryParams,
@@ -2336,7 +2339,8 @@ export function query<
       | ɵSchemaException<LoaderSchema>;
   },
 >(
-  name: Name,
+  name: Name &
+    RefuseReservedMembersOnName<Insertion1Yielded, ShortcutReservedMemberName>,
   queryConfig: QueryConfig<
     QueryState,
     QueryParams,
@@ -2731,7 +2735,8 @@ export function query<
   GroupIdentifier = unknown,
   InsertionYielded = never,
 >(
-  name: Name,
+  name: Name &
+    RefuseReservedMembersOnName<InsertionYielded, ShortcutReservedMemberName>,
   queryConfig: Omit<
     ResourceOptions<NoInfer<State>, Params>,
     'params' | 'loader' | 'method'
@@ -2825,7 +2830,8 @@ export function query<
   GroupIdentifier extends string,
   InsertionYielded = never,
 >(
-  name: Name,
+  name: Name &
+    RefuseReservedMembersOnName<InsertionYielded, ShortcutReservedMemberName>,
   queryConfig: Omit<
     ResourceOptions<NoInfer<State>, Params>,
     'params' | 'loader' | 'method'
