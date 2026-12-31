@@ -304,9 +304,12 @@ and an error close the page too.
 
 A live guard that meets [`settledValue()`](#settled-value) without a value keeps the page, waits,
 then goes on from that line, whether or not it read that source on entry. It then follows what it
-read and judges again at the next change. A query the guard creates is loaded once for that
-judgement. A change to something read before the wait gives the run up and starts a new one, so a
-late answer does not decide.
+read and judges again at the next change. A change to something read before the wait gives the run up
+and starts a new one, even when it comes together with the answer, so a late answer does not decide.
+
+A query the guard creates lives as long as its run. When it changes, for example with its params, the
+guard runs again, creates the query anew and sends the request once more. The previous one is
+released. Prefer a query of a service: it is shared by every run and loads once per change.
 
 A live guard goes on past `craftUntilSettled` or `craftUntilDefined` only when what it waits for is
 **shared**, such as a query of a service, and is the same one it waited for on entry. It follows the
