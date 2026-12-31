@@ -12,6 +12,9 @@
   drawn stays, at its own address, and the application keeps navigating. A page
   left while being drawn during hydration is reported as a hydration mismatch,
   then replaced by the page the server rendered.
+- **router: the failure of a source read by `redirectTo` is reported once.** The
+  source reported it, then the redirection reported it again. A later visit that
+  reads the failed source still reports it, once.
 - **core: a route guard that reads `settledValue()` waits for the data.**
   `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
   compiled, then left a blank screen with no error when the value was not there
