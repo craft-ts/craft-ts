@@ -161,6 +161,10 @@
 
 ### 🩹 Fixes
 
+- **core: the router stops watching the address when its application is
+  destroyed.** A test that followed a redirection after another one failed with
+  "Cannot create a child of a destroyed Craft injector", and a redirection or a
+  lazy route still on its way could move the address afterwards.
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
   unhandled `CraftNotSettled` rejection**, when the read comes before any
   `await`: the redirection runs again once the source settles, as before. After
