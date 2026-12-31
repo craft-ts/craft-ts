@@ -103,3 +103,18 @@ describe('a service without a member of that name', () => {
     }
   });
 });
+
+describe('the `constructor` of a member shortcut', () => {
+  it('is the one of a function, at every depth and in both contexts', () => {
+    const { View, VIEW_META_DATA } = craftService(
+      { name: 'View', providedIn: 'global' },
+      function* () {
+        yield* state('level', 1);
+      },
+    );
+    const native = Object.getPrototypeOf(function* () {}).constructor;
+
+    expect(View.level.constructor).toBe(native);
+    expect(VIEW_META_DATA.inject.level.constructor).toBe(Function);
+  });
+});

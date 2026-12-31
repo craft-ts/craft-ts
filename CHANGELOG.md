@@ -161,6 +161,12 @@
 
 ### 🩹 Fixes
 
+- **core: the `constructor` of a member shortcut is the one of a function.**
+  `View.member.constructor` and `inject.member.constructor` returned a shortcut,
+  as they would for a member of the service. A nested member literally named
+  `constructor` is not reachable through a shortcut, as was already the case one
+  level deeper.
+
 - **router: a `redirectTo` function runs once per redirection.** The route
   matcher called it outside its injection context, then the router called it
   again whenever it waited, threw, or gave no address: a redirection that sends a
