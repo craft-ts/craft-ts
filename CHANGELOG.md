@@ -78,11 +78,14 @@
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
   and `CraftGlobalError` now holds the exception, as for a guard without handler.
-- **core: a service member named `call`, `valueOf`, `toLocaleString`,
-  `hasOwnProperty`, `isPrototypeOf` or `propertyIsEnumerable` is reached through
-  its service.** `yield* Level.call()` type-checked and returned what the
-  accessor function itself answers, without any error. The legacy
-  `__defineGetter__` family is fixed the same way.
+- **core: a service member named `call` is reached through its service.**
+  `yield* Level.call()` type-checked and returned what the accessor function
+  itself answers, without any error. So `Level.call(null)` on a service without
+  a `call` member no longer calls the accessor natively: it reads a member that
+  is not there. `inject.call(null)` still does on such a service. The names of
+  `Object.prototype` (`valueOf`, `hasOwnProperty`, …) stay native: a member
+  bearing one is not reached through `Level.<name>`, although the types announce
+  it. Read it from `yield* Level()`.
 - **core: an async derived value exposed under another name can be read.**
   `craftExpose('total', count)` in the insertion of a `state` or a `query` typed
   the member `never` for `yield* s.total()`.
