@@ -105,40 +105,6 @@ describe('redirectTo reading a source', () => {
     expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
   });
 
-  it('redirects when the source is read after an await', async () => {
-    const { router } = setup(true, true);
-
-    await router.navigateByUrl('/go');
-    await after(100);
-
-    expect(router.url).toBe('/a');
-    expect(rejections).toEqual([]);
-  });
-
-  it('publishes the exception of a source read after an await', async () => {
-    const { router, globalError } = setup(false, true);
-
-    await router.navigateByUrl('/go');
-    await after(100);
-
-    expect(router.url).toBe('/go');
-    expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
-  });
-
-  it('does not run a redirection again once it is superseded', async () => {
-    const { router, runs } = setup(true, true);
-
-    await router.navigateByUrl('/go');
-    await after(5);
-    await router.navigateByUrl('/home');
-    const whenLeft = runs();
-    await after(100);
-
-    expect(router.url).toBe('/home');
-    expect(runs()).toBe(whenLeft);
-    expect(rejections).toEqual([]);
-  });
-
   it('says what to do when nothing can tell when the source is ready', async () => {
     const reported: unknown[] = [];
     CraftTestBed.configureTestingModule({
@@ -171,18 +137,27 @@ describe('redirectTo reading a source', () => {
     await router.navigateByUrl('/go');
     await after(50);
 
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0])).toContain('"userById"');
     expect(String(reported[0])).toContain('yield* craftUntilSettled(...)');
     expect(rejections).toEqual([]);
   });
 });
 
-describe('redirectTo starting the source it reads', () => {
+describe('redirectTo suspended on a source', () => {
   const reported: unknown[] = [];
+  const rejections: unknown[] = [];
+  const record = (reason: unknown) => rejections.push(reason);
 
   beforeEach(() => {
     CraftTestBed.resetTestingModule();
     window.history.replaceState(null, '', '/home');
     reported.length = 0;
+    rejections.length = 0;
+    process.on('unhandledRejection', record);
+  });
+  afterEach(() => {
+    process.off('unhandledRejection', record);
   });
 
   const start = (redirectTo: () => unknown) => {
@@ -201,11 +176,58 @@ describe('redirectTo starting the source it reads', () => {
     });
     return CraftTestBed.runInCraftContext(() => {
       ɵinjectCraftMatch();
-      return craftUse(CraftRouter());
+      return {
+        router: craftUse(CraftRouter()),
+        globalError: ɵinjectCraftGlobalError(),
+      };
     });
   };
 
-  const api = () => {
+  const pause = () =>
+    craftUntilSettled(
+      (function* () {
+        return after(1);
+      })(),
+    );
+
+  const source = (found = true) => {
+    let loads = 0;
+    const { Source } = craftService(
+      { name: 'Source', providedIn: 'global' },
+      function* () {
+        yield* query('current', {
+          params: () => '1',
+          loader: async () => {
+            loads++;
+            await after(20);
+            return found ? { to: '/a' } : craftException({ _tag: 'NOT_FOUND' });
+          },
+        });
+      },
+    );
+    return { Source, loads: () => loads };
+  };
+
+  it('redirects through three sources that bear the same name', async () => {
+    const { Source: First } = source();
+    const { Source: Second } = source();
+    const { Source: Third } = source();
+    const { router } = start(function* () {
+      yield* First.current.settledValue();
+      yield* Second.current.settledValue();
+      yield* Third.current.settledValue();
+      return '/a';
+    });
+
+    await router.navigateByUrl('/go');
+    await after(200);
+
+    expect(router.url).toBe('/a');
+    expect(reported).toEqual([]);
+    expect(rejections).toEqual([]);
+  });
+
+  it('writes once, and says so, when the read follows an await', async () => {
     let posts = 0;
     const { Api } = craftService(
       { name: 'Api', providedIn: 'global' },
@@ -220,185 +242,98 @@ describe('redirectTo starting the source it reads', () => {
         });
       },
     );
-    return { Api, posts: () => posts };
-  };
-
-  const pause = () =>
-    craftUntilSettled(
-      (function* () {
-        return after(1);
-      })(),
-    );
-
-  it('stops after one more run when it writes then awaits', async () => {
-    const { Api, posts } = api();
-    const router = start(function* () {
+    const { router } = start(function* () {
       yield* Api.consume.mutate('once');
       yield* pause();
       return (yield* Api.consume.settledValue()).to;
-    });
-
-    await router.navigateByUrl('/go');
-    await after(250);
-
-    expect(posts()).toBe(2);
-    expect(router.url).toBe('/go');
-    expect(reported).toHaveLength(1);
-    expect(String(reported[0])).toContain('Move the write out');
-  });
-
-  it('stops when it writes without awaiting', async () => {
-    const { Api, posts } = api();
-    const router = start(function* () {
-      yield* Api.consume.mutate('once');
-      return (yield* Api.consume.settledValue()).to;
-    });
-
-    await router.navigateByUrl('/go');
-    await after(250);
-
-    // Without an `await`, each run already writes twice: its own write makes the
-    // watch run it once more.
-    expect(posts()).toBeLessThanOrEqual(4);
-    expect(reported).toHaveLength(1);
-  });
-
-  it('counts again for a new navigation', async () => {
-    const { Api, posts } = api();
-    const router = start(function* () {
-      yield* Api.consume.mutate('once');
-      yield* pause();
-      return (yield* Api.consume.settledValue()).to;
-    });
-
-    await router.navigateByUrl('/go');
-    await after(150);
-    await router.navigateByUrl('/home');
-    await router.navigateByUrl('/go');
-    await after(150);
-
-    expect(posts()).toBe(4);
-    expect(reported).toHaveLength(2);
-  });
-
-  const source = (name: string) => {
-    const { Source } = craftService(
-      { name: 'Source', providedIn: 'global' },
-      function* () {
-        yield* query('user', {
-          params: () => name,
-          loader: async () => {
-            await after(20);
-            return { name };
-          },
-        });
-      },
-    );
-    return Source;
-  };
-
-  it('stops on a source created anew at each run', async () => {
-    let loads = 0;
-    const { Fresh } = craftService(
-      { name: 'Fresh', providedIn: 'function' },
-      function* () {
-        yield* query('user', {
-          params: () => '1',
-          loader: async () => {
-            loads++;
-            await after(20);
-            return { to: '/a' };
-          },
-        });
-      },
-    );
-    const router = start(function* () {
-      yield* pause();
-      return (yield* Fresh.user.settledValue()).to;
-    });
-
-    await router.navigateByUrl('/go');
-    await after(250);
-
-    expect(loads).toBe(3);
-    expect(reported).toHaveLength(1);
-  });
-
-  it('still redirects after two sources waited for one after the other', async () => {
-    const First = source('first');
-    const Second = source('second');
-    const router = start(function* () {
-      yield* pause();
-      yield* First.user.settledValue();
-      yield* Second.user.settledValue();
-      return '/a';
     });
 
     await router.navigateByUrl('/go');
     await after(200);
 
-    expect(router.url).toBe('/a');
-    expect(reported).toEqual([]);
+    expect(posts).toBe(1);
+    expect(router.url).toBe('/go');
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0])).toContain('redirectTo of "/go"');
+    expect(String(reported[0])).toContain('"consume"');
+    expect(String(reported[0])).toContain('yield* craftUntilSettled(...)');
+    expect(rejections).toEqual([]);
   });
 
-  it('still redirects when a state changes while the source loads', async () => {
-    const Source = source('first');
-    const choice = craftSignal('/home');
-    const router = start(function* () {
-      const to = choice();
-      yield* Source.user.settledValue();
-      return to;
+  it('says nothing about a navigation that was superseded', async () => {
+    const { Source } = source();
+    const { router } = start(function* () {
+      yield* pause();
+      return (yield* Source.current.settledValue()).to;
     });
 
     await router.navigateByUrl('/go');
-    await after(5);
-    choice.set('/a');
+    await router.navigateByUrl('/home');
     await after(100);
 
-    expect(router.url).toBe('/a');
+    expect(router.url).toBe('/home');
     expect(reported).toEqual([]);
+    expect(rejections).toEqual([]);
   });
 
-  it('keeps the services of the route while it waits for them', async () => {
-    let loads = 0;
-    const { Profile, provideProfile } = craftService(
-      { name: 'Profile', providedIn: 'toProvide' },
-      function* () {
-        yield* query('user', {
-          params: () => '1',
-          loader: async () => {
-            loads++;
-            await after(20);
-            return { to: '/a' };
-          },
-        });
-      },
-    );
-    CraftTestBed.configureTestingModule({
-      providers: [
-        provideCraftRouter([
-          { path: 'home', component: Page },
-          { path: 'a', component: Page },
-          {
-            path: 'go',
-            providers: [provideProfile()],
-            redirectTo: function* () {
-              yield* pause();
-              return (yield* Profile.user.settledValue()).to;
-            },
-          },
-        ] as never),
-      ],
-    });
-    const router = CraftTestBed.runInCraftContext(() => {
-      ɵinjectCraftMatch();
-      return craftUse(CraftRouter());
+  it('redirects once the source is waited for, as the message advises', async () => {
+    const { Source, loads } = source();
+    const { router } = start(function* () {
+      yield* pause();
+      return (yield* craftUntilSettled(yield* Source.current())).to;
     });
 
     await router.navigateByUrl('/go');
     await after(150);
 
     expect(router.url).toBe('/a');
-    expect(loads).toBe(1);
+    expect(loads()).toBe(1);
+    expect(reported).toEqual([]);
+  });
+
+  it('publishes the exception of a source waited for after an await', async () => {
+    const { Source } = source(false);
+    const { router, globalError } = start(function* () {
+      yield* pause();
+      return (yield* craftUntilSettled(yield* Source.current())).to;
+    });
+
+    await router.navigateByUrl('/go');
+    await after(150);
+
+    expect(router.url).toBe('/go');
+    expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
+  });
+
+  // The type of `redirectTo` allows an async function. Route matching calls it
+  // too and drops its promise, so these two cannot assert on rejections.
+  it('says nothing when an async function reads before its first await', async () => {
+    const to = craftSignal<string | undefined>(undefined);
+    const { router } = start(async () => {
+      const value = to();
+      if (!value) throw new CraftNotSettled('current', 'loading');
+      return value;
+    });
+
+    await router.navigateByUrl('/go');
+    await after(10);
+    to.set('/a');
+    await after(50);
+
+    expect(router.url).toBe('/a');
+    expect(reported).toEqual([]);
+  });
+
+  it('says so when an async function reads after an await', async () => {
+    const { router } = start(async () => {
+      await after(1);
+      throw new CraftNotSettled('current', 'loading');
+    });
+
+    await router.navigateByUrl('/go');
+    await after(50);
+
+    expect(String(reported[0])).toContain('after an await');
+    expect(reported).toHaveLength(1);
   });
 });

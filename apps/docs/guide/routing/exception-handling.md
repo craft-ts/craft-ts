@@ -277,13 +277,19 @@ the handler is declared under. With one (`craftExceptionHandler<E>(…)`),
 TypeScript cannot infer what the handler returns, so the application refuses to
 start and names the handler to correct.
 
-**A `redirectTo` that reads a source still loading runs again.** Once the source
-settles, the function restarts from its first line: a write placed before the
-read is sent again. The same source is waited for once per navigation. If it is
-loading again after that, the redirection starts it itself: it is stopped, the
-page stays and the error handler of the router says so. Move the write out of
-the redirection, or wait for the source first with `yield* craftUntilSettled(...)`.
-A source created anew at each run (a `function` service) is stopped one run later.
+**A `redirectTo` does not wait for a source read after an `await`.** Before any
+`await`, reading a source still loading is enough: the function runs again, from
+its first line, once the source settles. After an `await`, nothing tracks the
+read: the page stays, and the error handler of the router names the route and the
+source. Wait for the source instead of reading it:
+
+```ts
+redirectTo: function* () {
+  yield* craftUntilSettled(CraftHttpClient.post(/* … */));
+  const user = yield* craftUntilSettled(yield* Profile.user());
+  return user.isAdmin ? '/admin' : '/home';
+},
+```
 
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.

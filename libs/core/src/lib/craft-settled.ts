@@ -520,18 +520,6 @@ export function ɵholdSettledRead(notice: CraftSettledReadNotice): () => void {
   };
 }
 
-/**
- * Whether the settled read behind `notice` would now answer, with a value or
- * with the failure of its source. For a reader that suspended where nothing
- * tracks it, and has to ask again.
- */
-export function ɵcanReadSettled(notice: CraftSettledReadNotice): boolean {
-  if (notice.hasException?.() || notice.status() === 'exception') return true;
-  return (
-    notice.value() !== undefined && (holdsByNotice.get(notice)?.() ?? 0) === 0
-  );
-}
-
 /** One notice per resource, so every reader of a resource reports the same one. */
 function noticeOfSettleable(
   source: string,
