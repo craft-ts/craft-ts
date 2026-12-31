@@ -122,6 +122,38 @@ export function isReservedShortcutProperty(property: string): boolean {
   );
 }
 
+/**
+ * Names every function answers to through `call` or `Object.prototype`, that the
+ * service shortcut types announce as members of the output. `constructor` is
+ * left out: it is how a generator function is told apart.
+ */
+const ACCESSOR_MEMBER_NAMES: ReadonlySet<string> = new Set([
+  'call',
+  'valueOf',
+  'toLocaleString',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
+]);
+
+/**
+ * Whether a property read on a service accessor is answered by the accessor
+ * function itself rather than by the member of the service so named.
+ */
+export function isAccessorOwnProperty(
+  accessor: object,
+  property: string,
+): boolean {
+  return (
+    property === 'then' ||
+    (property in accessor && !ACCESSOR_MEMBER_NAMES.has(property))
+  );
+}
+
 /** Members a generator keeps for itself; every other name continues the chain. */
 export function isReservedGeneratorProperty(property: string): boolean {
   return (

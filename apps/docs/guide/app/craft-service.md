@@ -73,6 +73,10 @@ const { TodoStore } = craftService(
 
 - Two exposed primitives cannot share a name: the service throws when it is
   created.
+- A service accessor is a function, so avoid the names a function already has:
+  through `TodoStore.<name>`, a member named `name`, `length`, `caller`,
+  `arguments`, `prototype`, `constructor`, `apply`, `bind`, `toString`, `then`
+  or `OmitInputs` is not reachable. `yield* TodoStore()` still reads it.
 
 A `return` is a type error, and an error at runtime. The
 `craft-ts/no-craft-service-return` lint rule reports it, and fixes the simple

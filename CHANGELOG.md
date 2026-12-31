@@ -69,6 +69,11 @@
 
 ### 🩹 Fixes
 
+- **core: a service member named `call`, `valueOf`, `toLocaleString`,
+  `hasOwnProperty`, `isPrototypeOf` or `propertyIsEnumerable` is reached through
+  its service.** `yield* Level.call()` type-checked and returned what the
+  accessor function itself answers, without any error. The legacy
+  `__defineGetter__` family is fixed the same way.
 - **core: an async derived value exposed under another name can be read.**
   `craftExpose('total', count)` in the insertion of a `state` or a `query` typed
   the member `never` for `yield* s.total()`.
