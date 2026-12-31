@@ -24,6 +24,7 @@ import type {
   PropsFromFactory,
   TemplateDependencies,
   ValidComponentFactoryInputs,
+  ValidFactoryYields,
 } from './types';
 
 type GenericTemplate<Inputs extends object, Rendered> = (
@@ -43,7 +44,8 @@ export type ValidGenericTemplate<
   ValidPendingSources<GenericTemplate<Inputs, Rendered>> &
   ValidSettledExceptions<GenericTemplate<Inputs, Rendered>> &
   ValidAsyncSlots<GenericTemplate<Inputs, Rendered>> &
-  ValidHeadingNeed<GenericTemplate<Inputs, Rendered>>;
+  ValidHeadingNeed<GenericTemplate<Inputs, Rendered>> &
+  ValidFactoryYields<GenericTemplate<Inputs, Rendered>>;
 
 /**
  * The scope a generic component opens, given where it is declared: its type is

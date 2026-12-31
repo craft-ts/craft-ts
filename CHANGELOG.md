@@ -2,6 +2,27 @@
 
 ### ⚠️ Breaking changes
 
+- **core, component: a `yield*` of an `any` value is refused.** It typed every
+  yield `any`, so no provider was asked for the services read beside it. The
+  error is `ERROR_untyped_yield`: on `craftComponent` for a template, on
+  `assertExhaustiveRouteExceptions` for `canActivate`, `canMatch`, `holdUntil`
+  and `redirectTo`. Type the value delegated to.
+
+  ```ts
+  // before: compiles, and nobody asks for the provider of A
+  craftComponent('Page', function* () {
+    yield* A();
+    yield* legacy.load(); // legacy: any
+    return p('ok');
+  });
+
+  // after: the declaration of `legacy.load` says what it yields
+  // load: () => Generator<never, void, unknown>
+  ```
+
+  A generic helper still compiles. The callers of a helper generic over what a
+  template yields are not checked: an `any` passed to it is not reported.
+
 - **core: reading a member through its service keeps the obligations of its
   source.** A `craftComputed` of a service, or a generator binding, that read a
   derived value as `yield* View.rows()` compiled without any `asyncStateNode` or

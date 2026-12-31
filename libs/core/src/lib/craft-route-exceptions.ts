@@ -426,6 +426,56 @@ type CollectRouteExceptionsErrors<Routes> = Routes extends readonly unknown[]
   ? { [Index in keyof Routes]: RouteExceptionsError<Routes[Index]> }[number]
   : never;
 
+type UntypedYieldRouteField =
+  | 'canActivate'
+  | 'canMatch'
+  | 'holdUntil'
+  | 'redirectTo';
+
+type UntypedYieldFields<RouteDefinition> = {
+  [Field in keyof RouteDefinition &
+    UntypedYieldRouteField]: RouteDefinition[Field] extends (
+    ...args: any[]
+  ) => infer Result
+    ? 0 extends 1 & Result
+      ? never
+      : Result extends Generator<infer Yielded, any, any>
+        ? 0 extends 1 & Yielded
+          ? Field
+          : never
+        : never
+    : never;
+}[keyof RouteDefinition & UntypedYieldRouteField];
+
+type CollectUntypedYields<Routes> = Routes extends readonly unknown[]
+  ? {
+      [Index in keyof Routes]: [UntypedYieldFields<Routes[Index]>] extends [
+        never,
+      ]
+        ? never
+        : {
+            route: RoutePathOf<Routes[Index]>;
+            field: UntypedYieldFields<Routes[Index]>;
+          };
+    }[number]
+  : never;
+
+/**
+ * A `yield*` of an `any` value types every yield of the field `any`: the
+ * services read beside it are lost, and no provider is asked for them. Checked
+ * on the collection, where the types of a generic route helper are known.
+ */
+export type AssertRoutesYieldsTyped<RoutesApp> = RoutesApp extends {
+  readonly _routes: infer Routes;
+}
+  ? // Double test: it stays assignable while the yields are a type parameter.
+    (
+      [CollectUntypedYields<Routes>] extends [never] ? true : never
+    ) extends never
+    ? { ERROR_untyped_yield: CollectUntypedYields<Routes> }
+    : unknown
+  : unknown;
+
 /**
  * `unknown` when every route in the collection handles exactly its reachable
  * exception codes; otherwise an error object listing the offending routes. Used
@@ -457,7 +507,9 @@ export type AssertRoutesExceptionsHandled<RoutesApp> = RoutesApp extends {
  * ```
  */
 export function assertExhaustiveRouteExceptions<RoutesApp>(
-  routes: RoutesApp & AssertRoutesExceptionsHandled<RoutesApp>,
+  routes: RoutesApp &
+    AssertRoutesExceptionsHandled<RoutesApp> &
+    AssertRoutesYieldsTyped<RoutesApp>,
 ): RoutesApp {
   return routes;
 }

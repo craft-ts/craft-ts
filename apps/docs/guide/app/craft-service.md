@@ -273,6 +273,15 @@ context, and `function` for reusable per-call logic — see
 reached from a route, a screen or the root component. Outside of those, it fails
 at runtime.
 
+**Delegating to an `any` value.** A `yield*` of an `any` value types every yield
+of the generator `any`: the services read beside it are lost and no provider is
+asked for them. It is refused with `ERROR_untyped_yield`, on `craftComponent`
+for a template, and on `assertExhaustiveRouteExceptions` for `canActivate`,
+`canMatch`, `holdUntil` and `redirectTo`. Type the value delegated to. One limit:
+the callers of a function generic over what a template yields
+(`load: () => Generator<Y, void, unknown>` delegated to inside `craftComponent`)
+are not checked, because the type is not known where the template is declared.
+
 **Exposing the whole world.** What a service yields is its API. Keep what
 consumers do not need in `craftPrivate(...)`; consumers that need more can
 yield more.
