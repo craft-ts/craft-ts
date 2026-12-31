@@ -279,6 +279,11 @@ Write from an event handler, a method or a mutation, or derive the value with
 `craftComputed`: a state written after the mount is seen by the block like any
 other change.
 
+The router outlet is not such a block. A page that navigates while the outlet
+draws it is replaced by the target. After 20 navigations of this kind in a row,
+with no page that stays, the next one is ignored and reported to the error
+handler.
+
 ### Progressive `forNode` rendering
 
 See the dedicated [Progressive `forNode` rendering](/guide/components/schedule-for)

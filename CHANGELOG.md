@@ -2,16 +2,16 @@
 
 ### 🩹 Fixes
 
-- core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` after a failed `loadChildren`.
-- **core: a navigation called while a page is drawn is matched.** A page whose
-  body navigates during its first drawing changed the address but could leave
-  the target unshown: the router matched the new address only at a later,
-  unrelated update. It is now matched as soon as the current one is. Two pages
-  that send to each other at every drawing now stop with a reactive cycle error.
-  One case is still open: a page drawn by the outlet's own template (at the
-  first load, on the server, or after a guard) that navigates to a page ready at
-  once is still not replaced on screen. Navigate from an event, a method or a
-  route guard there.
+- core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` once a `loadChildren` has ended, whether it loaded or failed.
+- **core, component: a navigation called while a page is drawn is matched.** A
+  page whose body navigates during its first drawing changed the address but
+  could leave the target unshown, until a later, unrelated update. The target is
+  now shown, at a navigation, at the first load, after a guard and on the
+  server. Such navigations are bounded: after 20 in a row with no page that
+  stays, the next one is ignored and reported to the error handler. The last page
+  drawn stays, at its own address, and the application keeps navigating. A page
+  left while being drawn during hydration is reported as a hydration mismatch,
+  then replaced by the page the server rendered.
 - **core: a route guard that reads `settledValue()` waits for the data.**
   `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
   compiled, then left a blank screen with no error when the value was not there
