@@ -16,11 +16,15 @@ import { createCraftRouterOutletController } from './craft-router-outlet';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { craftService } from './craft-service';
 import { catchTag } from './craft-program-operators';
-import { ɵholdSettledRead, ɵsettledNoticeOf } from './craft-settled';
+import {
+  CraftNotSettled,
+  ɵholdSettledRead,
+  ɵsettledNoticeOf,
+} from './craft-settled';
 import { craftUntilSettled } from './craft-until-settled';
 import { craftUse } from './craft-use';
 import { type Type } from './host/craft-compat';
-import { craftSignal } from './host/craft-signal';
+import { craftBatch, craftSignal, craftWatch } from './host/craft-signal';
 import { CraftTestBed } from './host/craft-test-bed';
 import { query } from './query';
 import { rawReactiveFacade } from './reactive-read';
@@ -97,12 +101,17 @@ const goneToLogin = {
   }),
 };
 
-function open(step: Step, guard: Guard, server = false) {
+function open(
+  step: Step,
+  guard: Guard,
+  server = false,
+  handlers: typeof goneToLogin = goneToLogin,
+) {
   const page = <Component>(component: Type<Component>) => ({
     loadComponent: async () => component,
   });
   const { settledGuardRoutes } = craftRoutes('settledGuard', [
-    craftRoute('page', { ...page(Page), [step]: guard }, goneToLogin),
+    craftRoute('page', { ...page(Page), [step]: guard }, handlers),
     craftRoute('login', page(Login)),
     craftRoute('other', page(Other)),
   ]);
@@ -590,6 +599,153 @@ describe('a live guard that discovers a source after the display', () => {
 
     expect(screen(outlet)).toBe('/other loaded Other');
     expect(rights.loads).toHaveLength(1);
+  });
+});
+
+/** Two shared values the test gives, without one at first. */
+function answers() {
+  const first = craftSignal<boolean | undefined>(undefined);
+  const second = craftSignal<boolean | undefined>(undefined);
+  const settled = (value: boolean | undefined) => {
+    if (value === undefined) throw new CraftNotSettled('answer');
+    return value;
+  };
+  const { Answers } = craftService(
+    { name: 'Answers', providedIn: 'global' },
+    function* () {
+      yield* craftComputed('one', () => settled(first()));
+      yield* craftComputed('two', () => settled(second()));
+    },
+  );
+  return { first, second, Answers };
+}
+
+const displayed = async (guard: Guard, handlers?: typeof goneToLogin) => {
+  const outlet = open('canActivate', guard, false, handlers)();
+  await flush();
+  expect(screen(outlet)).toBe('/page loaded Page');
+  return outlet;
+};
+
+describe('a live guard whose answer comes with a change of what it read before', () => {
+  it.each([
+    [true, '/page loaded Page'],
+    [false, '/login loaded Login'],
+  ])('a role derived from the answer (admin: %s)', async (pro, expected) => {
+    const { Account, account } = sources();
+    const known = craftSignal(true);
+    const { Role } = craftService(
+      { name: 'Role', providedIn: 'global' },
+      function* () {
+        yield* craftComputed('current', function* () {
+          const me = yield* Account.current.value();
+          return me?.pro ? 'admin' : 'guest';
+        });
+      },
+    );
+    const outlet = await displayed(function* () {
+      if (known()) return true;
+      if ((yield* Role.current()) === 'admin') return true;
+      yield* Account.current.settledValue();
+      return craftException({ _tag: 'NOT_PRO' });
+    });
+    known.set(false);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+
+    account.last().ok(pro);
+    await flush();
+
+    expect(screen(outlet)).toBe(expected);
+    expect(account.loads).toHaveLength(1);
+  });
+
+  it.each(['answer first', 'role first'])(
+    'one batch writes both, %s',
+    async (order) => {
+      const role = craftSignal('admin');
+      const { first, Answers } = answers();
+      const outlet = await displayed(function* () {
+        if (role() === 'admin') return true;
+        return allow(yield* Answers.one());
+      });
+      role.set('guest');
+      await flush();
+
+      const writes = [() => first.set(false), () => role.set('admin')];
+      craftBatch(() => {
+        for (const write of order === 'role first' ? writes.reverse() : writes)
+          write();
+      });
+      await flush();
+
+      expect(screen(outlet)).toBe('/page loaded Page');
+    },
+  );
+
+  it('an effect writes the role once it sees the answer', async () => {
+    const role = craftSignal('admin');
+    const { first, Answers } = answers();
+    const outlet = await displayed(function* () {
+      if (role() === 'admin') return true;
+      return allow(yield* Answers.one());
+    });
+    role.set('guest');
+    await flush();
+    const sync = craftWatch(() => {
+      if (first() === false) role.set('admin');
+    });
+
+    first.set(false);
+    await flush();
+    sync.destroy();
+
+    expect(screen(outlet)).toBe('/page loaded Page');
+  });
+
+  it.each(['answer first', 'plan first'])(
+    'what was read between two waits, %s',
+    async (order) => {
+      const role = craftSignal('admin');
+      const plan = craftSignal('free');
+      const { first, second, Answers } = answers();
+      const outlet = await displayed(function* () {
+        if (role() === 'admin') return true;
+        yield* Answers.one();
+        if (plan() === 'paid') return true;
+        return allow(yield* Answers.two());
+      });
+      role.set('guest');
+      await flush();
+      first.set(true);
+      await flush();
+
+      const writes = [() => second.set(false), () => plan.set('paid')];
+      craftBatch(() => {
+        for (const write of order === 'plan first' ? writes.reverse() : writes)
+          write();
+      });
+      await flush();
+
+      expect(screen(outlet)).toBe('/page loaded Page');
+    },
+  );
+
+  it('the visitor leaves as the answer comes', async () => {
+    const role = craftSignal('admin');
+    const { first, Answers } = answers();
+    const outlet = await displayed(function* () {
+      if (role() === 'admin') return true;
+      return allow(yield* Answers.one());
+    });
+    role.set('guest');
+    await flush();
+
+    first.set(false);
+    void router().navigateByUrl('/other');
+    await flush();
+
+    expect(screen(outlet)).toBe('/other loaded Other');
   });
 });
 

@@ -273,6 +273,10 @@ export function evaluateCraftGuardSync(
  * read without a value stays on it and goes on from there once it answers: what
  * it already did, a query it created included, is not done again. A change to
  * anything it read before gives that run up and starts a new one.
+ *
+ * What answers a read may also change what the run read before it, in any order:
+ * the run goes on in a microtask, once every watch has seen the change, and only
+ * if none of them gave it up.
  */
 export function ɵwatchCraftLiveGuard(
   start: () => Generator<unknown, unknown, unknown>,
@@ -294,6 +298,7 @@ export function ɵwatchCraftLiveGuard(
     iterator: Generator<unknown, unknown, unknown>,
     resume?: unknown,
   ) => {
+    const owner = run;
     let request: ReactiveReadRequest | undefined;
     const result = evaluateCraftGuardSync(
       iterator,
@@ -302,6 +307,8 @@ export function ɵwatchCraftLiveGuard(
       resume,
       (left) => (request = left),
     );
+    // The guard itself may have left the page.
+    if (owner !== run) return;
     if (request) waitFor(iterator, request);
     else decide(result);
   };
@@ -312,20 +319,27 @@ export function ɵwatchCraftLiveGuard(
   ) => {
     const owner = run;
     const ready = computed(() => !suspensionOf(request));
+    const due = craftSignal(false);
+    let scheduled = false;
     let resumed = false;
     const wait = craftWatch(() => {
+      if (!due()) {
+        if (scheduled || !ready()) return;
+        scheduled = true;
+        queueMicrotask(() => {
+          if (owner === run) due.set(true);
+        });
+        return;
+      }
       // Something read since the wait has changed.
       if (resumed) {
         restarts.set(untracked(restarts) + 1);
         return;
       }
-      if (!ready()) return;
       resumed = true;
       advance(iterator, ɵretriedYield(request));
     });
-    // The run may have been given up by what it just decided.
-    if (owner === run) waits.push(wait);
-    else wait.destroy();
+    waits.push(wait);
   };
 
   const watch = runInCraftContext(injector, () =>
@@ -337,8 +351,8 @@ export function ɵwatchCraftLiveGuard(
   );
   return {
     destroy: () => {
-      giveUp();
       watch.destroy();
+      giveUp();
     },
   };
 }
