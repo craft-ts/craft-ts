@@ -4,7 +4,7 @@
 
 - **stream: `toStream` and `toChanges` no longer lose a value written by their own listener.** It is delivered once the listener returns; a listener that writes a different value at every delivery is stopped after 100 with a `CraftReactiveCycleError`.
 - **core: a `state` or `queryParams` member named `name`, `length`, `caller` or `arguments` works.** Creating the primitive used to throw `Cannot assign to read only property`.
-- **component: a function under an unknown element key that returns nothing is reported.** `div({ advance: () => … })` runs while rendering; the console now says so, once per key and tag.
+- **component: a function under an unknown element key that returns nothing is reported.** `div({ advance: () => … })` runs while rendering; the console now says so, once per key and tag. A standard HTML attribute is never reported.
 - **router: a redirection that leads back to the refused address now warns.** The outlet still stays empty, since a refused page must not stay on screen.
 - **forms: a custom control is touched when the focus leaves it.** Controls declared with `provideCraftFieldValueControl` or `provideCraftFieldCheckboxControl` stayed `craft-untouched`, so errors shown on touched fields never appeared.
 

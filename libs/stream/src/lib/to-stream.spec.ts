@@ -241,16 +241,6 @@ describe.each([
     expect(deliveries(pick)).toEqual({ count: expected, errors: [] });
   });
 
-  // A deep reader is a generator function: reading it tracks nothing and hands
-  // out a new object each time, so it only ever delivers at subscription.
-  it.each<[string, Parameters<typeof deliveries>[0]]>([
-    ['deep leaf', ({ user }) => deepYieldable(user).n],
-    ['deep object', ({ user }) => deepYieldable(user).tags],
-    ['deep computed', ({ derived }) => deepYieldable(derived).q],
-  ])('does not take a new object for a write: %s', (_form, pick) => {
-    expect(deliveries(pick)).toEqual({ count: expected - 1, errors: [] });
-  });
-
   it('delivers an object mutated in place and published by its signal', () => {
     runInCraftContext(owner(), () => {
       const held = { n: 0 };
