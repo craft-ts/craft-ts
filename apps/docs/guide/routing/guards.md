@@ -302,13 +302,13 @@ never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuar
 [The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
 and an error close the page too.
 
-A live guard goes on past `craftUntilSettled` or `craftUntilDefined` when what it waits for is
-**shared**, such as a query of a service: the same one it waited for on entry. It follows the query
-and everything read after it. While the query loads again, the page stays; it closes only if the new
-answer says so.
+A live guard goes on past `craftUntilSettled`, `craftUntilDefined` or
+[`settledValue()`](#settled-value) when what it waits for is **shared**, such as a query of a service:
+the same one it waited for or read on entry. It follows the query and everything read after it. While
+the query loads again, the page stays; it closes only if the new answer says so.
 
-What the guard creates itself, a query or an HTTP call, is new at each run. The guard stops there
-and keeps the page: that part is checked on entry only. So read a query of a service when access can
+What the guard creates itself, a query or an HTTP call, is new at each run. When the guard has to
+wait for it, it stops there and keeps the page: that part is checked on entry only. So read a query of a service when access can
 be lost. A shared wait placed before it now lets the guard reach it again on each change, which
 sends its request again.
 
@@ -422,10 +422,30 @@ When a `canActivate` guard returns an **object**, it becomes the route's
 ## Async guards {#async-guards}
 
 The guards above are **synchronous** — every `craftGen` resolves in one pass. To decide based on data
-that has to be _fetched first_, suspend the composing guard with `craftUntilSettled` (or `craftUntilDefined`).
-The guard stays a normal generator: `yield* a(); const x = yield* craftUntilSettled(...); yield* b()`
+that has to be _fetched first_, read it with `yield* query.settledValue()`, or suspend the composing guard
+with `craftUntilSettled` (or `craftUntilDefined`). The guard stays a normal generator: `yield* a(); const x = yield* craftUntilSettled(...); yield* b()`
 composes across the await, and the awaited operation's `craftException`s flow into the same
 exhaustive `handleExceptions` map — the compiler still forces you to handle every reachable code.
+
+### `settledValue()` — read a value that may not be there yet {#settled-value}
+
+In `canMatch`, `canActivate` and `holdUntil`, `yield* source.settledValue()` waits until the source
+has a value, then the guard goes on from that line. It is not run again from the start. The same holds
+for a `craftComputed` that reads one or several sources.
+
+<<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#settled
+
+- An exception of the source goes to `handleExceptions`, like with `craftUntilSettled`.
+- Only a read made with `yield*` waits. A service that reads `settledValue()` while it is being created
+  is not created again, and `redirectTo` and exception handlers
+  [do not change](./exception-handling.md#pitfalls).
+- A server render starts the queries the guard waits for.
+
+Use `craftUntilSettled` instead:
+
+- for an HTTP call that needs no query;
+- when the guard must judge the **next** answer. While a query loads again and keeps its previous value,
+  `settledValue()` gives that value at once; `craftUntilSettled` waits for the new one.
 
 ### `craftUntilSettled` — await a resource or an HTTP call
 
@@ -463,7 +483,7 @@ non-nullable. It takes a signal, such as a `craftSignal`, or the reader of a `st
 
 ### Notes
 
-- A guard that never reaches an `craftUntilSettled` / `craftUntilDefined` await still resolves **synchronously**
+- A guard that never has to wait still resolves **synchronously**
   (no forced microtask) — existing synchronous guards are unchanged.
 - This works for both `canActivate` and `canMatch`; the outlet drives the guard to settlement after
   the URL commits.

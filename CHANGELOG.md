@@ -1,5 +1,13 @@
 ## Unreleased
 
+### 🩹 Fixes
+
+- **core: a route guard that reads `settledValue()` waits for the data.**
+  `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
+  compiled, then left a blank screen with no error when the value was not there
+  yet. The stage now waits, then goes on from that read. A live `canActivate`
+  follows the shared sources it read on entry.
+
 ### ⚠️ Breaking changes
 
 - **core, component: a `yield*` of an `any` value is refused.** It typed every
