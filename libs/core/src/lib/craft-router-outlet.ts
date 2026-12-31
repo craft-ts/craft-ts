@@ -449,7 +449,13 @@ export class CraftRouterOutletController {
 
   destroy(): void {
     destroyCraftOwner(this, [
-      () => this.routeActivationTracker.release(this),
+      () => {
+        // Removed while its page was still awaited: unless another outlet
+        // takes over, nothing will show it.
+        if (this.routeActivationTracker.release(this)) {
+          this.settle.abandon(this._wait);
+        }
+      },
       () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
@@ -529,6 +535,7 @@ export class CraftRouterOutletController {
     this.routeActivationTracker.begin(this.router.url);
     this.routeActivationTracker.hold(this);
     this._wait = this.settle.pending;
+    this.settle.resume(this._wait);
     this._pendingDeactivation = false;
     const { activated } = sliceCraftMatchForOutlet(match);
 

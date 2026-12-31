@@ -1389,6 +1389,8 @@ function createNativeCraftRouter(
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
+  /** A navigation is telling its `NavigationStart` listeners it starts. */
+  let announcing = false;
 
   // `commit` emits the router events for Craft-initiated navigations. A
   // browser back/forward changes history without going through `commit`, so
@@ -1542,16 +1544,28 @@ function createNativeCraftRouter(
         }
       : extras;
     navigation.current = { extras: withVt };
-    const answer = settle?.begin(
-      url,
-      untracked(() => serializeLocation(location())),
-      extras?.ɵanswers,
-    );
+    // Called by a `NavigationStart` listener: the navigation it was told about
+    // writes its address after this one, which is replaced before it is shown.
+    const replaced = announcing;
+    const before = settle?.pending;
+    const answer = replaced
+      ? undefined
+      : settle?.begin(
+          url,
+          untracked(() => serializeLocation(location())),
+          extras?.ɵanswers,
+        );
+    const opened = settle?.pending === before ? null : settle?.pending;
     const id = ++navigationId;
     let written = false;
     try {
-      for (const listener of listeners) {
-        listener({ type: 'NavigationStart', url, navigationId: id });
+      announcing = true;
+      try {
+        for (const listener of listeners) {
+          listener({ type: 'NavigationStart', url, navigationId: id });
+        }
+      } finally {
+        announcing = replaced;
       }
       if (withVt?.skipLocationChange) {
         history.skip(url, withVt.state ?? null);
@@ -1565,10 +1579,12 @@ function createNativeCraftRouter(
       }
       written = true;
     } finally {
-      // The caller gets the error: nothing is left to answer.
-      if (!written) settle?.close(false);
+      // The caller gets the error: nothing is left to answer for this call.
+      if (!written && opened && opened === settle?.pending) {
+        settle.close(false);
+      }
     }
-    return answer ? answer() : Promise.resolve(true);
+    return answer ? answer() : Promise.resolve(!replaced);
   };
 
   const router: CraftRouter = {

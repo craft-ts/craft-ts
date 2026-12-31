@@ -53,7 +53,8 @@ type CraftRouteActivationTracker = {
   subscribe(listener: (event: CraftRouteActivationEvent) => void): () => void;
   /** `owner` (an outlet, a children load) has a page to show and has not yet. */
   hold(owner: object): void;
-  release(owner: object): void;
+  /** Whether `owner` was still holding. */
+  release(owner: object): boolean;
   /** Called at each `hold` and `release`, with whether anything still waits. */
   subscribeWaiting(listener: (waiting: boolean) => void): () => void;
 };
@@ -194,7 +195,9 @@ function createCraftRouteActivationTracker(): CraftRouteActivationTracker {
       notifyWaiting();
     },
     release(owner) {
-      if (holders.delete(owner)) notifyWaiting();
+      const held = holders.delete(owner);
+      if (held) notifyWaiting();
+      return held;
     },
     subscribeWaiting(listener) {
       waitingListeners.add(listener);

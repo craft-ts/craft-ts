@@ -92,6 +92,7 @@ async function setup(
     outlet?: boolean;
     features?: unknown[];
     providers?: unknown[];
+    root?: ReturnType<typeof craftComponent>;
   } = {},
 ) {
   window.history.replaceState(null, '', '/home');
@@ -100,7 +101,8 @@ async function setup(
   vi.spyOn(console, 'warn').mockReturnValue(undefined);
   const Empty = craftComponent('AwaitedEmpty', () => p('NO OUTLET'));
   const rendered = await renderCraftComponent(
-    (options.outlet === false ? Empty : CraftRouterOutlet) as never,
+    (options.root ??
+      (options.outlet === false ? Empty : CraftRouterOutlet)) as never,
     {
       providers: [
         ...(provideCraftRouter as (...args: unknown[]) => unknown[])(
@@ -407,6 +409,66 @@ describe('a wait closed by something else', () => {
     app.destroy();
     await sleep();
     expect(answer.value).toBe(false);
+  });
+
+  it('false once the outlet that waits for the page is removed', async () => {
+    const shown = signal(true);
+    const Root = craftComponent('AwaitedRemovable', () =>
+      div(shown() ? [CraftRouterOutlet({})] : []),
+    );
+    const app = await setup(page({ canActivate: refuse }), { root: Root });
+    const answer = app.go('/p');
+    await app.settle();
+    shown.set(false);
+    await app.settle();
+    expect(answer.value).toBe(false);
+  });
+
+  it('true when another outlet takes over during the wait', async () => {
+    const first = signal(true);
+    const Root = craftComponent('AwaitedReplaced', () =>
+      div(
+        first()
+          ? [div([CraftRouterOutlet({})])]
+          : [p('moved'), div([CraftRouterOutlet({})])],
+      ),
+    );
+    const app = await setup(page({ canActivate: accept }), { root: Root });
+    const answer = app.go('/p');
+    await app.settle();
+    first.set(false);
+    await app.settle();
+    await app.open();
+    expect(app.text()).toContain('PAGE');
+    expect(answer.value).toBe(true);
+  });
+
+  it('true to the navigation shown when a listener navigates at NavigationStart', async () => {
+    const app = await setup(page({}));
+    let inner: ReturnType<typeof app.go> | undefined;
+    const listening = app.router.events.subscribe((event) => {
+      if (event.type === 'NavigationStart' && event.url === '/p') {
+        inner ??= app.go('/other');
+      }
+    });
+    const outer = app.go('/p');
+    await app.settle();
+    listening.unsubscribe();
+    expect(outer).toEqual({ value: true, view: 'PAGE', url: '/p' });
+    expect(inner?.value).toBe(false);
+  });
+
+  it('keeps the first wait when a listener throws on a second call', async () => {
+    const app = await setup(page({ canActivate: accept }));
+    const answer = app.go('/p');
+    await app.settle();
+    const listening = app.router.events.subscribe(() => {
+      throw new Error('listener boom');
+    });
+    expect(() => app.router.navigateByUrl('/p')).toThrow('listener boom');
+    listening.unsubscribe();
+    await app.open();
+    expect(answer.value).toBe(true);
   });
 
   it('false at once when a blocker holds, then proceed() waits', async () => {

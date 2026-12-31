@@ -9,6 +9,8 @@ export interface ɵCraftNavigationWait {
   readonly address: string;
   /** What the answer will be: the router and the outlets set it to `false`. */
   value: boolean;
+  /** An outlet that waited for the page is gone, and none has taken over. */
+  abandoned?: boolean;
   readonly answer: Promise<boolean>;
   readonly resolve: (value: boolean) => void;
 }
@@ -61,7 +63,7 @@ function createCraftNavigationSettle() {
       scheduled = false;
       if (!idle()) return;
       inARow = 0;
-      if (pending) close(pending.value);
+      if (pending) close(pending.value && !pending.abandoned);
     });
   };
 
@@ -97,6 +99,12 @@ function createCraftNavigationSettle() {
       if (wait && wait === pending) wait.value = false;
     },
     close,
+    abandon(wait: ɵCraftNavigationWait | null): void {
+      if (wait) wait.abandoned = true;
+    },
+    resume(wait: ɵCraftNavigationWait | null): void {
+      if (wait) wait.abandoned = false;
+    },
     /**
      * Bounds the navigations that guards and `redirectTo` functions call one
      * after the other: two that send to each other would do it forever. The row
@@ -157,7 +165,7 @@ function createCraftNavigationSettle() {
       const wait = createWait(address);
       pending = wait;
       return () => {
-        if (pending === wait && idle()) close(wait.value);
+        if (pending === wait && idle()) close(wait.value && !wait.abandoned);
         return wait.answer;
       };
     },
