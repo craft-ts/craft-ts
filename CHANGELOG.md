@@ -47,10 +47,11 @@
   that can raise `NOT_FOUND` now asks the route for a `craftExceptionHandler` of
   that code (`ERROR_unhandled_or_extra_route_exceptions`).
 
-- **core: a `state` or `queryParams` member cannot take a name its readers could
-  not reach.** `apply`, `bind`, `toString`, `then`, `__proto__`, `exceptions`,
-  `hasException` and, for `state` only, `hasSchema` are refused where they are
-  declared, and the message names the member. Through the service, such a member
+- **core: a primitive member cannot take a name its readers could not reach.**
+  On `state`, `queryParams`, `query`, `mutation` and `asyncProcess`, `apply`,
+  `bind`, `toString`, `then` and `__proto__` are refused where they are declared,
+  and the message names the member. `state` and `queryParams` also refuse
+  `exceptions` and `hasException`, and `state` refuses `hasSchema`. Through the service, such a member
   compiled and then did nothing, or read the value the primitive sets itself.
   `apply`, `bind`, `toString` and `then` did work from the reference inside the
   service: rename them too.
@@ -64,6 +65,21 @@
   // after
   yield* craftMethod('applyLevel', function* () {
     yield* set(5);
+  });
+  ```
+
+  The same applies to an insertion of a `query`, a `mutation` or an
+  `asyncProcess`:
+
+  ```ts
+  // before: compiles, `Users.list.then()` is never reached
+  query('list', config, function* () {
+    yield* craftMethod('then', () => load());
+  });
+
+  // after
+  query('list', config, function* () {
+    yield* craftMethod('loadNext', () => load());
   });
   ```
 

@@ -109,6 +109,8 @@ import {
   type CraftPrimitiveGen,
   type InsertionOutputs,
   type PipeableNamedCraftPrimitiveGen,
+  type RefuseReservedMembers,
+  type ShortcutReservedMemberName,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -1016,7 +1018,8 @@ export function mutation<
     Name,
     Name,
     RefusesStaleTime & RefusesQueryCache
-  >,
+  > &
+    RefuseReservedMembers<InsertionYielded, ShortcutReservedMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<
@@ -1531,7 +1534,8 @@ export function mutation<
     Name,
     Name,
     RefusesStaleTime & RefusesQueryCache
-  >,
+  > &
+    RefuseReservedMembers<Insertion1Yielded, ShortcutReservedMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   MutationOutput<

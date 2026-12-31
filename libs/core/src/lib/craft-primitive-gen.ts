@@ -232,13 +232,28 @@ export type RefuseReservedMembers<
   Reserved extends string,
 > = 0 extends 1 & Yielded
   ? unknown
-  : Extract<Yielded, CraftExposeRequest<Reserved, unknown>> extends infer Found
-    ? [Found] extends [never]
-      ? unknown
-      : Found extends CraftExposeRequest<infer Name, unknown>
-        ? `ERROR: rename the member '${Name}', its readers could not reach it`
-        : unknown
-    : unknown;
+  : // No `infer` in this test: a reusable insertion that is still generic keeps
+    // part of its yields unresolved, and must stay assignable.
+    [Extract<Yielded, CraftExposeRequest<Reserved, unknown>>] extends [never]
+    ? unknown
+    : `ERROR: rename the member '${Extract<Yielded, CraftExposeRequest<Reserved, unknown>>['name']}', its readers could not reach it`;
+
+/**
+ * {@link RefuseReservedMembers} carried by the primitive's `name`, for a
+ * primitive with many overloads: TypeScript only reports the last one, which
+ * stops at its first wrong argument. The refusal is wrapped in an object so that
+ * the intersection with the name keeps the message.
+ */
+export type RefuseReservedMembersOnName<
+  Yielded,
+  Reserved extends string,
+> = 0 extends 1 & Yielded
+  ? unknown
+  : [Extract<Yielded, CraftExposeRequest<Reserved, unknown>>] extends [never]
+    ? unknown
+    : {
+        readonly refused: `ERROR: rename the member '${Extract<Yielded, CraftExposeRequest<Reserved, unknown>>['name']}', its readers could not reach it`;
+      };
 
 /**
  * Return type of the named craft primitives: a {@link CraftPrimitiveGen}
