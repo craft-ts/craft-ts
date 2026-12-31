@@ -12,7 +12,7 @@ import {
   propertyRule,
   resetCssVarRegistry,
 } from './css-vars.ts';
-import { kind } from './kinds.ts';
+import { csv, kind, many } from './kinds.ts';
 import { palette } from './tokens/palette.ts';
 import { space } from './tokens/scales.ts';
 import { unit } from './tokens/units.ts';
@@ -121,6 +121,26 @@ describe('an initial value cannot read another variable', () => {
     expect(() =>
       cssVars('b', { gap: kind.length(math.max(theme.gap, unit.px(4))) }),
     ).toThrow(/computationally independent/);
+  });
+});
+
+describe('a list kind registers each of its values', () => {
+  it('separates them the way its syntax does', () => {
+    const v = cssVars('list', {
+      pads: many(kind.length)([unit.px(1), unit.px(2)]),
+      inks: csv(kind.color)([palette.text.strong, palette.text.muted]),
+    });
+
+    expect(v.pads.declaration.initialValue).toBe('1px 2px');
+    expect(v.inks.declaration.initialValue).toBe('#111318, #5b6472');
+  });
+
+  it('refuses a variable inside the list', () => {
+    const theme = cssVars('theme', { gap: kind.length(unit.px(8)) });
+
+    expect(() => cssVars('list', { pads: many(kind.length)([theme.gap]) })).toThrow(
+      /computationally independent/,
+    );
   });
 });
 

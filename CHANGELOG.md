@@ -8,6 +8,8 @@
   type error, and `cssVars` throws, naming both variables, for a `var()` reached
   through `.or()` or `math.max()`. Give the variable the value itself and write
   `set(badge.ink, theme.ink)` in a sheet.
+- **style: a `many()` or `csv()` variable registers its initial values.** The
+  `@property` block held `[object Object]`, which the build refuses.
 
 ## 0.26.0 (2026-12-30)
 
