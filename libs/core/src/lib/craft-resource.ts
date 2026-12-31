@@ -25,7 +25,11 @@ import { ɵisCraftRestoringState } from './craft-replay';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import { runCraftCleanups } from './lifecycle';
 import { unwrapMethodParams } from './util/method-trigger-nonce';
-import { ɵrestoreCraftError, ɵtoCraftError } from './util/craft-error';
+import {
+  ɵmarkCraftFailureReported,
+  ɵrestoreCraftError,
+  ɵtoCraftError,
+} from './util/craft-error';
 
 import type {
   ResourceAttemptCancellation,
@@ -161,6 +165,7 @@ export function craftResource<Value, Params>(
     if (signal) options.attempts?.settle(signal, { error });
     if (reportedFailure && Object.is(reportedFailure.error, error)) return;
     reportedFailure = { error };
+    ɵmarkCraftFailureReported(failure);
     // A thrown value is not part of the typed exceptions: nothing else says it.
     untracked(() => errorHandler.handleError(error));
   };
