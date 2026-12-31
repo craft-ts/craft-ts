@@ -1,4 +1,9 @@
-import { CraftInjector, runInCraftContext } from './host/craft-compat';
+import {
+  computed,
+  CraftInjector,
+  runInCraftContext,
+  untracked,
+} from './host/craft-compat';
 import type { CraftRouter, CraftUrlTree } from './craft-router';
 
 /**
@@ -21,7 +26,10 @@ import {
   type CraftRoutePhase,
 } from './craft-route-exceptions';
 import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
-import { CraftNotSettled } from './craft-settled';
+import { isCraftNotSettled, ɵwithSettledReadObserver } from './craft-settled';
+import { ɵinjectCraftPlatform } from './craft-platform';
+import { ɵwithActiveReactiveReader } from './reactive-read';
+import { waitUntilTrue } from './stream-kernel';
 import {
   driveCraftProgramAsync,
   isResourceSettled,
@@ -33,11 +41,81 @@ import {
 import { executeCraftRouterTrace } from './craft-router-trace';
 
 const GUARD_INVALID_YIELD_ERROR_MESSAGE =
-  'craft route guards can only yield craftService dependencies, exposed dependency helpers, or an craftUntilSettled/craftUntilDefined await request.';
+  'craft route guards can only yield craftService dependencies, exposed dependency helpers, reactive reads, or an craftUntilSettled/craftUntilDefined await request.';
 
 const GUARD_PUMP_OPTIONS: CraftProgramPumpOptions = {
   invalidYieldErrorMessage: GUARD_INVALID_YIELD_ERROR_MESSAGE,
 };
+
+/**
+ * At the entry of a page, a read that has no value yet suspends the stage, then
+ * is made again. `awaited` is told every source the stage reads that way, one
+ * already there included.
+ */
+function entryPumpOptions(
+  injector: CraftInjector,
+  awaited: Set<object> | undefined,
+): CraftProgramPumpOptions {
+  return {
+    ...GUARD_PUMP_OPTIONS,
+    onSettleAwait: (key) => awaited?.add(key),
+    readReactive: ({ identity, read }, resolve) => {
+      try {
+        return {
+          value: ɵwithSettledReadObserver(
+            (notice) => awaited?.add(notice),
+            resolve,
+          ),
+        };
+      } catch (error) {
+        if (!isCraftNotSettled(error)) throw error;
+        // A server render starts a query only when something needs it.
+        runInCraftContext(injector, () =>
+          ɵinjectCraftPlatform(),
+        )?.serverResources?.decide(error.source, 'block');
+        // Over once the read no longer suspends, whatever it then gives: a
+        // resolved source may still be held back, and a computed may go on to
+        // wait for another one.
+        const readable = computed(() => {
+          try {
+            ɵwithActiveReactiveReader(identity, read);
+          } catch (failure) {
+            return !isCraftNotSettled(failure);
+          }
+          return true;
+        });
+        return { retryAfter: waitUntilTrue(readable, injector) };
+      }
+    },
+  };
+}
+
+/**
+ * A live run follows what the page waited for when it was entered. A source it
+ * did not know, such as a query the guard creates at each run, is probed without
+ * subscribing to it: following it would start the next one, without end.
+ */
+function livePumpOptions(
+  awaited: ReadonlySet<object>,
+): CraftProgramPumpOptions {
+  return {
+    ...GUARD_PUMP_OPTIONS,
+    readReactive: ({ identity, read }, resolve) => {
+      try {
+        untracked(() => ɵwithActiveReactiveReader(identity, read));
+      } catch (error) {
+        if (
+          isCraftNotSettled(error) &&
+          error.settledNotice &&
+          !awaited.has(error.settledNotice)
+        ) {
+          throw error;
+        }
+      }
+      return { value: resolve() };
+    },
+  };
+}
 
 /** The steps of a route that decide whether its target may be displayed. */
 export type CraftRouteStage = 'match' | 'guard' | 'holdUntil';
@@ -120,7 +198,8 @@ function pumpPastSettled(
   injector: CraftInjector,
   awaited: ReadonlySet<object>,
 ): CraftProgramStep {
-  let step = pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS);
+  const options = livePumpOptions(awaited);
+  let step = pumpCraftProgramSync(iterator, injector, options);
   while (step.kind === 'await') {
     const { request } = step;
     if (
@@ -131,7 +210,7 @@ function pumpPastSettled(
     ) {
       break;
     }
-    step = pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS);
+    step = pumpCraftProgramSync(iterator, injector, options);
   }
   return step;
 }
@@ -166,7 +245,7 @@ export function evaluateCraftGuardSync(
     );
   } catch (error) {
     // A value the guard reads is not there yet: like an await, it says nothing.
-    if (error instanceof CraftNotSettled) return { kind: 'pending' };
+    if (isCraftNotSettled(error)) return { kind: 'pending' };
     if (isCraftException(error)) return { kind: 'exception', exception: error };
     return { kind: 'refused', outcome: { kind: 'thrownError', error } };
   }
@@ -311,14 +390,12 @@ async function driveStageToSettled(
   injector: CraftInjector,
   awaited?: Set<object>,
 ): Promise<CraftProgramSettledStep> {
+  const options = entryPumpOptions(injector, awaited);
   const first = runInCraftContext(injector, () =>
-    pumpCraftProgramSync(iterator, injector, GUARD_PUMP_OPTIONS),
+    pumpCraftProgramSync(iterator, injector, options),
   );
 
-  return driveCraftProgramAsync(iterator, injector, first, {
-    ...GUARD_PUMP_OPTIONS,
-    onSettleAwait: (key) => awaited?.add(key),
-  });
+  return driveCraftProgramAsync(iterator, injector, first, options);
 }
 
 async function resolveExceptionOutcomeInternal(
