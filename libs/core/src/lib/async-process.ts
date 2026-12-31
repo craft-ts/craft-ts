@@ -88,6 +88,8 @@ import {
   type CraftPrimitiveGen,
   type InsertionOutputs,
   type PipeableNamedCraftPrimitiveGen,
+  type RefuseReservedMembers,
+  type ShortcutReservedMemberName,
 } from './craft-primitive-gen';
 import {
   ɵcreateInsertionInjector,
@@ -759,7 +761,8 @@ export function asyncProcess<
     Name,
     Name,
     RefusesStaleTime & RefusesQueryCache
-  >,
+  > &
+    RefuseReservedMembers<InsertionYielded, ShortcutReservedMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
@@ -1444,7 +1447,8 @@ export function asyncProcess<
         ? RefusesQueryCache
         : RefusesStaleTime & RefusesQueryCache
       : RefusesStaleTime & RefusesQueryCache
-  >,
+  > &
+    RefuseReservedMembers<Insertion1Yielded, ShortcutReservedMemberName>,
 ): PipeableNamedCraftPrimitiveGen<
   Name,
   AsyncProcessOutput<
