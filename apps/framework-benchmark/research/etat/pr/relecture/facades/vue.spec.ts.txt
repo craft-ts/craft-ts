@@ -1,0 +1,61 @@
+// @ts-nocheck
+// @vitest-environment jsdom
+import { it } from 'vitest'; import { writeFileSync } from 'node:fs';
+import * as K from '@craft-ts/core';
+import { ɵinjectCraftPrimitiveRegistry, ɵinjectAppSnapshotRegistry } from '@craft-ts/core/internal';
+import * as C from '../index';
+import { renderCraftComponent } from './testing';
+const { state, craftMethod, craftComputed, craftEffect, craftSignal, craftService, craftUse, rawReactiveFacade, runInCraftContext, query, mutation } = K;
+import { effect as Keffect } from '../../../core/src/lib/host/craft-compat';
+const { craftComponent, div, p, span, ifNode, forNode, content } = C;
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => (v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair' }] }) } };
+const mets = function* ({ set, state: s }) { yield* craftMethod('to', (v) => set(v)); yield* craftComputed('double', function* () { return (yield* s()) * 2; }); };
+const o = {}; let k = 0; const u = (n) => n + ++k;
+const tour = () => new Promise((z) => setTimeout(z, 3));
+const cas = async (nom, f) => { const l = []; try { await f(l); } catch (e) { l.push('LEVE ' + String(e?.message).slice(0, 200)); } o[nom] = l; };
+const eff = (n, f) => craftEffect(n, function* () { return f; });
+it('vue', async () => {
+  await cas('valeur et erreurs liees', async (l) => {
+    let n; const V = craftComponent(u('V'), function* () { n = yield* state('n', { $self: 0, schema: pair }, mets);
+      return div([span(function* () { const e = yield* n.exceptions(); l.push('lie err'); return 'e' + e.list.length; }), p(function* () { const v = yield* n(); l.push('lie val'); return 'v' + v; }), p(n.double), ifNode('has', function* () { return yield* n.hasException(); }, () => span('ERR'), () => span('ok')), span(n.hasSchema)]); });
+    const w = await renderCraftComponent(V); for (const v of [2, 2, 3, 4, 5, 6]) { l.push('|' + v); craftUse(n.to(v)); await w.flush(); l.push(w.element.innerHTML); } w.destroy(); });
+  await cas('effets dans un composant', async (l) => {
+    let n; const V = craftComponent(u('V'), function* () { n = yield* state('n', { $self: 0, schema: pair }, mets);
+      yield* eff('a', () => { craftUse(n.exceptions()); l.push('exc'); }); yield* eff('b', () => { l.push('val' + craftUse(n())); }); return p(n); });
+    const w = await renderCraftComponent(V); for (const v of [2, 3, 4]) { l.push('|' + v); craftUse(n.to(v)); await w.flush(); } l.push(w.element.innerHTML); w.destroy(); });
+  await cas('effet au montage tardif (ifNode)', async (l) => {
+    let n; const on = craftSignal(false); const F = craftComponent(u('F'), function* () { yield* eff('a', () => { craftUse(n.exceptions()); l.push('exc'); }); yield* eff('b', () => { l.push('val' + craftUse(n())); }); return p('f'); });
+    const V = craftComponent(u('V'), function* () { n = yield* state('n', { $self: 0, schema: pair }, mets); return div([ifNode('on', function* () { return on(); }, () => F({}), () => span('off'))]); });
+    const w = await renderCraftComponent(V); await tour(); on.set(true); await w.flush(); for (const v of [2, 3, 4]) { l.push('|' + v); craftUse(n.to(v)); await w.flush(); } l.push(w.element.innerHTML); w.destroy(); });
+  await cas('vue gardee', async (l) => {
+    let n, inj; const on = craftSignal(true); const F = craftComponent(u('F'), function* () { n = yield* state('n', { $self: 0, schema: pair }, mets); yield* eff('a', () => { l.push('exc' + craftUse(n.exceptions()).list.length); }); yield* eff('b', () => { l.push('val' + craftUse(n())); }); return div([p(n), span(function* () { return 'e' + (yield* n.exceptions()).list.length; }), span(n.hasException)]); });
+    const V = craftComponent(u('V'), function* () { return div([ifNode('on', function* () { return on(); }, () => F({}), () => span('off'), { keepAlive: true })]); });
+    const w = await renderCraftComponent(V); on.set(false); await w.flush(); l.push('garde', w.element.innerHTML); craftUse(n.to(2)); craftUse(n.to(3)); await w.flush(); l.push('ecrit'); on.set(true); await w.flush(); l.push(w.element.innerHTML, '|'); craftUse(n.to(4)); await w.flush(); l.push(w.element.innerHTML); on.set(false); await w.flush(); w.destroy(); });
+  await cas('vue gardee, statuts lus pour la premiere fois pendant la reserve', async (l) => {
+    let n; const on = craftSignal(true); const F = craftComponent(u('F'), function* () { n = yield* state('n', { $self: 0, schema: pair }, mets); return p(n); });
+    const V = craftComponent(u('V'), function* () { return div([ifNode('on', function* () { return on(); }, () => F({}), () => span('off'), { keepAlive: true })]); });
+    const w = await renderCraftComponent(V); on.set(false); await w.flush(); const app = K.CraftInjector.create({ providers: [] }); runInCraftContext(app, () => { Keffect(() => l.push('exc' + craftUse(n.exceptions()).list.length)); Keffect(() => l.push('val' + craftUse(n()))); }); craftUse(n.to(2)); craftUse(n.to(3)); l.push(craftUse(n.hasException())); on.set(true); await w.flush(); l.push('|'); craftUse(n.to(4)); await w.flush(); l.push(w.element.innerHTML, craftUse(n.hasException())); app.destroy(); w.destroy(); });
+  await cas('nœud attache a un service, raccourcis', async (l) => {
+    const nom = u('Panier'); const S = craftService({ name: nom, providedIn: 'global' }, function* () { yield* state('n', { $self: 0, schema: pair }, mets); })[nom];
+    const V = craftComponent(u('V'), function* () { return div([p(S.n), span(S.n.double), span(S.n.hasException), span(function* () { return 'e' + (yield* S.n.exceptions()).list.length; })]); });
+    const w = await renderCraftComponent(V); l.push(w.element.innerHTML); const s = runInCraftContext(w.injector, () => craftUse(S())); craftUse(s.n.to(2)); craftUse(s.n.to(3)); await w.flush(); l.push(w.element.innerHTML); w.destroy(); });
+  // signal brut de l'etat (rawReactiveFacade, exporte)
+  const brut = (nom, vue) => cas('brut ' + nom, async (l) => { let n; const V = craftComponent(u('V'), function* () { n = yield* state('n', nom.startsWith('liste') ? [1, 2] : 0, function* ({ set }) { yield* craftMethod('to', (v) => set(v)); }); return vue(rawReactiveFacade(n), l, n); }); const w = await renderCraftComponent(V); l.push(w.element.innerHTML); craftUse(n.to(nom.startsWith('liste') ? [2, 3] : 4)); await w.flush(); l.push(w.element.innerHTML); w.destroy(); });
+  await brut('texte', (r) => p(r)); await brut('enfant', (r) => div([r, 'x'])); await brut('attribut', (r) => p({ title: r, class: r }, 'x'));
+  await brut('fonction', (r) => p(() => r()));
+  await brut('liste forNode', (r) => div([forNode(r, { track: (x) => x }, (x) => span(x))]));
+  await brut('ifNode', (r) => div([ifNode(r, () => span('oui'), () => span('non'))]));
+  await brut('ifNode nomme', (r) => div([ifNode('c', r, () => span('oui'), () => span('non'))]));
+  const E = craftComponent(u('E'), function* (i) { const v = i.v; return p(function* () { return 'in ' + (yield* v()); }); });
+  await brut('entree', (r) => div([E({ v: r })]));
+  const E2 = craftComponent(u('E'), function* (i) { return div([p(i.v), i.v]); }); await brut('entree liee', (r) => div([E2({ v: r })]));
+  await brut('etat derive', (r, l) => { const d = craftUse(state('d', r, mets)); l.push(Object.keys(d).join()); craftUse(d.to(9)); l.push(craftUse(d()), r()); return p(d); });
+  await brut('membre expose', (r, l) => { const d = craftUse(state('d', 0, function* () { yield* K.craftExpose('b', r); })); return div([p(d.b), p(function* () { return yield* d.b(); })]); });
+  const nomS = u('Ent'); const Se = craftService({ name: nomS, providedIn: 'function' }, function* (i) { yield* craftComputed('c', function* () { return 'c' + (yield* i.v()); }); })[nomS];
+  await brut('entree de service', (r) => p(craftUse(Se({ v: r })).c));
+  const nomT = u('Exp'); await brut('membre de service', (r) => { const T = craftService({ name: nomT, providedIn: 'function' }, function* () { yield* K.craftExpose('b', r); })[nomT]; const s = craftUse(T()); return div([p(s.b), span(() => typeof s.b())]); });
+  const nomU = u('Exp'); await brut('raccourci de service', (r) => { const T = craftService({ name: nomU, providedIn: 'function' }, function* () { yield* K.craftExpose('b', r); })[nomU]; return div([p(T.b)]); });
+  await brut('membre facade', (r) => p(rawReactiveFacade(craftUse(state('z', 5, mets))).double));
+  await brut('flux', (r, l) => p(String(K.isYieldableValue?.(r))));
+  writeFileSync(process.env.SORTIE, JSON.stringify(o, (c, v) => (typeof v === 'function' ? '[fn]' : typeof v === 'symbol' ? String(v) : v === undefined ? 'undef' : v)));
+}, 30000);

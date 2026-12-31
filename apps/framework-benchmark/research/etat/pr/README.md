@@ -2,8 +2,9 @@
 
 Suite de la sonde `S0` (`../RESULTATS.md`). Romain a dit de porter dans une PR les
 sept allègements de l'ensemble élargi. Règles : `docs/plans/2026-12-25-moteur-2.md`.
-Branche locale `claude/allegements-etat-179865953217877`, deux commits sur `main`
-à `17e16972`, **non poussée, sans PR**.
+Branche `claude/allegements-etat-179865953217877`, trois commits sur `main` à
+`17e16972`. **Proposée dans craft-ts/craft-ts#272** depuis que Romain a dit
+d'ajouter les façades à la demande : voir la dernière section.
 
 ## Ce que la relecture a fait de sept allègements
 
@@ -125,3 +126,60 @@ Les racines de mesure sont `tmp/etat/racines/pr` (les sources de `main` avec
 `branche.diff`) et `tmp/etat/racines/pr-membres` (la même, avec
 `../correctifs/4-statuts.diff` puis `2-membres.diff`). Commandes : `../README.md`,
 avec `VARIANTES=main,temoin,solid,strict,pr` ou `…,pr,pr-membres`.
+
+## Les façades à la demande, ajoutées (31 décembre 2026)
+
+Romain a dit de les ajouter, après avoir demandé ce qu'elles changent en code
+métier. `4-statuts` et `2-membres` sont le troisième commit de la branche.
+`branche.diff` est maintenant le code des trois commits, `tests/` porte les trois
+fichiers de tests (39 tests ; 14 échouent sur `main`, 25 passent des deux côtés).
+
+**Les écarts acceptés** : a, l'ordre de relance d'effets posés dans le tour de la
+création, quand l'un lit un statut et l'autre la valeur ; b, ses suites quand l'un
+écrit dans l'état ; c, les trois membres de statut en accesseurs.
+
+**Pourquoi `main` dépendait du tour** (lu dans `yieldable.ts` et
+`host/craft-computed-release.ts`) : le nommage lisait chaque membre de la
+référence, dont un accesseur interne qui évalue la valeur. Le calcul de la valeur
+restait abonné à la source jusqu'à la fin du tour.
+
+**La relecture adverse** (`relecture/facades/`) :
+
+- Un écart hors de a, b, c au premier passage : le signal brut d'un état nommé
+  (`rawReactiveFacade`) n'était plus reconnu comme valeur nommée. Corrigé dans
+  l'unique tour de correction, par une ligne et deux tests.
+- `main` avec les effets posés un tour plus tard contre la branche : 60 000
+  programmes, 0 différence. Refait par le coordinateur sur le code final :
+  15 000 programmes, 0 (`mesures/df3.json`).
+- **La règle 1, à la lettre, n'est pas tenue dans un cas** : si la valeur est lue
+  avant les effets dans le tour de la création (par une insertion par exemple),
+  la branche diffère de `main` « un tour plus tard ». Elle y est égale à `main` au
+  même instant (8 000 programmes, 0 différence) : rien ne change donc pour ce
+  code, et aucun allègement n'en est la cause.
+- Hors du cœur : ressources, composant qui lie valeur et erreurs, rendu serveur
+  et hydratation, rejeu croisé dans les deux sens, registre des outils, vue
+  gardée : identiques, à l'ordre a près.
+
+**Vérifié par le coordinateur** : les quinze étapes de la CI (26 projets ; suite
+racine 478 fichiers, 5 704 tests, 2 échecs attendus) ; aucun message
+`[craft render]` ; budget de taille tenu sans être relevé (`core: state`
++447 octets gzip, +2,0 %) ; page du banc identique sur 47 états ; page à lignes au
+même DOM.
+
+**Mesures sur le code final**, deux séries de 15 passes à cinq chargements
+(`mesures/page-n200-final-*.json`) :
+
+| Variante                      | Démarrage       | Aller            | Retour           |
+| ----------------------------- | --------------- | ---------------- | ---------------- |
+| `main`                        | 122,8 et 127,2  | 49,8 et 51,3     | 67,2 et 71,6     |
+| les deux premiers commits     | −6,4 et −5,9 %  | −10,2 et −9,2 %  | −5,7 et −8,4 %   |
+| **la branche, trois commits** | −15,3 et −9,7 % | −20,9 et −14,8 % | −27,5 et −25,4 % |
+| Solid                         | 20,6 et 21,5    | 8,2 et 8,1       | 10,1 et 10,3     |
+
+Écart médian du témoin : 2,9 et 5,4 % ; 4,8 et 4,5 % ; 1,8 et 2,4 %. **Lisible à
+l'aller et au retour dans les deux séries**, au démarrage dans une. La branche
+reste à 5,1 à 5,3 fois Solid au démarrage, 4,8 à 5,4 fois à l'aller.
+
+Banc étroit (`mesures/banc-final.json`), ms par millier : état nu 33,3 puis 14,8 ;
+avec une méthode 53,1 puis 21,7 (témoin 45,0) ; première lecture 1,4 puis 1,9.
+Octets vivants par état à une méthode : 11 392 puis 6 754.

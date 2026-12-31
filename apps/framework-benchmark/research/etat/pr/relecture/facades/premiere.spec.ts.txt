@@ -1,0 +1,62 @@
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import * as K from '../index';
+import { CraftInjector, runInCraftContext, effect, DestroyRef, inject } from './host/craft-compat';
+import { craftSignal, craftComputed as rawC, craftBatch } from './host/craft-signal';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
+const { state, craftMethod, craftComputed, craftEffect, craftExpose, craftService, craftUse: u, craftSettled } = K;
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => (v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair' }] }) } };
+const mets = function* ({ set, state: s }) { yield* craftMethod('to', (v) => set(v)); yield* craftComputed('double', function* () { return (yield* s()) * 2; }); };
+const tour = async () => { for (let k = 0; k < 4; k++) await Promise.resolve(); };
+const o = {}; const MEM = ['exceptions', 'hasException', 'hasSchema', 'double'];
+const lu = (f) => { try { return f(); } catch (e) { return 'LEVE ' + String(e?.message ?? e).slice(0, 160); } };
+const val = (n, m) => { const x = u(n[m]()); return m === 'exceptions' ? x.list.length : x; };
+const cas = async (nom, f, cree) => { for (const tard of [false, true]) { const app = CraftInjector.create({ providers: [] }), l = [];
+  try { const s = runInCraftContext(app, () => (cree ?? (() => u(state('n', { $self: 0, schema: pair }, mets))))(l)); if (tard) await tour(); await runInCraftContext(app, () => f(s, l, app)); await tour(); l.push('fin'); } catch (e) { l.push('LEVE ' + String(e?.message).slice(0, 200)); }
+  o[nom + (tard ? ' @tard' : ' @meme')] = l; try { app.destroy(); } catch (e) { l.push('D ' + e.message); } } };
+const suite = (n, l) => { for (const v of [2, 2, 3, 4]) { l.push('|' + v); u(n.to(v)); } };
+it('premiere', async () => {
+  for (const m of MEM) {
+    await cas('dans un effet ' + m, (n, l) => { effect(() => l.push(m + ' ' + val(n, m))); suite(n, l); });
+    await cas('membre lu sans appel dans un effet ' + m, (n, l) => { effect(() => { l.push(typeof n[m]); }); suite(n, l); });
+    await cas('en untracked dans un effet ' + m, (n, l) => { effect(() => { l.push(K.untracked ? K.untracked(() => val(n, m)) : '-'); }); suite(n, l); });
+    await cas('dans un craftComputed ' + m, (n, l) => { const c = u(craftComputed('c', function* () { l.push('calc'); const x = yield* n[m](); return JSON.stringify(x); })); l.push(u(c())); effect(() => l.push('eff ' + u(c()))); suite(n, l); });
+    await cas('dans un calcul brut ' + m, (n, l) => { const c = rawC(() => { l.push('calc'); return val(n, m); }); effect(() => l.push('eff ' + c())); suite(n, l); });
+    await cas('pendant un lot ' + m, (n, l) => { effect(() => l.push('val ' + u(n()))); craftBatch(() => { u(n.to(2)); l.push(val(n, m)); u(n.to(3)); l.push(val(n, m)); u(n.to(6)); l.push(val(n, m)); }); l.push(val(n, m)); suite(n, l); });
+    await cas('apres refus ' + m, (n, l) => { u(n.to(2)); u(n.to(3)); l.push(val(n, m)); suite(n, l); });
+    await cas('pendant la destruction ' + m, (n, l, app) => { inject(DestroyRef).onDestroy(() => l.push('D ' + lu(() => val(n, m)))); u(n.to(2)); });
+    await cas('apres la destruction ' + m, async (n, l, app) => { u(n.to(3)); app.destroy(); l.push(lu(() => val(n, m)), lu(() => u(n.to(4))), lu(() => val(n, m)), lu(() => val(n, m))); });
+    await cas('dans un effet qui se detruit ' + m, (n, l) => { const e = effect(() => { l.push('a ' + val(n, m)); if (l.length > 2) e.destroy(); }); suite(n, l); });
+    await cas('dans un effet, conditionnel ' + m, (n, l) => { effect(() => l.push(u(n()) > 1 ? m + val(n, m) : 'non')); suite(n, l); });
+    await cas('craftEffect ' + m, (n, l) => { u(craftEffect('e', function* () { return function* () { const x = yield* n[m](); l.push(JSON.stringify(x)); }; })); suite(n, l); });
+    await cas('ecriture sans lecture prealable ' + m, (n, l) => { l.push(lu(() => { Object.assign(n, { [m]: () => 'x' }); return 'ok'; }), lu(() => typeof n[m]), lu(() => val(n, m))); });
+    await cas('suppression ' + m, (n, l) => { l.push(lu(() => delete n[m]), lu(() => typeof n[m]), Object.keys(n).join()); });
+    await cas('gel et descripteur ' + m, (n, l) => { l.push(lu(() => Object.isFrozen(n)), m in n, Object.hasOwn(n, m), n.propertyIsEnumerable(m)); });
+    await cas('identite ' + m, (n, l) => { const a = n[m]; l.push(a === n[m], { ...n }[m] === a, Object.assign({}, n)[m] === a, K.isYieldableValue(a), String(a.name), a[K.YIELDABLE_VALUE]); let v; effect(() => (v = n[m])); l.push(v === a); u(n.to(2)); l.push(n[m] === a); });
+  }
+  // creation dans un effet, relance
+  await cas('etat cree dans un effet, puis lu', (_, l) => { const s = craftSignal(0); let n; effect(() => { s(); l.push('cree'); K.untracked(() => { n = u(state('d', { $self: 0, schema: pair }, mets)); }); }); effect(() => l.push('exc ' + val(n, 'exceptions'))); effect(() => l.push('val ' + u(n()))); suite(n, l); s.set(1); }, () => null);
+  await cas('etat cree dans un effet sans untracked', (_, l) => { let n; effect(() => { l.push('cree'); n = u(state('d', { $self: 0, schema: pair }, mets)); }); suite(n, l); }, () => null);
+  await cas('etat cree dans un effet, statut lu dedans', (_, l) => { let n; effect(() => { if (l.length > 6) return; l.push('cree'); n = u(state('d', { $self: 0, schema: pair }, mets)); l.push(val(n, 'exceptions'), val(n, 'hasSchema')); }); suite(n, l); }, () => null);
+  await cas('etat cree dans un calcul', (_, l) => { const c = rawC(() => { l.push('calc'); return u(state('d', { $self: 0, schema: pair }, mets)); }); effect(() => { l.push('e' + u(c()())); }); suite(c(), l); }, () => null);
+  // source derivee qui change avant toute lecture
+  for (const sch of [false, true]) for (const m of ['valeur', 'exceptions', 'hasException']) await cas('source changee avant toute lecture ' + sch + m, ({ n, s }, l) => { s.set(3); s.set(5); l.push('|'); if (m !== 'valeur') l.push(val(n, m)); l.push(u(n()), val(n, 'hasException'), val(n, 'exceptions')); s.set(6); l.push(u(n()), val(n, 'hasException')); }, (l) => { const s = craftSignal(0); const d = rawC(() => { l.push('calcul'); return s(); }); const n = u(state('n', sch ? { $self: d, schema: pair } : d, mets)); l.push('cree'); return { n, s }; });
+  for (const w of [2, 3]) await cas('derive : ecrit avant toute lecture ' + w, ({ n, s }, l) => { u(n.to(w)); l.push(val(n, 'exceptions'), u(n())); s.set(8); l.push(u(n()), val(n, 'exceptions')); s.set(9); u(n.to(4)); l.push(u(n()), val(n, 'hasException')); }, () => { const s = craftSignal(0); return { s, n: u(state('n', { $self: s.asReadonly(), schema: pair }, mets)) }; });
+  // boucle
+  await cas('cycle', (n, l) => { l.push(lu(() => { effect(() => { val(n, 'exceptions'); u(n.to(u(n()) + 2)); if (u(n()) > 400) throw new Error('stop'); }); return u(n()); })); });
+  await cas('cycle par deux effets', (n, l) => { l.push(lu(() => { effect(() => { const x = val(n, 'exceptions'); const v = u(n()); if (v < 100) u(n.to(v + 2)); }); effect(() => { const v = u(n()); l.length < 200 && l.push(v); }); return u(n()); })); });
+  // valeur objet / fonction / signal
+  await cas('valeur signal', (n, l) => { l.push(lu(() => typeof u(n())), Object.keys(n).join(), lu(() => val(n, 'exceptions'))); }, () => u(state('n', { $self: craftSignal(craftSignal(1)), schema: undefined }, function* () {})));
+  await cas('insertion expose un membre du meme nom', (n, l) => { l.push(Object.keys(n).join(), lu(() => typeof u(n.exceptions())), lu(() => u(n.hasException()))); }, () => u(state('n', 0, function* () { yield* craftExpose('exceptions', craftSignal('moi')); yield* craftExpose('hasException', () => 'moi'); })));
+  await cas('insertion : lit ses insertions', (n, l) => { l.push(u(n.k())); }, (l) => u(state('n', 0, mets, function* ({ insertions, state: s }) { l.push(Object.keys(insertions).join()); yield* craftComputed('k', function* () { return (yield* insertions.double()) + (yield* s()); }); })));
+  await cas('membres divers exposes', (n, l) => { for (const c of ['sig', 'calc', 'obj', 'fn', 'autre', 'q', 'cl']) { const x = n[c]; l.push([c, typeof x, String(x?.[K.YIELDABLE_VALUE]), K.isYieldableValue(x), typeof x === 'function' ? lu(() => { const r = x(); return typeof r === 'object' && r ? JSON.stringify(lu(() => u(r))) : r; }) : Object.keys(x)]); } }, () => { const autre = u(state('autre', 7)); const sig = craftSignal(1), calc = rawC(() => 2); return u(state('n', 0, function* () { yield* craftExpose('sig', sig); yield* craftExpose('calc', calc); yield* craftExpose('obj', { a: craftSignal(3) }); yield* craftExpose('fn', () => 4); yield* craftExpose('autre', autre); yield* craftExpose('cl', class A {}); yield* K.query('q', { params: function* () { return 1; }, loader: function* () { return 1; } }); })); });
+  // le signal expose dans deux etats : quel nom porte le SIGNAL d'origine apres coup ?
+  await cas('nom pose sur le signal d origine', ({ sig, calc }, l) => { l.push(K.isYieldableValue(sig), String(sig[K.YIELDABLE_VALUE]), K.isYieldableValue(calc)); }, () => { const sig = craftSignal(1), calc = rawC(() => 2); u(state('n', 0, function* () { yield* craftExpose('sig', sig); yield* craftExpose('calc', calc); })); return { sig, calc }; });
+  await cas('etat anonyme', (n, l) => { l.push(Object.keys(n).join(), lu(() => u(n())), K.isYieldableValue(K.rawReactiveFacade(n))); effect(() => l.push('e' + val(n, 'exceptions'))); effect(() => l.push('v' + u(n()))); }, () => u(state(0)));
+  await cas('signal brut', (n, l) => { const r = K.rawReactiveFacade(n); l.push(K.isYieldableValue(r), String(r[K.YIELDABLE_VALUE]), r()); });
+  await cas('instantane jamais lu', (n, l) => { const r = ɵinjectCraftPrimitiveRegistry(); l.push(JSON.stringify(r.capture()), r.list().map((e) => Object.keys(e).join())); const s = ɵinjectAppSnapshotRegistry(); l.push(Object.getOwnPropertyNames(Object.getPrototypeOf(s)).join()); });
+  await cas('machine a etats et formulaire', (n, l) => { effect(() => l.push('exc ' + JSON.stringify(u(n.exceptions()).list.length))); effect(() => l.push('val ' + JSON.stringify(u(n())))); l.push(Object.keys(n).join()); }, () => u(state('f', { $self: { a: 'x' }, schema: { '~standard': { version: 1, vendor: 't', validate: (value) => ({ value }) } } }, K.insertForm())));
+  writeFileSync(process.env.SORTIE, JSON.stringify(o, (c, v) => (typeof v === 'function' ? '[fn]' : typeof v === 'symbol' ? String(v) : v === undefined ? 'undef' : v)));
+});

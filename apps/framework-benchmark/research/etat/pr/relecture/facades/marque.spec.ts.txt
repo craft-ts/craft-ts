@@ -1,0 +1,12 @@
+import { expect, it, onTestFinished } from 'vitest';
+import { craftUse } from './craft-use';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
+import { rawReactiveFacade } from './reactive-read';
+import { state } from './state';
+import { isYieldableValue } from './yieldable';
+it('keeps the raw signal of a state recognised as a named reactive value', () => {
+  const injector = CraftInjector.create({ providers: [] });
+  onTestFinished(() => injector.destroy());
+  const count = runInCraftContext(injector, () => craftUse(state('count', 0)));
+  expect(isYieldableValue(rawReactiveFacade(count))).toBe(true);
+});

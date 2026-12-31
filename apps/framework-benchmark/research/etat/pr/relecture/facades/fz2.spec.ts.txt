@@ -1,0 +1,57 @@
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+const VA = process.env.VA ?? 'main', VB = process.env.VB ?? 'br', TA = process.env.TA === '1', TB = process.env.TB === '1', NB = +(process.env.NB ?? 3000), G0 = +(process.env.G0 ?? 1), LECT = process.env.LECT === '1', SUIT = process.env.SUIT !== '0';
+const charge = async (v) => { const b = '/tmp/claude-0/s/797446161097/scratchpad/wt-registre/tmp/facades/relecture/v/' + v + '/libs/core/src/lib/'; const p = [];
+  for (const f of ['host/craft-compat', 'host/craft-signal', 'state', 'craft-method', 'craft-computed', 'craft-use', 'craft-primitive-gen', 'reactive-read']) p.push(await import(/* @vite-ignore */ b + f + '.ts'));
+  return Object.assign({}, ...p.map((m) => ({ ...m })), { rawC: p[1].craftComputed, craftComputed: p[4].craftComputed, CraftInjector: p[0].CraftInjector, untracked: p[0].untracked }); };
+const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => typeof v === 'number' && v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair ' + v }] } } };
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e.message ?? e).slice(0, 50); } };
+const tour = async () => { for (let k = 0; k < 4; k++) await Promise.resolve(); };
+const MEM = ['n', 'dbl', 'quad', 'exc', 'has', 'sch', 'int', 'intexc', 'cexc', 'copie', 'brut'];
+async function joue(L, P, tard) {
+  const ordre = [], runs = {}, lus = []; const i = L.CraftInjector.create({ providers: [] }); const E = []; let src, src2; const u = L.craftUse;
+  const ins = (t) => function* ({ set, state, update }) {
+    if (t.lit && LECT) yield* state();
+    yield* L.craftMethod('mets', (v) => set(v)); yield* L.craftMethod('plus', (v) => update((x) => (typeof x === 'number' ? x + v : v)));
+    yield* L.craftComputed('dbl', function* () { return (yield* state()) * 2; });
+    yield* L.craftComputed('quad', function* () { return (yield* state()) * 4 + src2(); });
+    if (t.int) { const x = yield* L.state('int', { $self: 0, schema: pair }, function* ({ set }) { yield* L.craftMethod('mets', (v) => set(v)); }); if (t.cexc) yield* L.craftComputed('cexc', function* () { return (yield* x.exceptions()).list.length + ':' + (yield* x.hasException()); }); }
+    if (t.ecrit0 !== undefined) set(t.ecrit0);
+  };
+  const lit = ([k, m]) => lu(() => { const e = E[k]; if (!e) return 'abs'; const f = { n: () => u(e()), dbl: () => u(e.dbl()), quad: () => u(e.quad()), exc: () => { const x = u(e.exceptions()); return x.list.length + String(x.list[0]?.message ?? '').slice(-12); }, has: () => u(e.hasException()), sch: () => u(e.hasSchema()), int: () => e.int ? u(e.int()) : '-', intexc: () => e.int ? u(e.int.exceptions()).list.length : '-', cexc: () => e.cexc ? u(e.cexc()) : '-', copie: () => { const c = { ...e }; return u(c.hasException()) + ':' + u(c.exceptions()).list.length; }, brut: () => L.rawReactiveFacade(e)() }; return f[m](); });
+  const ecrit = ([k, v, x]) => lu(() => { if (k === 'src') src.set(+v); else if (k === 'src2') src2.set(+v); else if (x === 'int') u(E[k]?.int?.mets(v)); else if (x === 'plus') u(E[k]?.plus(v)); else u(E[k]?.mets(v)); });
+  const vues = {}, eff = {}; let id = 0;
+  const cree = (t) => { const c = t.t === 'derive' ? src.asReadonly() : t.t === 'chaine' ? L.rawC(() => src() + src2()) : t.t === 'schemaD' ? { $self: src.asReadonly(), schema: pair } : t.t === 'schema' ? { $self: 0, schema: pair } : (t.t === 'suit' || t.t === 'suitD') && E[t.de] ? (t.t === 'suit' ? E[t.de] : { $self: E[t.de], schema: pair }) : 0; return lu(() => u(L.state('e' + E.length, c, ins(t), ...(t.deux ? [function* ({ insertions }) { yield* L.craftComputed('bis', function* () { return 1; }); }] : [])))); };
+  const pose = (e, dans) => { const n = id++; runs[n] = []; let nb = 0; const f = () => L.effect((onC) => { const v = []; for (const x of e.lit) { v.push(lit(x)); if (e.cond && !v[0]) break; } if (e.calc) v.push(lu(() => calc[n]())); ordre.push(n); runs[n].push(v.join('/')); if (e.ecrit && nb++ < 4) e.ecrit.forEach(ecrit); if (e.stop !== null && nb > 1) eff[e.stop]?.destroy?.(); if (e.fils && nb++ < 3) pose(e.fils); }); if (e.calc) calc[n] = L.rawC(() => e.calc.map(lit).join('+')); eff[n] = lu(() => e.vue ? L.ɵrunInReserve((vues[n] = L.ɵcreateReserve()), f) : f()); };
+  const calc = {};
+  const op = (q) => { if (q[0] === 'ecrit') ecrit(q[1]); else if (q[0] === 'lit') lus.push(lit(q[1])); else if (q[0] === 'lot') lu(() => L.craftBatch(() => q[1].forEach(op))); else if (q[0] === 'garde') vues[q[1]] && lu(() => L.ɵholdReserve(vues[q[1]])); else if (q[0] === 'reveil') vues[q[1]] && lu(() => L.ɵwakeReserves([vues[q[1]]])); else if (q[0] === 'stop') eff[q[1]]?.destroy?.(); };
+  const inC = (f) => L.runInCraftContext(i, f);
+  inC(() => { src = L.craftSignal(0); src2 = L.craftSignal(0); });
+  for (const w of P.vagues) { await tour();
+    inC(() => { if (w.dansEffet) L.effect(() => L.untracked(() => { if (!w.fait) for (const t of w.etats) E.push(cree(t)); w.fait = 1; })); else if (w.lotC) L.craftBatch(() => { for (const t of w.etats) E.push(cree(t)); }); else for (const t of w.etats) E.push(cree(t)); });
+    w.fait = 0;
+    if (tard) await tour();
+    inC(() => { (w.avant ?? []).forEach(ecrit); w.effets.forEach((e) => pose(e)); }); for (const q of w.ops) { ordre.push('|'); if (q[0] === 'tour') await tour(); else inC(() => op(q)); } }
+  ordre.push('fin'); inC(() => E.forEach((e, k) => typeof e === 'function' ? MEM.forEach((m) => lus.push(lit([k, m]))) : lus.push(e))); i.destroy(); return { lus, runs, ordre: ordre.join(' ') };
+}
+function tire(g) { const r = rng(g), n = (k) => Math.floor(r() * k); let tot = 0; const vagues = []; const types = ['ecrit', 'schema', 'schema', 'derive', 'schemaD', 'chaine', ...(SUIT ? ['suit', 'suitD'] : [])];
+  let nEff = 0;
+  for (let w = 1 + n(2); w--; ) { const base = tot; const etats = Array.from({ length: 1 + n(2) }, () => ({ t: types[n(types.length)], de: Math.max(0, SUIT === false ? 0 : n(++tot + 0) - 1), int: n(4) === 0, cexc: n(2) === 0, deux: n(4) === 0, lit: n(3) === 0, ...(n(6) === 0 ? { ecrit0: n(4) } : {}) })); if (!SUIT) tot = base + etats.length;
+    const l = () => [n(tot), MEM[n(MEM.length)]], e = () => { const a = n(9); return a === 0 ? ['src', n(4)] : a === 1 ? ['src2', n(4)] : a === 2 ? [n(tot), n(4), 'int'] : a === 3 ? [n(tot), 1 + n(2), 'plus'] : [n(tot), n(4)]; };
+    const ef = (d) => ({ lit: Array.from({ length: 1 + n(3) }, l), cond: n(5) === 0, vue: !d && n(5) === 0, calc: n(4) === 0 ? [l(), l()] : null, ecrit: n(3) === 0 ? Array.from({ length: 1 + n(2) }, e) : null, stop: n(8) === 0 ? n(4) : null, fils: !d && n(6) === 0 ? ef(1) : null });
+    const effets = Array.from({ length: 1 + n(4) }, () => ef(0)); nEff += effets.length;
+    const simple = () => (n(3) ? ['ecrit', e()] : ['lit', l()]); const op = (d = 0) => { if (!d && n(5) === 0) return ['tour']; const a = n(11); return a < 5 ? simple() : a < 7 && d < 2 ? ['lot', Array.from({ length: 1 + n(4) }, () => op(d + 1))] : a === 7 ? ['garde', n(nEff)] : a === 8 ? ['reveil', n(nEff)] : a === 9 && n(3) === 0 ? ['stop', n(nEff)] : simple(); };
+    vagues.push({ etats, dansEffet: n(4) === 0, lotC: n(5) === 0, avant: n(3) === 0 ? [e(), e()].slice(n(2)) : null, effets, ops: Array.from({ length: 7 }, () => op()) }); }
+  return { vagues }; }
+const S = JSON.stringify; const clone = (x) => JSON.parse(S(x));
+it('fz', async () => { const A = await charge(VA), B = await charge(VB); const out = { nb: NB, total: 0, valeurs: 0, ordre: 0, relances: 0, erreurs: {}, ex: [] };
+  const diff = async (P) => { const a = await joue(A, clone(P), TA), b = await joue(B, clone(P), TB); out.der = a; return S(a.lus) !== S(b.lus) || S(a.runs) !== S(b.runs) ? 1 : a.ordre !== b.ordre ? 2 : 0; };
+  const reduit = async (P, m) => { let chg = true; const ess = async (f) => { const Q = clone(P); if (f(Q) === false || S(Q) === S(P)) return; if ((await diff(Q)) === m) { P = Q; chg = true; } };
+    while (chg) { chg = false;
+      for (let w = P.vagues.length - 1; w >= 0; w--) { for (let k = P.vagues[w].ops.length - 1; k >= 0; k--) await ess((Q) => { Q.vagues[w].ops.splice(k, 1); }); for (let k = P.vagues[w].effets.length - 1; k >= 0; k--) { await ess((Q) => { Q.vagues[w].effets.splice(k, 1); }); for (const c of ['ecrit', 'vue', 'cond', 'stop', 'fils', 'calc']) await ess((Q) => { if (!Q.vagues[w].effets[k]) return false; Q.vagues[w].effets[k][c] = null; }); for (let z = 3; z--; ) await ess((Q) => { if (!(Q.vagues[w].effets[k]?.lit.length > 1)) return false; Q.vagues[w].effets[k].lit.splice(z, 1); }); }
+        for (const c of ['dansEffet', 'lotC', 'avant']) await ess((Q) => { Q.vagues[w][c] = null; }); for (let k = 0; k < P.vagues[w].etats.length; k++) for (const c of ['int', 'cexc', 'deux', 'lit', 'ecrit0']) await ess((Q) => { delete Q.vagues[w].etats[k][c]; }); } if (P.vagues.length > 1) for (const w of [1, 0]) await ess((Q) => { Q.vagues.splice(w, 1); }); }
+    return P; };
+  for (let g = 0; g < NB; g++) { const P = tire(Math.imul(g + G0, 7368787) + 17); const m = await diff(P); out.total++; out.relances += Object.values(out.der.runs).reduce((x, y) => x + y.length, 0); const er = [...out.der.lus, ...Object.values(out.der.runs).flat()].filter((x) => String(x).includes('ERR')); if (er[0]) out.erreurs[String(er[0]).slice(0, 70)] = (out.erreurs[String(er[0]).slice(0, 70)] ?? 0) + 1; if (m) { out[m === 1 ? 'valeurs' : 'ordre']++; if (out.ex.length < 8) { const Q = await reduit(P, m); out.ex.push([m, S(Q), await joue(A, clone(Q), TA), await joue(B, clone(Q), TB)]); } } }
+  delete out.der; out.ex.sort((x, y) => x[1].length - y[1].length); writeFileSync(process.env.SORTIE, S(out)); }, 900000);

@@ -1,3 +1,35 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 2503e215..e52d1f5a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,27 @@
++## Unreleased
++
++### ⚠️ Breaking changes
++
++- **core: effects created in the same turn as a `state` run in the order they
++  have when created later.** Creating a named state read its value once, to
++  name its members. Until the end of that turn, the effects that read the value
++  then ran before the ones that read `exceptions()`, `hasException()` or
++  `hasSchema()`, even when created after them. The value is no longer read at
++  creation: an effect that reads `exceptions()`, created before one that reads
++  the value, now runs before it after a write, as it already did when both were
++  created a turn later. Nothing changes when the value was read earlier in that
++  turn, by an insertion for instance.
++  - Effects that only read see the same values, as many times.
++  - If one of them writes to that state, the other may run fewer times and see
++    fewer passing values: with a first effect that reads `exceptions()` and
++    writes `3`, a second one that reads the value saw `1` then `3` after a write
++    of `1`, and now sees `3` only. To see every value, create the reader of the
++    value first.
++- **core: `hasSchema`, `exceptions` and `hasException` of a `state` are created
++  when they are first read.** Reading, listing and copying them is unchanged.
++  Assigning one on the state throws at the assignment; it used to throw at the
++  next read. Replace it on a copy: `{ ...count, hasException: fake }`.
++
+ ## 0.26.0 (2026-12-30)
+ 
+ ### 🚀 Features
 diff --git a/libs/core/src/lib/craft-method-replay-registry.ts b/libs/core/src/lib/craft-method-replay-registry.ts
 index 927a20d5..0bb194f7 100644
 --- a/libs/core/src/lib/craft-method-replay-registry.ts
@@ -25,10 +57,20 @@ index 927a20d5..0bb194f7 100644
    CraftMethodReplayRegistry: () => Generator<
      never,
 diff --git a/libs/core/src/lib/craft-primitive-gen.ts b/libs/core/src/lib/craft-primitive-gen.ts
-index 72c95943..8d01138a 100644
+index 72c95943..e684e63c 100644
 --- a/libs/core/src/lib/craft-primitive-gen.ts
 +++ b/libs/core/src/lib/craft-primitive-gen.ts
-@@ -399,6 +399,22 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+@@ -392,13 +392,29 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+   ref: Ref,
+   options?: {
+     /**
+-     * `false` for a ref that is already named and must not be read at
+-     * creation — reading the members of a computed's reactive value
+-     * evaluates it (`craftComputed`, `craftMethod`, `craftEffect`).
++     * `false` for a ref whose members are named elsewhere and must not be read
++     * at creation — reading the members of a reactive value evaluates it
++     * (`state`, `craftComputed`, `craftMethod`, `craftEffect`).
+      */
      markMembers?: boolean;
    },
  ): NamedCraftPrimitiveGen<Name, Ref> {
@@ -450,6 +492,127 @@ index 159d9412..01c6609b 100644
      }
      return this.injector;
    }
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index cc69f2f4..27dc826c 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -64,6 +64,7 @@ import {
+   createYieldableInsertionMethod,
+   isCraftMethod,
+   isNonYieldableInsertionMethod,
++  markYieldableValue,
+   yieldableInvocation,
+   type BrandReactiveProperties,
+   type YieldableInsertionMethods,
+@@ -94,6 +95,7 @@ import {
+   isYieldableReactiveValue,
+   rawReactiveValue,
+   nameInsertedReactiveValue,
++  RAW_REACTIVE_VALUE,
+   type DeepYieldableReactiveValue,
+   type DeepYieldableReaderOf,
+   type YieldableReactiveValue,
+@@ -602,14 +604,58 @@ export function state(
+   const name = isNamed ? nameOrStateConfig : 'state';
+   const config = isNamed ? stateConfig : nameOrStateConfig;
+   return isNamed
+-    ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+-        createStateRef(name, config, scopeProviders, ...insertions),
++    ? createLazyNamedPrimitiveGen(
++        name,
++        (scopeProviders) => {
++          const ref = createStateRef(
++            name,
++            config,
++            scopeProviders,
++            ...insertions,
++          );
++          // The raw signal is no public member, so no facade will name it: it
++          // keeps the name that naming the members used to give it.
++          markYieldableValue(rawReactiveValue(ref), String(RAW_REACTIVE_VALUE));
++          return ref;
++        },
++        // The facade names each public member when it is read: naming them here
++        // would build a facade for every one of them, and read the state.
++        { markMembers: false },
+       )
+     : createPrimitiveGen(
+         untracked(() => createStateRef(name, config, [], ...[])),
+       );
+ }
+ 
++/**
++ * A member most states are never asked for: its signal is created when it is
++ * first read, then kept like any other member.
++ */
++function defineOnFirstRead(
++  target: object,
++  key: string,
++  create: () => unknown,
++): void {
++  let created = false;
++  let value: unknown;
++  Object.defineProperty(target, key, {
++    get: () => {
++      if (!created) {
++        created = true;
++        value = create();
++      }
++      return value;
++    },
++    // Still writable, as the data property it stands for.
++    set: (next: unknown) => {
++      created = true;
++      value = next;
++    },
++    enumerable: true,
++    configurable: true,
++  });
++}
++
+ function createStateRef<StateType>(
+   name: string,
+   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+@@ -950,22 +996,24 @@ function createStateRef<StateType>(
+   const stateOutput = Object.assign(
+     readonlyStateSignal,
+     insertionsOutput.exposedInsertionsOutput,
+-    {
+-      hasSchema: craftSignal(schema !== undefined),
+-      exceptions: craftComputed(() => {
+-        // Keep the exception signal reactive when a derived source changes.
+-        stateSignal();
+-        const parse = latestStateException
+-          ? { state: latestStateException }
+-          : {};
+-        return { list: Object.values(parse), parse };
+-      }),
+-      hasException: craftComputed(() => {
+-        stateSignal();
+-        return latestStateException !== undefined;
+-      }),
+-    },
+   ) as unknown as StateOutput<StateType, {}>;
++  defineOnFirstRead(stateOutput, 'hasSchema', () =>
++    craftSignal(schema !== undefined),
++  );
++  defineOnFirstRead(stateOutput, 'exceptions', () =>
++    craftComputed(() => {
++      // Keep the exception signal reactive when a derived source changes.
++      stateSignal();
++      const parse = latestStateException ? { state: latestStateException } : {};
++      return { list: Object.values(parse), parse };
++    }),
++  );
++  defineOnFirstRead(stateOutput, 'hasException', () =>
++    craftComputed(() => {
++      stateSignal();
++      return latestStateException !== undefined;
++    }),
++  );
+ 
+   for (const property of getDeepYieldablePropertyInsertions(insertions)) {
+     const exposedName = `deepYieldable${property.charAt(0).toUpperCase()}${property.slice(1)}`;
 diff --git a/libs/core/src/lib/take-app-snapshot.ts b/libs/core/src/lib/take-app-snapshot.ts
 index d22611f1..9b391580 100644
 --- a/libs/core/src/lib/take-app-snapshot.ts
