@@ -517,14 +517,14 @@ export type FactoryYielded<Factory extends ComponentFactory> =
  * services read beside it are lost, and the route check asks for no provider.
  */
 export type ValidFactoryYields<Factory> = Factory extends (
-  ...args: any[]
+  ...args: never[]
 ) => infer Result
   ? // A template that only throws returns `never`: nothing to distribute over.
     [Result] extends [never]
     ? unknown
     : 0 extends 1 & Result
       ? unknown
-      : Result extends Generator<infer Yielded, any, any>
+      : Result extends Generator<infer Yielded, unknown, never>
         ? // Double test: while `Yielded` is a type parameter, TypeScript drops
           // the refusal branch of `… extends never`, so a generic helper
           // compiles. A single `0 extends 1 & Yielded ? message : unknown`

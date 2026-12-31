@@ -452,11 +452,11 @@ type UntypedYieldRouteField =
 type UntypedYieldFields<RouteDefinition> = {
   [Field in keyof RouteDefinition &
     UntypedYieldRouteField]: RouteDefinition[Field] extends (
-    ...args: any[]
+    ...args: never[]
   ) => infer Result
     ? 0 extends 1 & Result
       ? never
-      : Result extends Generator<infer Yielded, any, any>
+      : Result extends Generator<infer Yielded, unknown, never>
         ? 0 extends 1 & Yielded
           ? Field
           : never
