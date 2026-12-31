@@ -391,7 +391,14 @@ export type CraftRouterLinkInput<
 export type CraftRouter = {
   readonly url: string;
   createUrlTree(input: CraftRouterUrlTreeInput): CraftUrlTree;
+  /**
+   * Answers once the navigation is over: `true` when a page is reached, `false`
+   * when it was refused, blocked, replaced, sent nowhere, failed, or asked for
+   * an address already on the way. Do not await it before doing what the target
+   * page waits for.
+   */
   navigate(input: CraftRouterNavigationInput): Promise<boolean>;
+  /** Answers as {@link CraftRouter.navigate} does. */
   navigateByUrl(
     url: string | CraftUrlTree,
     extras?: CraftNavigationExtras,

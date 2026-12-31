@@ -3,9 +3,61 @@
 While a page is waited for, the links leading to it carry
 `data-status="pending"`: see [the pending link](/guide/routing/pending-ui#the-link-that-was-followed-data-status-pending).
 
-Three router behaviours that no route declaration states by itself: keeping the
-user on a page with unsaved work, giving Back/Forward their scroll position
-back, and deciding which search params a link carries.
+Router behaviours that no route declaration states by itself: what a navigation
+answers, keeping the user on a page with unsaved work, giving Back/Forward their
+scroll position back, and deciding which search params a link carries.
+
+## What `navigate` and `navigateByUrl` answer
+
+The promise is answered once the navigation is over: the guards, `redirectTo`,
+`holdUntil`, `loadChildren`, `loadComponent`, the redirections and the drawing of
+the page are waited for. A navigation that waits for nothing answers at once.
+
+```ts
+if (!(await router.navigateByUrl('/orders'))) return;
+focusFirstOrder();
+```
+
+It is `true` when a page is reached, the one a redirection leads to included, and
+`false` when:
+
+- a guard refuses with `stay()`, or a redirection reaches no address;
+- no route matches, a page or its chunk fails, or the navigation throws an error
+  shown by the error component;
+- another navigation replaces it, Back and Forward included, or the application
+  is destroyed;
+- a blocker holds it: the answer comes at once, and `proceed()` returns a new
+  promise that waits;
+- the address asked for is already on the way (same path and query): the first
+  call keeps the outcome. A double click answers `true` then `false`;
+- a page navigates while drawn, for the 21st time in a row: see below.
+
+A change of the anchor alone ends nothing: the page is the same.
+
+**Do not wait for what the page needs.** A navigation awaited before the code
+that lets its page appear waits for itself. Keep the promise, do the work, then
+await:
+
+```ts
+const arrived = router.navigateByUrl('/account');
+session.restore();
+await arrived;
+```
+
+The same holds in a guard, a source or a `loadChildren` that the target page
+waits for: call `navigateByUrl` without awaiting it. With fake timers, advance
+the clock before awaiting.
+
+Two cases answer without waiting:
+
+- a named navigation that goes back to the previous page of the application
+  (`history.back()`);
+- a child outlet that appears later, once its parent page is already on screen:
+  what that child route waits for is no longer part of the navigation.
+
+A page whose body navigates while it is drawn is followed. After 20 such pages in
+a row, with none that stays, the navigation of the next one is ignored, answers
+`false` and is reported once to the error handler of the router.
 
 ## Block a navigation: `router.block`
 

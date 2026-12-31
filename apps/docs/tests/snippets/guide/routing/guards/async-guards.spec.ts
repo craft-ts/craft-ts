@@ -217,7 +217,8 @@ describe('guide/routing/guards.md, async guards', () => {
       ]) as never,
     });
     const router = rendered.injector.run(() => ɵinjectCraftRouterRuntime());
-    await router?.navigateByUrl(url);
+    // Not awaited: a page can stay closed until the test restores the session.
+    void router?.navigateByUrl(url);
     await new Promise((resolve) => setTimeout(resolve, 500));
     return document.body.textContent;
   };
