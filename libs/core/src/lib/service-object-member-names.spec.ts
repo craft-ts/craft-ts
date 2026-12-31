@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { craftService } from './craft-service';
 import { craftUse } from './craft-use';
 import { setupCraftServiceTest } from './setup-craft-service-test';
@@ -23,7 +23,7 @@ const nativeNames = [
 ] as const;
 
 describe.each(['call'] as const)('a service member named `%s`', (member) => {
-  it('is reached through the yield shortcut and the metadata `inject`', () => {
+  it('is reached through the yield shortcut', () => {
     // The overload of one name is not expressible over a computed one.
     const { Filter, FILTER_META_DATA } = craftService(
       { name: 'Filter', providedIn: 'global' },
@@ -34,7 +34,10 @@ describe.each(['call'] as const)('a service member named `%s`', (member) => {
     const { injector } = setupCraftServiceTest();
     injector.run(() => {
       expect(craftUse(Filter[member]())).toBe(7);
-      expect(craftUse(FILTER_META_DATA.inject[member]()())).toBe(7);
+      // `inject` is synchronous and stays a function for the language.
+      expect(Reflect.get(FILTER_META_DATA.inject, member)).toBe(
+        Function.prototype.call,
+      );
     });
   });
 });
@@ -50,17 +53,7 @@ describe('a service without a member of that name', () => {
     return { Plain, inject: PLAIN_META_DATA.inject };
   };
 
-  it('keeps `call` of the metadata `inject`', () => {
-    const { inject } = plain();
-    const { injector } = setupCraftServiceTest();
-    injector.run(() => {
-      expect(Reflect.apply(Reflect.get(inject, 'call'), inject, [null])).toBe(
-        inject(),
-      );
-    });
-  });
-
-  it('binds the inputs given to the native `call`', () => {
+  it('keeps the native `call` of the metadata `inject`', () => {
     const { PLAIN_META_DATA } = craftService(
       { name: 'Plain', providedIn: 'function' },
       function* (inputs: { start: number }) {
@@ -70,17 +63,32 @@ describe('a service without a member of that name', () => {
     const { injector } = setupCraftServiceTest();
     injector.run(() => {
       const inject = PLAIN_META_DATA.inject;
-      const bindings = { start: 3 };
+      // `inject.call`, read as a property and applied to `inject`.
       const call: (
-        thisArg: null,
-        bound: typeof bindings,
+        this: unknown,
+        thisArg: unknown,
+        bound: { start: number },
       ) => { level: () => Generator<never, number> } = Reflect.get(
         inject,
         'call',
       );
-      const native = call(null, bindings);
-      expect(craftUse(native.level())).toBe(3);
+      for (const thisArg of [null, { start: 99 }, { name: 'x' }]) {
+        const native = Reflect.apply(call, inject, [thisArg, { start: 3 }]);
+        expect(craftUse(native.level())).toBe(3);
+      }
     });
+  });
+
+  it('types `inject.call` as the method of a function, member or not', () => {
+    const { FILTER_META_DATA } = craftService(
+      { name: 'Filter', providedIn: 'global' },
+      function* () {
+        yield* state('call', 7);
+      },
+    );
+    expectTypeOf(FILTER_META_DATA.inject.call).toEqualTypeOf<
+      CallableFunction['call']
+    >();
   });
 
   it('keeps what every function answers, inside and outside a context', () => {

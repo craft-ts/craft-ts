@@ -400,7 +400,9 @@ function createInjectHelper(
         return Reflect.get(target, property, receiver);
       }
 
-      if (isAccessorOwnProperty(target, property)) {
+      // `inject` is synchronous: its `call` stays the one of a function, whose
+      // first argument is a `thisArg` and not the inputs.
+      if (property === 'call' || isAccessorOwnProperty(target, property)) {
         return Reflect.get(target, property, receiver);
       }
 
@@ -434,30 +436,9 @@ function createInjectHelper(
               ? OMIT_INPUTS_BINDINGS
               : isDirectCall
                 ? undefined
-                : // A `thisArg` is never bindings: they come after it.
-                  ((property === 'call' && callArgs[0] == null
-                    ? callArgs[1]
-                    : callArgs[0]) as Record<string, unknown>),
+                : (callArgs[0] as Record<string, unknown>),
           );
           const propertyValue = Reflect.get(Object(serviceValue), property);
-
-          // `inject` is synchronous: a service without a `call` member leaves
-          // `inject.call(thisArg, bindings, expose)` to the language.
-          if (
-            property === 'call' &&
-            (!(property in Object(serviceValue)) ||
-              propertyValue === Function.prototype.call)
-          ) {
-            const expose = callArgs[2] as RuntimeExposureSelector | undefined;
-            return expose
-              ? resolveExposedService(
-                  serviceValue,
-                  expose,
-                  injector,
-                  definition.providedIn,
-                )
-              : serviceValue;
-          }
 
           if (!isDirectCall) {
             return propertyValue;
