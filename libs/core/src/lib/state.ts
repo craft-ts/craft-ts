@@ -98,6 +98,7 @@ import {
   type DeepYieldableReaderOf,
   type YieldableReactiveValue,
 } from './reactive-read';
+import { assignMembers } from './util/assign-members';
 
 type ResolveGeneratorResult<Result> =
   Result extends Generator<any, infer Output, unknown> ? Output : Result;
@@ -947,9 +948,12 @@ function createStateRef<StateType>(
     },
   );
 
-  const stateOutput = Object.assign(
+  assignMembers(
     readonlyStateSignal,
     insertionsOutput.exposedInsertionsOutput,
+  );
+  const stateOutput = Object.assign(
+    readonlyStateSignal,
     {
       hasSchema: craftSignal(schema !== undefined),
       exceptions: craftComputed(() => {

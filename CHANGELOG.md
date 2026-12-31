@@ -3,6 +3,7 @@
 ### 🩹 Fixes
 
 - **stream: `toStream` and `toChanges` no longer lose a value written by their own listener.** It is delivered once the listener returns; a listener that writes a different value at every delivery is stopped after 100 with a `CraftReactiveCycleError`.
+- **core: a `state` or `queryParams` member named `name`, `length`, `caller` or `arguments` works.** Creating the primitive used to throw `Cannot assign to read only property`.
 
 ## 0.26.0 (2026-12-30)
 

@@ -23,6 +23,7 @@ import { FilterSource, IsEmptyObject } from './util/util.type';
 import { Prettify } from './util/util.type';
 import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
 import { injectFnWrapper } from './fn-wrapper';
+import { assignMembers } from './util/assign-members';
 import {
   AnyCraftException,
   craftException,
@@ -1102,10 +1103,9 @@ function createQueryParamsRef<
     writable: true,
     value: undefined,
   });
+  assignMembers(queryParamsCallable, { ...props, ...insertionResults });
   const queryParamsOutput = Object.assign(
     queryParamsCallable,
-    props,
-    insertionResults,
     { hasException, exceptions, _config: config },
   ) as unknown as QueryParamsOutput<QueryParamsType, {}, QueryParamsState>;
 
