@@ -1,0 +1,1126 @@
+{
+  "navigateur": "159.0.8154.112",
+  "doms": {
+    "temoin": {
+      "parcours N=0": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=0": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "parcours N=200": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=200": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "moments N=1": {
+        "lectures": 3,
+        "differentes": []
+      }
+    },
+    "solid": {
+      "parcours N=0": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=0": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "parcours N=200": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=200": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "moments N=1": {
+        "lectures": 3,
+        "differentes": []
+      }
+    },
+    "rapide": {
+      "parcours N=0": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=0": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "parcours N=200": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=200": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "moments N=1": {
+        "lectures": 3,
+        "differentes": []
+      }
+    },
+    "nus": {
+      "parcours N=0": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=0": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "parcours N=200": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=200": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "moments N=1": {
+        "lectures": 3,
+        "differentes": []
+      }
+    },
+    "plancher": {
+      "parcours N=0": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=0": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "parcours N=200": {
+        "lectures": 21,
+        "differentes": []
+      },
+      "moments N=200": {
+        "lectures": 3,
+        "differentes": []
+      },
+      "moments N=1": {
+        "lectures": 3,
+        "differentes": []
+      }
+    }
+  },
+  "vuAvantRetirer": {
+    "temoin N=0": [],
+    "temoin N=200": [],
+    "rapide N=0": [],
+    "rapide N=200": [],
+    "nus N=0": [],
+    "nus N=200": [],
+    "plancher N=0": [],
+    "plancher N=200": []
+  },
+  "attentes": {
+    "temoin": {
+      "lectures": 3,
+      "differentes": []
+    },
+    "solid": {
+      "lectures": 3,
+      "differentes": []
+    },
+    "rapide": {
+      "lectures": 3,
+      "differentes": []
+    },
+    "nus": {
+      "lectures": 3,
+      "differentes": []
+    },
+    "plancher": {
+      "lectures": 3,
+      "differentes": []
+    }
+  },
+  "reactivite": {
+    "main N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "main N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "temoin N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "temoin N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "solid N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "solid N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "rapide N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "rapide N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "nus N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "nus N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "plancher N=0": {
+      "gestes": 4,
+      "sansEffet": []
+    },
+    "plancher N=200": {
+      "gestes": 4,
+      "sansEffet": []
+    }
+  },
+  "champ": {
+    "main N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "main N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "temoin N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "temoin N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "solid N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "solid N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "rapide N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "rapide N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "nus N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "nus N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "plancher N=0": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    },
+    "plancher N=200": {
+      "saisie A": "CMDA",
+      "saisie refusée": "CMDA",
+      "saisie longue": "CMDABC"
+    }
+  },
+  "comptes": {
+    "main": {
+      "100": {
+        "demarrage": {
+          "etats": 202,
+          "methodes": 302,
+          "entrees_registre": 203,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 302,
+          "injecteurs": 946,
+          "injecteurs_etiquetes": 533,
+          "onDestroy_destroyRef": 920,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 816,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 204,
+          "recherches_enveloppe": 513,
+          "generateurs_pilotes": 621,
+          "composants": 103,
+          "facades": 216
+        },
+        "aller": {
+          "etats": 102,
+          "methodes": 103,
+          "entrees_registre": 102,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 103,
+          "injecteurs": 513,
+          "injecteurs_etiquetes": 207,
+          "onDestroy_destroyRef": 409,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 506,
+          "effets_arretes": 810,
+          "lecteurs_instantane": 102,
+          "recherches_enveloppe": 207,
+          "generateurs_pilotes": 310,
+          "composants": 101,
+          "facades": 102
+        },
+        "retour": {
+          "etats": 202,
+          "methodes": 302,
+          "entrees_registre": 203,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 302,
+          "injecteurs": 914,
+          "injecteurs_etiquetes": 507,
+          "onDestroy_destroyRef": 913,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 811,
+          "effets_arretes": 506,
+          "lecteurs_instantane": 204,
+          "recherches_enveloppe": 510,
+          "generateurs_pilotes": 616,
+          "composants": 101,
+          "facades": 216
+        }
+      },
+      "200": {
+        "demarrage": {
+          "etats": 402,
+          "methodes": 602,
+          "entrees_registre": 403,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 602,
+          "injecteurs": 1846,
+          "injecteurs_etiquetes": 1033,
+          "onDestroy_destroyRef": 1820,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 1616,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 404,
+          "recherches_enveloppe": 1013,
+          "generateurs_pilotes": 1221,
+          "composants": 203,
+          "facades": 416
+        },
+        "aller": {
+          "etats": 202,
+          "methodes": 203,
+          "entrees_registre": 202,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 203,
+          "injecteurs": 1013,
+          "injecteurs_etiquetes": 407,
+          "onDestroy_destroyRef": 809,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 1006,
+          "effets_arretes": 1610,
+          "lecteurs_instantane": 202,
+          "recherches_enveloppe": 407,
+          "generateurs_pilotes": 610,
+          "composants": 201,
+          "facades": 202
+        },
+        "retour": {
+          "etats": 402,
+          "methodes": 602,
+          "entrees_registre": 403,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 602,
+          "injecteurs": 1814,
+          "injecteurs_etiquetes": 1007,
+          "onDestroy_destroyRef": 1813,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 1611,
+          "effets_arretes": 1006,
+          "lecteurs_instantane": 404,
+          "recherches_enveloppe": 1010,
+          "generateurs_pilotes": 1216,
+          "composants": 201,
+          "facades": 416
+        }
+      }
+    },
+    "rapide": {
+      "100": {
+        "demarrage": {
+          "etats": 202,
+          "methodes": 302,
+          "entrees_registre": 203,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 302,
+          "injecteurs": 943,
+          "injecteurs_etiquetes": 532,
+          "onDestroy_destroyRef": 920,
+          "onDestroy_injecteur": 4,
+          "effets_crees": 714,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 204,
+          "recherches_enveloppe": 514,
+          "generateurs_pilotes": 620,
+          "composants": 0,
+          "facades": 216
+        },
+        "aller": {
+          "etats": 102,
+          "methodes": 103,
+          "entrees_registre": 102,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 103,
+          "injecteurs": 512,
+          "injecteurs_etiquetes": 207,
+          "onDestroy_destroyRef": 409,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 405,
+          "effets_arretes": 709,
+          "lecteurs_instantane": 102,
+          "recherches_enveloppe": 208,
+          "generateurs_pilotes": 309,
+          "composants": 0,
+          "facades": 102
+        },
+        "retour": {
+          "etats": 202,
+          "methodes": 302,
+          "entrees_registre": 203,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 302,
+          "injecteurs": 913,
+          "injecteurs_etiquetes": 507,
+          "onDestroy_destroyRef": 913,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 710,
+          "effets_arretes": 405,
+          "lecteurs_instantane": 204,
+          "recherches_enveloppe": 511,
+          "generateurs_pilotes": 615,
+          "composants": 0,
+          "facades": 216
+        }
+      },
+      "200": {
+        "demarrage": {
+          "etats": 402,
+          "methodes": 602,
+          "entrees_registre": 403,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 602,
+          "injecteurs": 1843,
+          "injecteurs_etiquetes": 1032,
+          "onDestroy_destroyRef": 1820,
+          "onDestroy_injecteur": 4,
+          "effets_crees": 1414,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 404,
+          "recherches_enveloppe": 1014,
+          "generateurs_pilotes": 1220,
+          "composants": 0,
+          "facades": 416
+        },
+        "aller": {
+          "etats": 202,
+          "methodes": 203,
+          "entrees_registre": 202,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 203,
+          "injecteurs": 1012,
+          "injecteurs_etiquetes": 407,
+          "onDestroy_destroyRef": 809,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 805,
+          "effets_arretes": 1409,
+          "lecteurs_instantane": 202,
+          "recherches_enveloppe": 408,
+          "generateurs_pilotes": 609,
+          "composants": 0,
+          "facades": 202
+        },
+        "retour": {
+          "etats": 402,
+          "methodes": 602,
+          "entrees_registre": 403,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 602,
+          "injecteurs": 1813,
+          "injecteurs_etiquetes": 1007,
+          "onDestroy_destroyRef": 1813,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 1410,
+          "effets_arretes": 805,
+          "lecteurs_instantane": 404,
+          "recherches_enveloppe": 1011,
+          "generateurs_pilotes": 1215,
+          "composants": 0,
+          "facades": 416
+        }
+      }
+    },
+    "nus": {
+      "100": {
+        "demarrage": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 246,
+          "injecteurs_etiquetes": 33,
+          "onDestroy_destroyRef": 20,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 616,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 13,
+          "generateurs_pilotes": 21,
+          "composants": 103,
+          "facades": 16
+        },
+        "aller": {
+          "etats": 2,
+          "methodes": 3,
+          "entrees_registre": 2,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 3,
+          "injecteurs": 213,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 9,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 406,
+          "effets_arretes": 610,
+          "lecteurs_instantane": 2,
+          "recherches_enveloppe": 7,
+          "generateurs_pilotes": 10,
+          "composants": 101,
+          "facades": 2
+        },
+        "retour": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 214,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 13,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 611,
+          "effets_arretes": 406,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 10,
+          "generateurs_pilotes": 16,
+          "composants": 101,
+          "facades": 16
+        }
+      },
+      "200": {
+        "demarrage": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 446,
+          "injecteurs_etiquetes": 33,
+          "onDestroy_destroyRef": 20,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 1216,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 13,
+          "generateurs_pilotes": 21,
+          "composants": 203,
+          "facades": 16
+        },
+        "aller": {
+          "etats": 2,
+          "methodes": 3,
+          "entrees_registre": 2,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 3,
+          "injecteurs": 413,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 9,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 806,
+          "effets_arretes": 1210,
+          "lecteurs_instantane": 2,
+          "recherches_enveloppe": 7,
+          "generateurs_pilotes": 10,
+          "composants": 201,
+          "facades": 2
+        },
+        "retour": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 414,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 13,
+          "onDestroy_injecteur": 1,
+          "effets_crees": 1211,
+          "effets_arretes": 806,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 10,
+          "generateurs_pilotes": 16,
+          "composants": 201,
+          "facades": 16
+        }
+      }
+    },
+    "plancher": {
+      "100": {
+        "demarrage": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 243,
+          "injecteurs_etiquetes": 32,
+          "onDestroy_destroyRef": 20,
+          "onDestroy_injecteur": 4,
+          "effets_crees": 514,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 14,
+          "generateurs_pilotes": 20,
+          "composants": 0,
+          "facades": 16
+        },
+        "aller": {
+          "etats": 2,
+          "methodes": 3,
+          "entrees_registre": 2,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 3,
+          "injecteurs": 212,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 9,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 305,
+          "effets_arretes": 509,
+          "lecteurs_instantane": 2,
+          "recherches_enveloppe": 8,
+          "generateurs_pilotes": 9,
+          "composants": 0,
+          "facades": 2
+        },
+        "retour": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 213,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 13,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 510,
+          "effets_arretes": 305,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 11,
+          "generateurs_pilotes": 15,
+          "composants": 0,
+          "facades": 16
+        }
+      },
+      "200": {
+        "demarrage": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 443,
+          "injecteurs_etiquetes": 32,
+          "onDestroy_destroyRef": 20,
+          "onDestroy_injecteur": 4,
+          "effets_crees": 1014,
+          "effets_arretes": 0,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 14,
+          "generateurs_pilotes": 20,
+          "composants": 0,
+          "facades": 16
+        },
+        "aller": {
+          "etats": 2,
+          "methodes": 3,
+          "entrees_registre": 2,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 3,
+          "injecteurs": 412,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 9,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 605,
+          "effets_arretes": 1009,
+          "lecteurs_instantane": 2,
+          "recherches_enveloppe": 8,
+          "generateurs_pilotes": 9,
+          "composants": 0,
+          "facades": 2
+        },
+        "retour": {
+          "etats": 2,
+          "methodes": 2,
+          "entrees_registre": 3,
+          "normalisations_adresse": 0,
+          "methodes_rejeu": 2,
+          "injecteurs": 413,
+          "injecteurs_etiquetes": 7,
+          "onDestroy_destroyRef": 13,
+          "onDestroy_injecteur": 2,
+          "effets_crees": 1010,
+          "effets_arretes": 605,
+          "lecteurs_instantane": 4,
+          "recherches_enveloppe": 11,
+          "generateurs_pilotes": 15,
+          "composants": 0,
+          "facades": 16
+        }
+      }
+    }
+  },
+  "differencesParLigne": {
+    "main": {
+      "demarrage": {
+        "etats": 200,
+        "methodes": 300,
+        "entrees_registre": 200,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 300,
+        "injecteurs": 900,
+        "injecteurs_etiquetes": 500,
+        "onDestroy_destroyRef": 900,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 800,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 200,
+        "recherches_enveloppe": 500,
+        "generateurs_pilotes": 600,
+        "composants": 100,
+        "facades": 200
+      },
+      "aller": {
+        "etats": 100,
+        "methodes": 100,
+        "entrees_registre": 100,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 100,
+        "injecteurs": 500,
+        "injecteurs_etiquetes": 200,
+        "onDestroy_destroyRef": 400,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 500,
+        "effets_arretes": 800,
+        "lecteurs_instantane": 100,
+        "recherches_enveloppe": 200,
+        "generateurs_pilotes": 300,
+        "composants": 100,
+        "facades": 100
+      },
+      "retour": {
+        "etats": 200,
+        "methodes": 300,
+        "entrees_registre": 200,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 300,
+        "injecteurs": 900,
+        "injecteurs_etiquetes": 500,
+        "onDestroy_destroyRef": 900,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 800,
+        "effets_arretes": 500,
+        "lecteurs_instantane": 200,
+        "recherches_enveloppe": 500,
+        "generateurs_pilotes": 600,
+        "composants": 100,
+        "facades": 200
+      }
+    },
+    "rapide": {
+      "demarrage": {
+        "etats": 200,
+        "methodes": 300,
+        "entrees_registre": 200,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 300,
+        "injecteurs": 900,
+        "injecteurs_etiquetes": 500,
+        "onDestroy_destroyRef": 900,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 700,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 200,
+        "recherches_enveloppe": 500,
+        "generateurs_pilotes": 600,
+        "composants": 0,
+        "facades": 200
+      },
+      "aller": {
+        "etats": 100,
+        "methodes": 100,
+        "entrees_registre": 100,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 100,
+        "injecteurs": 500,
+        "injecteurs_etiquetes": 200,
+        "onDestroy_destroyRef": 400,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 400,
+        "effets_arretes": 700,
+        "lecteurs_instantane": 100,
+        "recherches_enveloppe": 200,
+        "generateurs_pilotes": 300,
+        "composants": 0,
+        "facades": 100
+      },
+      "retour": {
+        "etats": 200,
+        "methodes": 300,
+        "entrees_registre": 200,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 300,
+        "injecteurs": 900,
+        "injecteurs_etiquetes": 500,
+        "onDestroy_destroyRef": 900,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 700,
+        "effets_arretes": 400,
+        "lecteurs_instantane": 200,
+        "recherches_enveloppe": 500,
+        "generateurs_pilotes": 600,
+        "composants": 0,
+        "facades": 200
+      }
+    },
+    "nus": {
+      "demarrage": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 600,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 100,
+        "facades": 0
+      },
+      "aller": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 400,
+        "effets_arretes": 600,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 100,
+        "facades": 0
+      },
+      "retour": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 600,
+        "effets_arretes": 400,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 100,
+        "facades": 0
+      }
+    },
+    "plancher": {
+      "demarrage": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 500,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 0,
+        "facades": 0
+      },
+      "aller": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 300,
+        "effets_arretes": 500,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 0,
+        "facades": 0
+      },
+      "retour": {
+        "etats": 0,
+        "methodes": 0,
+        "entrees_registre": 0,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 0,
+        "injecteurs": 200,
+        "injecteurs_etiquetes": 0,
+        "onDestroy_destroyRef": 0,
+        "onDestroy_injecteur": 0,
+        "effets_crees": 500,
+        "effets_arretes": 300,
+        "lecteurs_instantane": 0,
+        "recherches_enveloppe": 0,
+        "generateurs_pilotes": 0,
+        "composants": 0,
+        "facades": 0
+      }
+    }
+  },
+  "fuites": {
+    "main": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 10399864
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 14376612
+      }
+    },
+    "temoin": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 10483780
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 13906212
+      }
+    },
+    "rapide": {
+      "apresUn": {
+        "noeuds": 5650,
+        "ecouteurs": 832,
+        "tas": 8844280
+      },
+      "apresVingt": {
+        "noeuds": 5650,
+        "ecouteurs": 832,
+        "tas": 13043944
+      }
+    },
+    "nus": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 6871532
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 8083404
+      }
+    },
+    "plancher": {
+      "apresUn": {
+        "noeuds": 5650,
+        "ecouteurs": 832,
+        "tas": 5266296
+      },
+      "apresVingt": {
+        "noeuds": 5650,
+        "ecouteurs": 832,
+        "tas": 6366180
+      }
+    }
+  },
+  "temoins": {
+    "sans-aria": [
+      "départ",
+      "+ ligne 1",
+      "+ encore",
+      "- ligne 2",
+      "détails 1",
+      "+ détails ouverts",
+      "expédier 3",
+      "closes",
+      "+ closes",
+      "ouvertes",
+      "retour",
+      "suivant"
+    ],
+    "fige-nus": [
+      "+ ligne 1",
+      "+ encore",
+      "- ligne 2",
+      "détails 1",
+      "+ détails ouverts",
+      "expédier 3",
+      "+ closes",
+      "vu 1",
+      "vu 2",
+      "saisie A",
+      "saisie refusée",
+      "saisie longue"
+    ],
+    "fige-plancher": [
+      "+ ligne 1",
+      "+ encore",
+      "- ligne 2",
+      "détails 1",
+      "+ détails ouverts",
+      "expédier 3",
+      "+ closes",
+      "vu 1",
+      "vu 2",
+      "saisie A",
+      "saisie refusée",
+      "saisie longue"
+    ],
+    "refus": ["saisie refusée", "saisie longue"],
+    "sans-resync": ["saisie refusée", "saisie longue"],
+    "loupe": [
+      "demarrage etats=200",
+      "demarrage methodes=300",
+      "demarrage entrees_registre=200",
+      "demarrage methodes_rejeu=300",
+      "demarrage injecteurs_etiquetes=500",
+      "demarrage lecteurs_instantane=200",
+      "demarrage facades=200",
+      "aller etats=100",
+      "aller methodes=100",
+      "aller entrees_registre=100",
+      "aller methodes_rejeu=100",
+      "aller injecteurs_etiquetes=200",
+      "aller lecteurs_instantane=100",
+      "aller facades=100",
+      "retour etats=200",
+      "retour methodes=300",
+      "retour entrees_registre=200",
+      "retour methodes_rejeu=300",
+      "retour injecteurs_etiquetes=500",
+      "retour lecteurs_instantane=200",
+      "retour facades=200"
+    ]
+  },
+  "modules": {
+    "main": {
+      "etatNu": false,
+      "rtE1": false,
+      "alienSignals": 1,
+      "solidJs": 0,
+      "pageIdentique": true
+    },
+    "temoin": {
+      "etatNu": false,
+      "rtE1": false,
+      "alienSignals": 1,
+      "solidJs": 0,
+      "pageIdentique": true
+    },
+    "solid": {
+      "etatNu": false,
+      "rtE1": false,
+      "alienSignals": 0,
+      "solidJs": 1
+    },
+    "rapide": {
+      "etatNu": false,
+      "rtE1": true,
+      "alienSignals": 1,
+      "solidJs": 0,
+      "pageIdentique": true
+    },
+    "nus": {
+      "etatNu": true,
+      "rtE1": false,
+      "alienSignals": 1,
+      "solidJs": 0,
+      "pageIdentique": true
+    },
+    "plancher": {
+      "etatNu": true,
+      "rtE1": true,
+      "alienSignals": 1,
+      "solidJs": 0,
+      "pageIdentique": true
+    }
+  },
+  "octets": {
+    "main": 410159,
+    "temoin": 410159,
+    "solid": 34586,
+    "rapide": 418872,
+    "nus": 410639,
+    "plancher": 419352
+  },
+  "rates": []
+}
