@@ -161,6 +161,12 @@
 
 ### 🩹 Fixes
 
+- **router: a `redirectTo` function runs once per redirection.** The route
+  matcher called it outside its injection context, then the router called it
+  again whenever it waited, threw, or gave no address: a redirection that sends a
+  `POST` sent two. What it throws now reaches the error handler of the router
+  instead of ending on an unhandled rejection. `router.preload` still calls it.
+
 - **router: a `redirectTo` that reads a source still loading no longer leaves an
   unhandled `CraftNotSettled` rejection**, when the read comes before any
   `await`: the redirection runs again once the source settles, as before. After

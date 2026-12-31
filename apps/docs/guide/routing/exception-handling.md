@@ -293,6 +293,11 @@ redirectTo: function* () {
 },
 ```
 
+**A `redirectTo` runs once per redirection, and again when a source it reads
+settles.** What it throws reaches the error handler of the router.
+`router.preload` runs it too: a link preloaded on hover runs the redirection
+before anyone navigates, so keep writes out of a redirection you preload.
+
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.
 

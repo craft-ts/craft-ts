@@ -44,9 +44,7 @@ describe('asynchronous redirectTo in a loop', () => {
     await router.navigateByUrl('/a');
     await settled();
 
-    // Each hop calls the function twice: once by the synchronous matcher,
-    // which ignores the promise, once to await the address.
-    expect(calls).toBe(21 * 2);
+    expect(calls).toBe(21);
     expect(reported).toHaveBeenCalledTimes(1);
     expect(reported).toHaveBeenCalledWith(
       expect.objectContaining({

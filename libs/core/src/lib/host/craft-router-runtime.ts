@@ -625,6 +625,18 @@ export function matchCraftRoutes(
   routes: unknown,
   location: CraftLocation,
 ): CraftMatch | null {
+  return ɵmatchCraftRoutes(routes, location, resolveRedirectTarget);
+}
+
+/**
+ * {@link matchCraftRoutes} with the way to read a `redirectTo` chosen by the
+ * caller. The router runs a redirection once: it gives its own.
+ */
+export function ɵmatchCraftRoutes(
+  routes: unknown,
+  location: CraftLocation,
+  redirectTargetOf: (match: CraftMatch) => string | null,
+): CraftMatch | null {
   if (!Array.isArray(routes)) {
     return null;
   }
@@ -651,7 +663,7 @@ export function matchCraftRoutes(
     if (!match) {
       return null;
     }
-    const redirectUrl = resolveRedirectTarget(match);
+    const redirectUrl = redirectTargetOf(match);
     if (!redirectUrl) {
       return match;
     }
@@ -659,7 +671,8 @@ export function matchCraftRoutes(
   }
 }
 
-function resolveRedirectTarget(match: CraftMatch): string | null {
+/** The address a `redirectTo` gives right away, without a router to run it. */
+export function resolveRedirectTarget(match: CraftMatch): string | null {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo === 'string') {
     return redirectTo.length > 0 ? redirectTo : null;
