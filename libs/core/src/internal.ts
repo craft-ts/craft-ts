@@ -360,4 +360,4 @@ export type {
   CraftTableContext as ɵCraftTableContext,
   CraftTableRefusal as ɵCraftTableRefusal,
 } from './lib/craft-navigation';
-export { ɵcraftDraw } from './lib/craft-drawing';
+export { ɵcraftDraw, ɵcraftNextPage } from './lib/craft-drawing';

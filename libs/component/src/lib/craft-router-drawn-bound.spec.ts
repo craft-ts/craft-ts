@@ -333,3 +333,200 @@ describe('a history of the application', () => {
     },
   );
 });
+
+const guardThatWaits = {
+  canActivate: function* () {
+    yield* waitTick();
+    return true;
+  },
+};
+
+/** A page of 25 components, each navigating when it is drawn. */
+function crowd(to: (i: number) => string, answers: boolean[]) {
+  const kids = Array.from({ length: 25 }, (_, i) =>
+    craftComponent(`Kid${count++}`, function* () {
+      const router = yield* CraftRouter();
+      void router
+        .navigateByUrl(to(i))
+        .then((followed) => (answers[i] = followed));
+      return p(`k${i}`);
+    }),
+  );
+  return craftComponent(`Crowd${count++}`, () =>
+    div(kids.map((kid) => kid({}))),
+  );
+}
+
+/** Renders `address` on a server and answers the HTML. */
+async function server(routes: object[], url: string) {
+  const App = craftComponent(`BoundServerApp${count++}`, () =>
+    div([CraftRouterOutlet()]),
+  );
+  const { rootHtml } = await renderCraft({
+    config: uncheckedAppConfig({
+      providers: [
+        provideCraftRootComponent(App),
+        provideCraftRouter(routes as never),
+      ],
+    }),
+    url,
+    timeoutMs: 600,
+  });
+  return rootHtml;
+}
+
+const places = [
+  ['at a navigation', false, false],
+  ['at the first load', true, false],
+  ['behind a guard that waits', false, true],
+  ['at the first load behind a guard that waits', true, true],
+] as const;
+
+describe.each([
+  ['each to its own query', (i: number) => `/w?n=${i}`, '/w?n=24'],
+  ['all to the address shown', () => '/w', '/w'],
+  ['all to one other page', () => '/t', '/t'],
+])('25 components drawn at once navigate, %s', (_, to, end) => {
+  const routes = (answers: boolean[], guard: boolean) => [
+    ...compile({
+      path: 'w',
+      component: crowd(to, answers),
+      ...(guard ? guardThatWaits : {}),
+    }),
+    ...compile({ path: 't', component: Target }),
+  ];
+
+  // A page behind a guard is drawn again for a new query: 25 queries written by
+  // one page are then written again by the next, for ever.
+  const loops = (guard: boolean) => guard && end === '/w?n=24';
+
+  it.each(places.filter(([, , guard]) => !loops(guard)))(
+    '%s: all are followed, at each visit',
+    async (_, load, guard) => {
+      const errors = errorsOf();
+      const answers: boolean[] = [];
+      const app = await start(routes(answers, guard), load ? '/w' : '/other');
+      if (!load) await app.go('/w');
+      await app.settle();
+
+      expect([app.router.url, answers.filter(Boolean).length]).toEqual([
+        end,
+        answers.length,
+      ]);
+      await app.go('/other');
+      await app.go('/w');
+      expect([app.router.url, answers.includes(false)]).toEqual([end, false]);
+      expect(bounded(errors)).toHaveLength(0);
+    },
+  );
+
+  if (end === '/w?n=24') {
+    it.each(places.filter(([, , guard]) => guard))(
+      '%s: the page drawn again for each query is cut',
+      async (_, load) => {
+        const errors = errorsOf();
+        const app = await start(routes([], true), load ? '/w' : '/other');
+        if (!load) await app.go('/w');
+        await app.settle();
+
+        expect(app.router.url).toBe('/w?n=24');
+        expect(bounded(errors)).toHaveLength(1);
+        expect(await app.go('/other')).toEqual(['/other', 'OTHER']);
+      },
+    );
+  }
+
+  it('on a server: nothing is refused', async () => {
+    const errors = errorsOf();
+    const answers: boolean[] = [];
+    await server(routes(answers, false), '/w');
+
+    expect(answers.includes(false)).toBe(false);
+    expect(bounded(errors)).toHaveLength(0);
+  });
+});
+
+describe('a page that writes a new query at every drawing', () => {
+  const routes = (drawings: number[], guard: boolean) => {
+    const Counting = craftComponent(`Counting${count++}`, function* () {
+      const router = yield* CraftRouter();
+      drawings.push(0);
+      // A run that never ends must not freeze the tests.
+      if (drawings.length < 100) {
+        void router.navigateByUrl(`/n?n=${drawings.length}`);
+      }
+      return p('N');
+    });
+    return compile({
+      path: 'n',
+      component: Counting,
+      ...(guard ? guardThatWaits : {}),
+    });
+  };
+
+  it.each(places.filter(([, , guard]) => guard))(
+    '%s is cut after 20',
+    async (_, load, guard) => {
+      const errors = errorsOf();
+      const drawings: number[] = [];
+      const app = await start(routes(drawings, guard), load ? '/n' : '/other');
+      if (!load) await app.go('/n');
+      await app.settle();
+
+      expect(drawings.length).toBeLessThanOrEqual(22);
+      expect(bounded(errors)).toHaveLength(1);
+      expect(app.router.url).toMatch(/^\/n\?n=2\d$/);
+      expect(await app.go('/other')).toEqual(['/other', 'OTHER']);
+    },
+  );
+
+  // Without a guard, the page of a new query is the one already shown.
+  it.each(places.filter(([, , guard]) => !guard))(
+    '%s is drawn once',
+    async (_, load, guard) => {
+      const errors = errorsOf();
+      const drawings: number[] = [];
+      const app = await start(routes(drawings, guard), load ? '/n' : '/other');
+      if (!load) await app.go('/n');
+      await app.settle();
+
+      expect([drawings.length, app.router.url]).toEqual([1, '/n?n=1']);
+      expect(bounded(errors)).toHaveLength(0);
+    },
+  );
+
+  it('on a server is cut after 20', async () => {
+    const errors = errorsOf();
+    const drawings: number[] = [];
+    expect(await server(routes(drawings, false), '/n')).toContain('N');
+
+    expect(drawings.length).toBeLessThanOrEqual(22);
+    expect(bounded(errors).length).toBeLessThanOrEqual(1);
+  });
+});
+
+it.each(places)(
+  'a page that navigates to its own address at every drawing settles, %s',
+  async (_, load, guard) => {
+    const errors = errorsOf();
+    let drawings = 0;
+    const Again = craftComponent(`Again${count++}`, function* () {
+      const router = yield* CraftRouter();
+      if (++drawings < 100) void router.navigateByUrl('/again');
+      return p('AGAIN');
+    });
+    const app = await start(
+      compile({
+        path: 'again',
+        component: Again,
+        ...(guard ? guardThatWaits : {}),
+      }),
+      load ? '/again' : '/other',
+    );
+    if (!load) await app.go('/again');
+    await app.settle();
+
+    expect(drawings).toBeLessThan(5);
+    expect(bounded(errors)).toHaveLength(0);
+  },
+);

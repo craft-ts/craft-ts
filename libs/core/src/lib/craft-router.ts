@@ -1353,7 +1353,7 @@ function createNativeCraftRouter(
   rootInjector?: CraftInjector,
   chainRunner?: typeof runCraftRouteChainAsync,
   temporal?: CraftTemporalRuntime,
-  allowsDrawn: (url: string) => boolean = () => true,
+  allowsDrawn: (url: string, shown: () => string) => boolean = () => true,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1476,7 +1476,8 @@ function createNativeCraftRouter(
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
     const url = toCraftRouterUrl(inputUrl, useHashLocation);
-    if (!allowsDrawn(url)) return Promise.resolve(false);
+    const shown = () => untracked(() => serializeLocation(location()));
+    if (!allowsDrawn(url, shown)) return Promise.resolve(false);
     if (extras?.ɵignoreBlockers) {
       // Whatever was held was about the page the guard has just answered for.
       gate.release();
