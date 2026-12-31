@@ -112,6 +112,11 @@ const ELEMENT_HELPERS = new Set([
   'liveRegion',
 ]);
 
+// Inputs of a component that hold an identifier by their name. Any other input
+// may be displayed.
+const IDENTIFIER_INPUT =
+  /^(?:id|for|htmlFor|aria-(?:activedescendant|controls|describedby|labelledby|owns)|data-.+|.*[a-z0-9]Ids?)$/;
+
 const { templateRegions } = require('./craft-template-region.cjs');
 
 module.exports = withTypes({
@@ -186,6 +191,10 @@ module.exports = withTypes({
             !isInsideEventOrAction(node, template) &&
             isInsideReactiveBinding(node, template) &&
             !isTechnicalIdentifier(node, template) &&
+            !(
+              computation === 'composedText' &&
+              isComponentIdentifier(node, template)
+            ) &&
             !(computation === 'arithmetic' && isIndexArithmetic(node))
           ) {
             context.report({ node, messageId: computation });
@@ -216,7 +225,11 @@ module.exports = withTypes({
           !isPresentationCall(node) &&
           !isReactiveRead(node) &&
           // Already reported with the whole text or calculation around it.
-          !(isPartOfComputation(node) && !isTechnicalIdentifier(node, template))
+          !(
+            isPartOfComputation(node) &&
+            !isTechnicalIdentifier(node, template) &&
+            !isComponentIdentifier(node, template)
+          )
         ) {
           context.report({ node, messageId: 'derivedCall' });
         }
@@ -262,6 +275,27 @@ module.exports = withTypes({
       return false;
     }
 
+    // `Field({ inputId: … })`: an input named as an identifier.
+    function isComponentIdentifier(node, template) {
+      let current = node;
+      while (current?.parent && current !== template) {
+        if (isFunctionNode(current)) {
+          const { name, call } = boundProperty(current);
+          if (
+            name &&
+            IDENTIFIER_INPUT.test(name) &&
+            call?.type === 'CallExpression' &&
+            call.callee.type === 'Identifier' &&
+            /^[A-Z]/.test(call.callee.name)
+          ) {
+            return true;
+          }
+        }
+        current = current.parent;
+      }
+      return false;
+    }
+
     function isTechnicalIdentifier(node, template) {
       let current = node;
       while (current?.parent && current !== template) {
@@ -273,8 +307,8 @@ module.exports = withTypes({
     }
 
     // `{ class: { active: fn } }` belongs to `class`: the outermost property of
-    // the element's object decides.
-    function isTechnicalBinding(fn) {
+    // the object decides.
+    function boundProperty(fn) {
       let current = fn;
       let name;
       while (
@@ -284,7 +318,11 @@ module.exports = withTypes({
         current = current.parent;
         if (current.type === 'Property') name = propertyName(current);
       }
-      const call = current.parent;
+      return { name, call: current.parent };
+    }
+
+    function isTechnicalBinding(fn) {
+      const { name, call } = boundProperty(fn);
       return Boolean(
         name &&
           (TECHNICAL_PROPERTIES.has(name) || name.startsWith('data-')) &&

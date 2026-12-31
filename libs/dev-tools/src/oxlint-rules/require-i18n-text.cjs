@@ -3,7 +3,10 @@
 const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { findVariable } = require('./craft-handle-utils.cjs');
-const { returnsWrittenCopy } = require('./written-copy.cjs');
+const {
+  isCssColor,
+  returnsWrittenCopy,
+} = require('./written-copy.cjs');
 
 // These are the positions where a literal becomes text that a user can read.
 // Keep the list deliberately small: business values and technical strings are
@@ -50,7 +53,29 @@ const DISPLAY_TEXT_PROPERTIES = new Set([
 const CARRIES_COPY = /\p{L}/u;
 
 function carriesCopy(text) {
-  return typeof text === 'string' && CARRIES_COPY.test(text);
+  return (
+    typeof text === 'string' && CARRIES_COPY.test(text) && !isCssColor(text)
+  );
+}
+
+// The value of the property read on an object written in place, or declared
+// here. Nothing is proven for a computed access, a spread or an unknown object.
+function readPropertyValue(member, resolve) {
+  const name = member.computed
+    ? member.property.value
+    : member.property.name;
+  if (typeof name !== 'string') return undefined;
+  const object =
+    member.object.type === 'Identifier'
+      ? resolve(member.object)
+      : member.object;
+  if (object?.type !== 'ObjectExpression') return undefined;
+  if (object.properties.some((entry) => entry.type !== 'Property' || entry.computed))
+    return undefined;
+  const entry = object.properties.findLast(
+    (candidate) => (candidate.key.name ?? candidate.key.value) === name,
+  );
+  return entry?.kind === 'init' ? entry.value : undefined;
 }
 
 function isDisplayTextProperty(property) {
@@ -250,9 +275,10 @@ function reportCopyLiterals(node, walk, depth = 0) {
       return;
     }
     case 'MemberExpression':
-      // A presentation field may come from a local label table, such as
-      // `KIND_LABEL[entry.kind]`. Follow the table, not the business value.
-      next(node.object);
+      // Only the property that is read reaches the screen. Otherwise, a
+      // presentation field may come from a local label table, such as
+      // `KIND_LABEL[entry.kind]`: follow the table, not the business value.
+      next(readPropertyValue(node, walk.resolve) ?? node.object);
       return;
     case 'ArrowFunctionExpression':
     case 'FunctionExpression':

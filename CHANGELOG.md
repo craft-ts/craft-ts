@@ -23,6 +23,18 @@
 - **component: a function under an unknown element key that returns nothing is reported.** `div({ advance: () => … })` runs while rendering; the console now says so, once per key and tag. A standard HTML attribute is never reported.
 - **router: a redirection that leads back to the refused address now warns.** The outlet still stays empty, since a refused page must not stay on screen.
 - **forms: a custom control is touched when the focus leaves it.** Controls declared with `provideCraftFieldValueControl` or `provideCraftFieldCheckboxControl` stayed `craft-untouched`, so errors shown on touched fields never appeared.
+- **style: `cssVars` refuses a variable as the initial value of another one.**
+  `kind.color(theme.ink)` compiled, then the build failed in the CSS minifier,
+  and a build without it silently lost the `@property` registration. It is now a
+  type error, and `cssVars` throws, naming both variables, for a `var()` reached
+  through `.or()` or `math.max()`. Give the variable the value itself and write
+  `set(badge.ink, theme.ink)` in a sheet.
+- **style: a `many()` or `csv()` variable registers its initial values.** The
+  `@property` block held `[object Object]`, which the build refuses.
+- **lint: `require-reactive-template-bindings` accepts composed identifiers
+  given to a component** (`Field({ inputId })`), as it does on an element.
+- **lint: `require-i18n-text` ignores CSS colours** and, when one property of an
+  object is read, checks that property only.
 
 ## 0.26.0 (2026-12-30)
 

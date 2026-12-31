@@ -91,7 +91,10 @@ followed into its module: it is reported when its body returns written text (a
 literal, a template, a label table), whatever the helper is called. A price, a
 date or an identifier is data and is not reported, and neither is a helper whose
 body is not available. Only what carries letters counts: `first + ' ' + last`
-is glue between values, not copy. Dynamic business values, `i18n.t(...)`, its
+is glue between values, not copy, and a CSS colour (`'#ffffff'`,
+`'rgb(0 0 0 / 50%)'`, `'transparent'`, `'currentColor'`) is not copy either.
+Reading one property of an object written in the file, as in
+`{ type: 'hex', value }.value`, checks that property only. Dynamic business values, `i18n.t(...)`, its
 key and parameters, a generator child and catalogue files are accepted. Server files and tests are excluded so
 technical messages and assertions can remain literal. The rule stays separate
 from the recommended preset, because it only makes sense once the catalogue is
