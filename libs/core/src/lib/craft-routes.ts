@@ -95,6 +95,7 @@ import type {
   CraftExceptionComponentInput,
   CraftPendingComponentInput,
   CraftExceptionHandler,
+  CraftExceptionOutcome,
   RouteExceptionUnion,
 } from './craft-route-exceptions';
 import { getServiceMetaData, ɵcraftValueService } from './craft-service';
@@ -1017,7 +1018,7 @@ type RouteResolvedMissingProviderMap<
 > = Simplify<
   StripRouteProvidedDepsMap<
     MissingProviderMap<ComponentDepsMap<RouteDefinition>>,
-    | InheritedServiceNames
+    | RenderedServiceNames<InheritedServiceNames>
     | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
   >
 >;
@@ -2078,7 +2079,33 @@ type RouteInheritedServiceNames<
   InheritedServiceNames extends string,
 > =
   | InheritedServiceNames
-  | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>;
+  | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
+  | RouteComponentProvidedNames<RouteDefinition>;
+
+/**
+ * What the component of a route provides reaches what renders inside it: the
+ * pages and screens of the child routes. Their guards, loaders and route
+ * providers run outside of it. The mark keeps these names out of everything
+ * that reads the inherited names as they are.
+ */
+type ComponentScopeMark = 'ɵcomponent:';
+
+type RouteComponentProvidedNames<RouteDefinition> =
+  ProvidedMap<ComponentDepsMap<RouteDefinition>> extends infer Provided
+    ? IsAnyContract<Provided> extends true
+      ? never
+      : string extends keyof Provided
+        ? never
+        : `${ComponentScopeMark}${Extract<keyof Provided, string>}`
+    : never;
+
+/** The inherited names, as the components rendered under the route read them. */
+type RenderedServiceNames<Names extends string> = keyof {
+  [Name in Names as Name extends `${ComponentScopeMark}${infer Bare}`
+    ? Bare
+    : Name]: true;
+} &
+  string;
 
 type RouteInheritedPublicProperties<
   RouteDefinition,
@@ -2239,7 +2266,7 @@ type RouteScreens<
             Label,
             RouteDefinition,
             RouteCollectionName,
-            InheritedServiceNames | Names,
+            RenderedServiceNames<InheritedServiceNames> | Names,
             InheritedPublicProperties
           >
         : never
@@ -2286,12 +2313,29 @@ type RouteScreenNeeds<RouteDefinition> =
               ? never
               : CraftScreenNeed<
                   Component,
-                  `${Extract<Code, string>} screen`,
+                  `${Extract<Code, string>} ${HandlerScreenKind<Handlers[Code]>}`,
                   'CraftGlobalError'
                 >
             : never;
         }[keyof Handlers]
       : never);
+
+/**
+ * What a handler's screen is called. A handler whose return type was forgotten
+ * (a type argument on `craftExceptionHandler` leaves the other one to its
+ * default) is named apart, so the message can say what to correct.
+ */
+type HandlerScreenKind<Handler> = Handler extends (
+  ...args: never[]
+) => Generator<infer Yielded, infer Outcome, never>
+  ? IsAnyContract<Yielded> extends true
+    ? 'screen'
+    : unknown extends Yielded
+      ? CraftExceptionOutcome extends Outcome
+        ? 'exception handler'
+        : 'screen'
+      : 'screen'
+  : 'screen';
 
 /** The components a handler gives to `renderComponent(...)`. */
 type RenderedByHandler<Handler> = Handler extends (

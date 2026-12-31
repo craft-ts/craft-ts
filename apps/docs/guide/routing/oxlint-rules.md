@@ -2957,6 +2957,10 @@ These remain valid:
   `aria-controls`, `aria-owns`, `aria-activedescendant` and view transition
   names. Text a user reads or hears (`aria-label`, `title`, `alt`,
   `placeholder`, component inputs) is still checked;
+- composed text given to a component input named as an identifier: `id`,
+  `for`, `htmlFor`, `data-*`, the `aria-*` references above, or a name ending
+  in `Id` or `Ids` (`inputId`). Calculations and derived calls are still
+  reported there;
 - arithmetic on a `forNode` position, such as `(yield* index()) + 1`;
 - a comparison such as `(yield* page()) <= 1`. A calculation inside one of its
   operands is still reported.

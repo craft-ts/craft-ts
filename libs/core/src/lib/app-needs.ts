@@ -190,14 +190,16 @@ type RouteScreenMessages<Names extends string, Values, Meta> = Meta extends {
   ? Screens extends { label: infer Label extends string }
     ? Screens extends { erasedChildren: true }
       ? `The child routes of path: "${Path}" are not visible to the type check. Fix: load or list them from a craftRoutes(...) collection, without annotating the list`
-      : MessagesOf<
-          RouteCheckedDI<
-            Screens,
-            Names,
-            Values,
-            `the ${Label} of path: "${Path}"`
+      : Label extends `${infer Code} exception handler`
+        ? `The ${Code} exception handler of path: "${Path}" has a type argument, so what it renders is unknown. Fix: remove the type argument of craftExceptionHandler, the exception is inferred`
+        : MessagesOf<
+            RouteCheckedDI<
+              Screens,
+              Names,
+              Values,
+              `the ${Label} of path: "${Path}"`
+            >
           >
-        >
     : never
   : never;
 

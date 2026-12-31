@@ -658,6 +658,22 @@ export class CraftFieldBinding<T> {
     );
   }
 
+  /**
+   * A custom control is touched as a native one is: when it loses the focus.
+   * Its host is rarely the focused element, so `focusout` bubbling from inside
+   * is heard, and the focus moving between its own parts is not a departure.
+   */
+  private bindTouchedOnFocusLeave(): void {
+    const el = this.element;
+    this.cleanupFns.push(
+      this.renderer.listen(el, 'focusout', (event) => {
+        const next = 'relatedTarget' in event ? event.relatedTarget : null;
+        if (next instanceof Node && el.contains(next)) return;
+        this.craftField().ɵmarkTouched();
+      }),
+    );
+  }
+
   // ---------------------- Strategy: signal value control ----------------------
 
   private bindSignalValueControl(): void {
@@ -698,6 +714,7 @@ export class CraftFieldBinding<T> {
       },
     );
     this.cleanupFns.push(() => controlEffect.destroy());
+    this.bindTouchedOnFocusLeave();
   }
 
   // ---------------------- Strategy: signal checkbox control ----------------------
@@ -735,6 +752,7 @@ export class CraftFieldBinding<T> {
       },
     );
     this.cleanupFns.push(() => controlEffect.destroy());
+    this.bindTouchedOnFocusLeave();
   }
 }
 

@@ -91,6 +91,9 @@ export type CssVarTokens<Specs extends Readonly<Record<string, AnySpec>>> = {
 const RELATIVE_UNIT =
   /\d\s*(r?em|ex|ch|cap|ic|r?lh|[sld]?v(w|h|i|b|min|max))\b/i;
 
+const cssText = (value: unknown): string =>
+  String((value as { readonly css?: unknown }).css ?? value);
+
 const declared = new Map<string, CssVarDeclaration>();
 /** The value only tells one declaration of a prefix from the next. */
 const prefixes = new Map<string, object>();
@@ -165,12 +168,18 @@ export function defineVarTokens<
   const declarations: CssVarDeclaration[] = [];
   const tokens = Object.entries(specs).map(([key, spec]) => {
     const name = `--${prefix}-${key}` as `--${string}`;
-    const initialValue = String(
-      (spec.initial as { readonly css?: unknown }).css ?? spec.initial,
-    );
+    // `many` and `csv` take a list: space separated for `+`, comma for `#`.
+    const initialValue = Array.isArray(spec.initial)
+      ? spec.initial.map(cssText).join(spec.syntax.endsWith('#') ? ', ' : ' ')
+      : cssText(spec.initial);
     if (spec.syntax.includes('length') && RELATIVE_UNIT.test(initialValue)) {
       throw new Error(
         `cssVars: '${name}' registers a <length> with the initial value '${initialValue}', which is not computationally independent. @property refuses relative units there, and the browser drops the whole registration without a word — the variable then resolves to nothing wherever it is read. Give the initial value an absolute unit (unit.px(...)) and keep the relative one for what writes the variable.`,
+      );
+    }
+    if (initialValue.includes('var(')) {
+      throw new Error(
+        `cssVars: '${name}' registers the initial value '${initialValue}', which reads another variable. @property requires a computationally independent initial value and refuses var(). Give '${name}' the value itself (a palette token, unit.px(...)), and point it at the other variable in a sheet: set(${prefix}.${key}, other.variable).`,
       );
     }
     const initialProvenance = (

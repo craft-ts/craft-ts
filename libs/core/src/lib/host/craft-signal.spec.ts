@@ -9,6 +9,7 @@ import {
   untracked,
   ɵcraftDetachedEffect,
   ɵcraftRunWasReached,
+  ɵcraftWatchValue,
 } from './craft-signal';
 import { RAW_REACTIVE_VALUE } from '../reactive-read';
 
@@ -433,5 +434,22 @@ describe('a watcher reached by a write while it runs', () => {
 
   it('is false outside an effect', () => {
     expect(ɵcraftRunWasReached()).toBe(false);
+  });
+});
+
+describe('ɵcraftWatchValue', () => {
+  it('does not take the new object of an unmemoised reader for a write', () => {
+    const source = craftSignal(0);
+    const seen: number[] = [];
+    const watch = ɵcraftWatchValue(
+      () => ({ n: source() }),
+      (value) => seen.push(value.n),
+      { name: 'unmemoised' },
+    );
+
+    source.set(1);
+    watch.destroy();
+
+    expect(seen).toEqual([0, 1]);
   });
 });

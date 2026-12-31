@@ -141,6 +141,13 @@ provideCraftLoading(
 The default pending component renders `CraftLoadingText`, which reads `CRAFT_LOCALE_ID` and picks a
 built-in translation (`Loading…` / `Chargement…`).
 
+## An outlet inside a waiting or error screen
+
+A `pendingComponent` or an error screen stands in for the page of a route that is
+not admitted. A `CraftRouterOutlet` it holds, for instance in a skeleton that
+reuses the layout of the page, stays empty: no child route is rendered and no
+child guard runs until the parent route is entered.
+
 ## Per-route overrides
 
 Any route may override the defaults via route fields that are stripped before
