@@ -2,6 +2,7 @@ import type {
   RouteChainOutcome,
   runCraftRouteChainAsync,
 } from './craft-guard-runtime';
+import { ɵcraftRouteStepProgram } from './craft-route-step';
 import { getCraftRouteMeta, type CraftRouteMeta } from './craft-route-meta';
 import {
   provideCraftChildMatch,
@@ -363,14 +364,17 @@ function startLevel(
     const target = untracked(match);
     const { route, state } = stepSnapshots(target, reads);
     const parsed = meta.parsesOnly ? stepSnapshots(target, new Set()) : null;
+    const matching = meta.match?.(
+      (parsed?.route ?? route) as never,
+      (parsed?.state ?? state) as never,
+    );
+    const guard = meta.guard?.(route as never, state as never);
+    const holdUntil = meta.holdUntil?.(route as never, state as never);
     return runner(
       {
-        match: meta.match?.(
-          (parsed?.route ?? route) as never,
-          (parsed?.state ?? state) as never,
-        ),
-        guard: meta.guard?.(route as never, state as never),
-        holdUntil: meta.holdUntil?.(route as never, state as never),
+        match: matching && ɵcraftRouteStepProgram(matching),
+        guard: guard && ɵcraftRouteStepProgram(guard),
+        holdUntil: holdUntil && ɵcraftRouteStepProgram(holdUntil),
         afterGuards,
       },
       injector,

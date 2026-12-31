@@ -2,6 +2,11 @@
 
 ### 🩹 Fixes
 
+- **router: guards and `redirectTo` functions that navigate to each other are
+  stopped.** A `canActivate` that navigates to a `redirectTo` leading back to it
+  froze the tab. After 20 navigations called in a row by guards and `redirectTo`
+  functions, with no rest, the next ones answer `false` and one error is
+  reported. A navigation called from anywhere else starts the count again.
 - core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` once a `loadChildren` has ended, whether it loaded or failed.
 - **core, component: a navigation called while a page is drawn is matched.** A
   page whose body navigates during its first drawing changed the address but

@@ -1,3 +1,6 @@
+import { ɵcraftIsDrawing } from './craft-drawing';
+import { ɵCRAFT_MAX_REDIRECTS } from './craft-redirect-limit';
+import { ɵcraftIsRouteStep } from './craft-route-step';
 import { ɵcraftAppState } from './host/craft-app-state';
 
 /** One `navigate()` or `navigateByUrl()` whose answer is not given yet. */
@@ -38,6 +41,8 @@ function createCraftNavigationSettle() {
   let location: (() => unknown) | undefined;
   /** The location the router has handled last. */
   let handled: unknown;
+  /** The navigations route steps have called without the router resting. */
+  let inARow = 0;
 
   const close = (value: boolean) => {
     const wait = pending;
@@ -50,11 +55,13 @@ function createCraftNavigationSettle() {
    * for an instant between two addresses.
    */
   const check = () => {
-    if (!pending || scheduled) return;
+    if ((!pending && !inARow) || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      if (pending && idle()) close(pending.value);
+      if (!idle()) return;
+      inARow = 0;
+      if (pending) close(pending.value);
     });
   };
 
@@ -90,6 +97,36 @@ function createCraftNavigationSettle() {
       if (wait && wait === pending) wait.value = false;
     },
     close,
+    /**
+     * Bounds the navigations that guards and `redirectTo` functions call one
+     * after the other: two that send to each other would do it forever. The row
+     * ends once the router rests, or at a navigation called from anywhere else,
+     * so that someone who asks again and again is never counted.
+     */
+    allows(
+      url: string,
+      shown: () => string,
+      report: (error: Error) => void,
+      answers: ɵCraftNavigationWait | null | undefined,
+    ): boolean {
+      if (!ɵcraftIsRouteStep()) {
+        // A page being drawn, or the redirection a guard answers with, may be
+        // a turn of the same loop.
+        if (!ɵcraftIsDrawing() && answers === undefined) inARow = 0;
+        return true;
+      }
+      // Going where the router already is starts nothing again.
+      if (url === shown()) return true;
+      inARow++;
+      if (inARow === ɵCRAFT_MAX_REDIRECTS + 1) {
+        report(
+          new Error(
+            `[craft router] The navigation to "${url}" is ignored: ${ɵCRAFT_MAX_REDIRECTS} navigations in a row were called by guards and redirectTo functions, and none came to an end. Until the router rests, those they call are ignored, without another report. Return the redirection from the guard or redirectTo instead of navigating from it.`,
+          ),
+        );
+      }
+      return inARow <= ɵCRAFT_MAX_REDIRECTS;
+    },
     /**
      * A navigation to `url` starts, `shown` being the address of the router.
      * Returns what to call once the address is written: it gives the answer.

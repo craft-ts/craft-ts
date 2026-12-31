@@ -30,7 +30,8 @@ It is `true` when a page is reached, the one a redirection leads to included, an
   promise that waits;
 - the address asked for is already on the way (same path and query): the first
   call keeps the outcome. A double click answers `true` then `false`;
-- a page navigates while drawn, for the 21st time in a row: see below.
+- a page navigates while drawn, or a guard or a `redirectTo` navigates, for
+  the 21st time in a row: see below.
 
 A change of the anchor alone ends nothing: the page is the same.
 
@@ -58,6 +59,14 @@ Two cases answer without waiting:
 A page whose body navigates while it is drawn is followed. After 20 such pages in
 a row, with none that stays, the navigation of the next one is ignored, answers
 `false` and is reported once to the error handler of the router.
+
+Guards and `redirectTo` functions that call `navigate` or `navigateByUrl` are
+bounded the same way. Two that send to each other would do it forever: after 20
+such calls with no rest, the next ones are ignored, answer `false`, and one error
+is reported. The count starts again once the router rests, or at a navigation
+called from anywhere else, so asking again and again for a slow page is never
+counted. To redirect, prefer returning the redirection over calling a navigation.
+A plain `async` function that navigates after its own `await` is not counted.
 
 ## Block a navigation: `router.block`
 

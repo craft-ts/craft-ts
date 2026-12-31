@@ -1,4 +1,5 @@
 import { ɵinjectCraftHydrationRuntime } from './craft-hydration';
+import { ɵcraftRouteStep } from './craft-route-step';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
@@ -168,6 +169,7 @@ import {
   ɵCRAFT_NAVIGATION_SETTLE,
   ɵcraftPageAddress,
   type ɵCraftNavigationSettle,
+  type ɵCraftNavigationWait,
 } from './craft-navigation-settle';
 export {
   createBrowserHistory,
@@ -952,7 +954,10 @@ async function resolveFunctionRedirectTo(
   let settled: CraftProgramSettledStep;
   try {
     settled = await executeGeneratorCompatibleFactoryAsync({
-      factory: redirectTo as (...args: unknown[]) => unknown,
+      factory: (...args: unknown[]) =>
+        ɵcraftRouteStep(() =>
+          (redirectTo as (...args: unknown[]) => unknown)(...args),
+        ),
       thisArg: undefined,
       getInjector: () => injector,
       args: [],
@@ -1341,8 +1346,9 @@ function provideCraftRouterRuntime(
         inject(CraftInjector),
         ɵinjectCraftRouteChainRunner(),
         ɵinjectCraftTemporalRuntime(),
-        ɵcreateDrawnNavigationBound(
+        craftNavigationBounds(
           ɵinjectCraftRouteActivationTracker(),
+          ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
           (error) => errorHandler.handleError(error),
         ),
         ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
@@ -1378,7 +1384,7 @@ function createNativeCraftRouter(
   rootInjector?: CraftInjector,
   chainRunner?: typeof runCraftRouteChainAsync,
   temporal?: CraftTemporalRuntime,
-  allowsDrawn: (url: string, shown: () => string) => boolean = () => true,
+  allows: CraftNavigationAllowed = () => true,
   settle?: ɵCraftNavigationSettle,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
@@ -1508,7 +1514,7 @@ function createNativeCraftRouter(
   ): Promise<boolean> => {
     const url = toCraftRouterUrl(inputUrl, useHashLocation);
     const shown = () => untracked(() => serializeLocation(location()));
-    if (!allowsDrawn(url, shown)) return Promise.resolve(false);
+    if (!allows(url, shown, extras?.ɵanswers)) return Promise.resolve(false);
     if (extras?.ɵignoreBlockers) {
       // Whatever was held was about the page the guard has just answered for.
       gate.release();
@@ -1761,6 +1767,23 @@ function findPathParamsDefinitions(
     }
   }
   return unloaded;
+}
+
+type CraftNavigationAllowed = (
+  url: string,
+  shown: () => string,
+  answers: ɵCraftNavigationWait | null | undefined,
+) => boolean;
+
+/** What refuses a navigation that the application would call forever. */
+function craftNavigationBounds(
+  tracker: Parameters<typeof ɵcreateDrawnNavigationBound>[0],
+  settle: ɵCraftNavigationSettle,
+  report: (error: Error) => void,
+): CraftNavigationAllowed {
+  const drawn = ɵcreateDrawnNavigationBound(tracker, report);
+  return (url, shown, answers) =>
+    drawn(url, shown) && settle.allows(url, shown, report, answers);
 }
 
 export function createCraftRouterCommands(

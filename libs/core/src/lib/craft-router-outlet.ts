@@ -1,4 +1,5 @@
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
+import { ɵcraftRouteStepProgram } from './craft-route-step';
 import {
   CraftErrorHandler,
   DestroyRef,
@@ -1335,7 +1336,7 @@ export class CraftRouterOutletController {
             untracked(level.match),
             level.reads,
           );
-          return guard(route as never, state as never);
+          return ɵcraftRouteStepProgram(guard(route as never, state as never));
         },
         level.injector,
         level.awaited,
