@@ -130,7 +130,6 @@ import {
   type CraftLocation as RuntimeCraftLocation,
 } from './host/craft-router-runtime';
 import {
-  craftBatch,
   craftSignal,
   craftWatch,
   untracked,
@@ -896,7 +895,10 @@ function fillRedirectParams(
 
 /** The address as a browser reads it back, to tell it is the one asked for. */
 function asRead(address: string): string {
-  const { pathname, search, hash } = new URL(address, 'http://craft');
+  // Appended to the host, not resolved against it: `//a` is a path here.
+  const { pathname, search, hash } = new URL(
+    `http://craft${address.startsWith('/') ? '' : '/'}${address}`,
+  );
   return `${pathname}${search}${hash}`;
 }
 
@@ -1088,11 +1090,11 @@ function provideCraftRouterRuntime(
         leaveNavigation = release;
         return release;
       };
-      // The addresses redirected by a `redirectTo` function since a page was
-      // last reached, and the history entry the latest one wrote. The entry is
-      // told apart as an object: an address is not always read back as written.
+      // The addresses a `redirectTo` function sent away from since the last one
+      // that ended somewhere: a page, `''`, or a reported error. Nothing else
+      // tells a redirection from a visit: a history given by the application
+      // need not announce what it was asked to write.
       let redirections: string[] = [];
-      let redirectedTo: RuntimeCraftLocation | undefined;
       // Stops the redirection of the address just left at its next wait.
       let redirecting: AbortController | undefined;
       // Runs the `redirectTo` function of a match, once, if it has one.
@@ -1106,8 +1108,6 @@ function provideCraftRouterRuntime(
           redirections = [];
           return false;
         }
-        // Any other entry was asked for by someone else: count from zero.
-        if (from !== redirectedTo) redirections = [];
         leaveAddress();
         redirecting = new AbortController();
         const { signal } = redirecting;
@@ -1122,8 +1122,11 @@ function provideCraftRouterRuntime(
         let moved = false;
         const followed = redirection
           .then((redirectUrl) => {
-            if (current !== generation || !redirectUrl) return;
+            // Interrupted: neither followed nor the end of the chain.
+            if (current !== generation) return;
             if (typeof redirectUrl !== 'string') {
+              redirections = [];
+              if (!redirectUrl) return;
               if (isCraftNotSettled(redirectUrl)) {
                 errorHandler.handleError(
                   new Error(
@@ -1154,15 +1157,13 @@ function provideCraftRouterRuntime(
               redirections = [];
               return;
             }
-            // The watch runs once the entry it wrote is known.
-            craftBatch(() => {
-              history.replace(target, history.getState());
-              redirectedTo = history.get();
-            });
+            history.replace(target, history.getState());
             moved = true;
           })
           .catch((error: unknown) => {
-            if (!signal.aborted) errorHandler.handleError(error);
+            if (signal.aborted) return;
+            redirections = [];
+            errorHandler.handleError(error);
           })
           .finally(() => {
             // A redirection that reaches no address ends its navigation here.
@@ -1215,7 +1216,9 @@ function provideCraftRouterRuntime(
             (error: unknown) => {
               // A newer navigation replaced this one: the page does not need
               // these routes any more, so their failure is not its failure.
-              if (current === generation) throw error;
+              if (current !== generation) return;
+              redirections = [];
+              throw error;
             },
           );
           // The page needs these routes: a server answers once they are there,

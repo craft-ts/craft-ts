@@ -108,7 +108,9 @@ export function ɵcraftPendingLinks(
 
 /** Path, parameters (in any order) and fragment. */
 function comparable(value: string): string {
-  const url = new URL(value, 'http://craft-router.local');
+  // Appended to the host: resolved against it, `//[` would name a host and throw.
+  const origin = 'http://craft-router.local';
+  const url = new URL(value.startsWith('/') ? origin + value : value, origin);
   url.searchParams.sort();
   return `${url.pathname}${url.search}${url.hash}`;
 }

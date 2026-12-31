@@ -1,16 +1,26 @@
 /** A redirection always ends, however the addresses it answers are written. */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBrowserPlatform, provideCraftPlatform } from './craft-platform';
+import {
+  createBrowserPlatform,
+  createServerPlatform,
+  provideCraftPlatform,
+} from './craft-platform';
 import {
   CraftRouter,
   provideCraftRouter,
   withHashLocation,
 } from './craft-router';
-import { ɵinjectCraftMatch } from './craft-router-tokens';
+import { ɵcraftPendingLinks } from './craft-router-link-pending';
+import { provideCraftHistory, ɵinjectCraftMatch } from './craft-router-tokens';
 import { craftUse } from './craft-use';
 import { CraftErrorHandler } from './host/craft-compat';
+import {
+  createBrowserHistory,
+  type CraftHistory,
+} from './host/craft-router-runtime';
 import { CraftTestBed } from './host/craft-test-bed';
+import { ɵinjectCraftRouteActivationTracker } from './craft-route-activation';
 
 class Page {}
 
@@ -24,8 +34,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const start = (routes: object[], hash = false) => {
-  if (hash) window.history.replaceState(null, '', '/#/home');
+type Start = {
+  /** Where the visitor arrives, when it is not `/home`. */
+  at?: string;
+  server?: boolean;
+  history?: () => CraftHistory;
+};
+
+const start = (
+  routes: object[],
+  hash = false,
+  { at, server, history }: Start = {},
+) => {
+  if (hash) window.history.replaceState(null, '', `/#${at ?? '/home'}`);
+  // A whole URL: `//go` alone would name a host.
+  else if (at) window.history.replaceState(null, '', location.origin + at);
   const all = [
     { path: 'home', component: Page },
     { path: 'a', component: Page },
@@ -43,7 +66,13 @@ const start = (routes: object[], hash = false) => {
             provideCraftPlatform(createBrowserPlatform(window)),
             provideCraftRouter(all, withHashLocation()),
           ]
-        : [provideCraftRouter(all)]),
+        : [
+            ...(server
+              ? [provideCraftPlatform(createServerPlatform({ url: at }))]
+              : []),
+            provideCraftRouter(all),
+            ...(history ? [provideCraftHistory(history) as never] : []),
+          ]),
     ],
   });
   return CraftTestBed.runInCraftContext(() => {
@@ -252,4 +281,197 @@ describe('with hash addresses', () => {
       expect(reported).toHaveLength(1);
     },
   );
+});
+
+/** The address visited, the path of the redirection, what it answers. */
+const slashes: [string, string, string][] = [
+  ['//', '', '/a'],
+  ['///', '', '/a'],
+  ['//[', '**', '/a'],
+  ['//a:b', '**', '/a'],
+  ['//go', 'go', '/'],
+];
+
+describe.each([
+  ['in a browser', false, false],
+  ['with hash addresses', true, false],
+  ['on a server', false, true],
+])('an address visited with leading slashes, %s', (_, hash, server) => {
+  describe.each(forms)('%s', (_, form) => {
+    it.each(slashes)('follows %s', async (at, path, answer) => {
+      const root = answer === '/' ? [{ path: '', component: Page }] : [];
+      const { router } = start(
+        [{ path, redirectTo: form(answer) }, ...root],
+        hash,
+        { at, server },
+      );
+
+      await after(50);
+
+      expect(reported).toEqual([]);
+      expect(router.url).toBe(answer);
+      expect(runs).toBe(1);
+    });
+  });
+});
+
+it.each(['//', '//[', '//a:b'])(
+  'keeps the links quiet while %s is redirected',
+  async (at) => {
+    const thrown: unknown[] = [];
+    const catchIt = (event: ErrorEvent) => {
+      thrown.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', catchIt);
+    const { router } = start([
+      {
+        path: at === '//' ? '' : '**',
+        redirectTo: async () => (await after(20), '/a'),
+      },
+    ]);
+    CraftTestBed.runInCraftContext(() =>
+      ɵcraftPendingLinks(ɵinjectCraftRouteActivationTracker(), router).register(
+        {
+          href: () => '/a',
+          element: document.createElement('a'),
+          set: () => undefined,
+        },
+      ),
+    );
+
+    window.history.pushState(null, '', location.origin + at);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await after(60);
+    window.removeEventListener('error', catchIt);
+
+    expect(thrown).toEqual([]);
+    expect(reported).toEqual([]);
+    expect(router.url).toBe('/a');
+  },
+);
+
+/** What an application may give `provideCraftHistory`: less is promised. */
+const histories: [string, (inner: CraftHistory) => Partial<CraftHistory>][] = [
+  ['`get()` answers a copy', (inner) => ({ get: () => ({ ...inner.get() }) })],
+  [
+    '`listen` passes a copy on',
+    (inner) => ({
+      listen: (fn) => inner.listen((next, source) => fn({ ...next }, source)),
+    }),
+  ],
+  [
+    '`replace` is applied in a microtask',
+    (inner) => ({
+      replace: (url, state) => queueMicrotask(() => inner.replace(url, state)),
+    }),
+  ],
+];
+
+describe.each(histories)('with a history whose %s', (_, change) => {
+  const history = () => {
+    const inner = createBrowserHistory(window);
+    return { ...inner, ...change(inner) };
+  };
+
+  describe.each(forms)('%s', (_, form) => {
+    it('stops two routes that send to each other', async () => {
+      const { router } = start(
+        [
+          { path: 'p', redirectTo: form('/q') },
+          { path: 'q', redirectTo: form('/p') },
+        ],
+        false,
+        { history },
+      );
+
+      await router.navigateByUrl('/p');
+      await after(100);
+
+      expect(runs).toBeLessThanOrEqual(21);
+      expect(reported).toHaveLength(1);
+    });
+  });
+
+  it('counts again from zero at each navigation of the visitor', async () => {
+    const { router } = start(
+      [{ path: 'go', redirectTo: () => counted('/a') }],
+      false,
+      { history },
+    );
+
+    for (let visit = 0; visit < 25; visit++) {
+      await router.navigateByUrl('/go');
+      await after(5);
+      expect(router.url).toBe('/a');
+    }
+
+    expect(reported).toEqual([]);
+  });
+});
+
+it('stops a function that navigates to a route that sends back', async () => {
+  const { router } = start([
+    {
+      path: 'p',
+      redirectTo: (): undefined => {
+        if (runs++ < CUT) void router.navigateByUrl('/q');
+      },
+    },
+    { path: 'q', redirectTo: () => counted('/p') },
+  ]);
+
+  await router.navigateByUrl('/p');
+  await after(100);
+
+  expect(runs).toBeLessThanOrEqual(2 * 21);
+  expect(reported).toHaveLength(1);
+});
+
+it('counts nothing for a redirection the visitor interrupts', async () => {
+  const { router } = start([
+    { path: 'go', redirectTo: async () => (await after(10), '/a') },
+  ]);
+
+  for (let visit = 0; visit < 30; visit++) {
+    void router.navigateByUrl('/go');
+    await after(1);
+  }
+  await after(40);
+
+  expect(router.url).toBe('/a');
+  expect(reported).toEqual([]);
+});
+
+it('counts again from zero when a function answers nothing', async () => {
+  const { router } = start([
+    { path: 'p', redirectTo: () => '/q' },
+    { path: 'q', redirectTo: () => '' },
+  ]);
+
+  for (let visit = 0; visit < 30; visit++) {
+    await router.navigateByUrl('/p');
+    await after(5);
+  }
+
+  expect(reported).toEqual([]);
+});
+
+// The limit of a count that only a page or an error ends: a chain the visitor
+// cuts halfway, over and over, is taken for a loop.
+it('reports a chain cut halfway more than 20 times in a row', async () => {
+  const { router } = start([
+    { path: 'p', redirectTo: () => '/q' },
+    { path: 'q', redirectTo: async () => (await after(30), '/a') },
+  ]);
+  const cut = async () => {
+    void router.navigateByUrl('/p');
+    await after(5);
+  };
+
+  for (let visit = 0; visit < 20; visit++) await cut();
+  expect(reported).toEqual([]);
+  await cut();
+
+  expect(reported).toHaveLength(1);
 });

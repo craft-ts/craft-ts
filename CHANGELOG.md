@@ -201,10 +201,13 @@
   `POST` could send it twice, or for ever. In a generator,
   `yield* source.settledValue()`, `craftUntilSettled` and `craftGen` now wait on
   their line, before as well as after an `await`. What the function throws
-  reaches the error handler of the router. A chain of `redirectTo` functions
-  that send to one another stops after 20 redirections and is reported, however
-  their addresses are written: `/q?`, `/a b` or `/é` used to loop for ever and
-  freeze the tab. A redirection that waits inside
+  reaches the error handler of the router. `redirectTo` functions whose answers
+  send to one another stop after 20 redirections and are reported, however the
+  addresses are written and whatever history `provideCraftHistory` is given:
+  `/q?`, `/a b` or `/é` used to loop for ever and freeze the tab. The count
+  starts again at a page, at `''` and after an error, so a chain the visitor
+  interrupts halfway more than 20 times in a row, without any of these, is
+  reported as a loop too. A redirection that waits inside
   `loadChildren` routes is followed, and a server render waits for it. "Once"
   has two limits: another navigation made while it waits, to the same address
   included, runs it again; and a server render then the hydration of its page run
@@ -214,8 +217,10 @@
   A synchronous function had it decoded then encoded again: `/f/a%3Fb` became
   `/f/a?b`, another page. Only the `:name` segments of the params of the route
   are filled. A `:name` segment the route has no param for is followed as
-  written too, where it used to report a missing route param. Leading slashes
-  count as one: `//a` leads to `/a`.
+  written too, where it used to report a missing route param. In the address
+  answered, leading slashes count as one: `//a` leads to `/a`.
+- **router: a link no longer throws `Invalid URL` while the page of an address
+  like `//[` is waited for.**
 - **router: a `redirectTo` function that answers the address it was asked for is
   reported.** Alone or behind a `redirectTo` string, it did nothing and said
   nothing; the error handler of the router now names the loop.
