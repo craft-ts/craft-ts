@@ -102,6 +102,12 @@ drops it _silently_ — the variable stops being registered, `var(--x)` resolves
 nothing, and whatever reads it computes to zero. `cssVars` refuses a relative
 unit there and names the fix.
 
+**An initial value never reads another variable**, for the same reason: `var()`
+is refused by `@property`. `kind.color(theme.ink)` is a type error, and
+`cssVars` also throws for a `var()` reached through `.or()` or `math.max()`.
+Give the variable the value itself, and point it at the other one in a sheet
+with `set(badge.ink, theme.ink)`.
+
 **`inherits: false` is the right default, and wrong for a theme.** A variable an
 element sets and reads on itself should not inherit: it bounds invalidation. A
 theme variable is the opposite — set once on a wrapper, read by everything

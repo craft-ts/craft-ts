@@ -102,6 +102,7 @@ import {
   ɵinjectCraftHistory,
   ɵinjectCraftMatch,
   ɵinjectCraftRouterRuntime,
+  provideCraftChildMatch,
   CRAFT_ADDRESS_LEFT_LISTENERS,
   type CraftRouterNavigationApi,
 } from './craft-router-tokens';
@@ -315,6 +316,10 @@ export class CraftRouterOutletController {
   private _refusedRoute: CraftCompiledRoute | undefined;
   private _match: CraftMatch | null = null;
   private _scope: CraftRouteScope | null = null;
+  private readonly _screenInjectors = new WeakMap<
+    CraftInjector,
+    CraftInjector
+  >();
   /** The scopes built or adopted here and not released yet: see {@link releaseLeftScopes}. */
   private readonly _heldScopes = new Set<CraftRouteScope>();
   private _releaseScheduled = false;
@@ -927,6 +932,9 @@ export class CraftRouterOutletController {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.clearTarget();
+        console.warn(
+          `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`,
+        );
       }
     }
   }
@@ -973,6 +981,8 @@ export class CraftRouterOutletController {
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
+    const shownIn =
+      page || !injector ? injector : this.screenInjector(injector);
     /** Whether the swap was made: one that was overtaken does nothing. */
     const commit = (): boolean => {
       // The browser may invoke a View Transition callback after a newer
@@ -1001,7 +1011,7 @@ export class CraftRouterOutletController {
       if (page?.state === 'awaited') page.state = 'rendering';
       try {
         craftBatch(() => {
-          this.displayedInjector.set(injector ?? undefined);
+          this.displayedInjector.set(shownIn ?? undefined);
           this.displayedProps.set(this.routeProps());
           this.displayedTarget.set(target);
           this.displayedComponent.set(component);
@@ -1029,6 +1039,26 @@ export class CraftRouterOutletController {
     this.startViewTransition(() => {
       if (commit()) this.scheduleA11yNavigationFocus();
     });
+  }
+
+  /**
+   * A waiting or error screen stands in for a page: the route is not admitted,
+   * so an outlet the screen holds has no child route to show, and runs none of
+   * its guards.
+   */
+  private screenInjector(injector: CraftInjector): CraftInjector {
+    let screen = this._screenInjectors.get(injector);
+    if (!screen) {
+      screen = CraftInjector.create({
+        providers: [
+          provideCraftChildMatch(craftSignal<CraftMatch | null>(null)),
+        ],
+        parent: injector,
+        name: 'CraftRouterOutletScreen',
+      });
+      this._screenInjectors.set(injector, screen);
+    }
+    return screen;
   }
 
   private scheduleA11yNavigationFocus(): void {
@@ -1378,7 +1408,12 @@ export class CraftRouterOutletController {
       for (const scope of [...this._heldScopes]) {
         if (
           scope === this._scope ||
-          scope.levels.some(({ injector }) => injector === displayed)
+          (displayed !== undefined &&
+            scope.levels.some(
+              ({ injector }) =>
+                injector === displayed ||
+                this._screenInjectors.get(injector) === displayed,
+            ))
         ) {
           continue;
         }

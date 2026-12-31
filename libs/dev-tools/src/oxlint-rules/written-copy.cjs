@@ -8,8 +8,19 @@ const CARRIES_COPY = /\p{L}/u;
 /** A path or a URL: `/api/images/`, `https://`. */
 const ADDRESS = /^(?:[a-z][a-z\d+.-]*:)?\/\S/;
 
+/** A hex or functional CSS colour, or one of the two colour keywords no UI shows. */
+const CSS_COLOR =
+  /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\((?:[^()]|\([^()]*\))*\))$/i;
+const CSS_COLOR_KEYWORD = /^(?:transparent|currentColor|currentcolor)$/;
+
+const isCssColor = (text) =>
+  CSS_COLOR.test(text) || CSS_COLOR_KEYWORD.test(text);
+
 const carriesCopy = (text) =>
-  typeof text === 'string' && CARRIES_COPY.test(text) && !ADDRESS.test(text);
+  typeof text === 'string' &&
+  CARRIES_COPY.test(text) &&
+  !ADDRESS.test(text) &&
+  !isCssColor(text);
 
 const MAX_DEPTH = 16;
 const ALIAS = 1 << 21; // SymbolFlags.Alias
@@ -137,4 +148,4 @@ function returnedExpressions(body) {
   return returned;
 }
 
-module.exports = { returnsWrittenCopy };
+module.exports = { isCssColor, returnsWrittenCopy };

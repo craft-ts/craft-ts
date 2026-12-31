@@ -125,6 +125,7 @@ export {
   ɵwhenAwake,
   ɵcraftPrivateCell,
   ɵcraftRunWasReached,
+  ɵcraftWatchValue,
 } from './lib/host/craft-signal';
 export type { ɵCraftPrivateCell, ɵReserve } from './lib/host/craft-signal';
 export { ɵinjectCraftHost, ɵwriteCssStyle } from './lib/host/craft-dom';

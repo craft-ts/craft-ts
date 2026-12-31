@@ -431,6 +431,12 @@ type NavigationsAskedBy<Yielded> =
         ? NavigationNamesOf<Name>
         : never;
 
+/**
+ * An `any` names no navigation: it is what an expression TypeScript already
+ * reports (a missing member) reaches the service as.
+ */
+type KnownNames<Names> = [0] extends [1 & Names] ? never : Names;
+
 type NavigationNamesOf<Key> = Key extends `navigation:${infer Name}`
   ? Name
   : never;
@@ -441,7 +447,7 @@ type ValidateYieldedScope<
   Value,
 > = [
   Scope extends 'global' | 'manuallyProvidedAtRoot'
-    ? NavigationsAskedBy<Yielded>
+    ? KnownNames<NavigationsAskedBy<Yielded>>
     : never,
 ] extends [never]
   ? ValidateDependencyScope<Scope, Yielded, Value>

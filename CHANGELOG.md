@@ -1,3 +1,41 @@
+## Unreleased
+
+### 🩹 Fixes
+
+- **A route exception handler with a type argument is named.**
+  `craftExceptionHandler<E>(…)` forgets what the handler returns, and the
+  application was refused for the unknown dependency contract of a component,
+  even when the handler only redirected. It is still refused, and the message now
+  says to remove the type argument.
+- **A child route reads what its parent component provides.** The start check
+  reported `Missing provider` for a service that the component of a parent route
+  provides, although the child page reads it at run time. Guards, loaders and
+  route providers of the child run outside that component and are still refused.
+- **A missing member read by `params` is reported once.** Reading a member that
+  does not exist in the `params` of a `query` added `TS2589` ("Type instantiation
+  is excessively deep") and a refusal about `navigate` on top of the `TS2339`.
+- **A waiting or error screen no longer renders child routes.** A
+  `CraftRouterOutlet` inside the `pendingComponent` or the error screen of a
+  route rendered the child route and ran its guards while the parent was still
+  being checked, and even after the parent guard had refused. It now stays empty.
+- **stream: `toStream` and `toChanges` no longer lose a value written by their own listener.** It is delivered once the listener returns; a listener that writes a different value at every delivery is stopped after 100 with a `CraftReactiveCycleError`.
+- **core: a `state` or `queryParams` member named `name`, `length`, `caller` or `arguments` works.** Creating the primitive used to throw `Cannot assign to read only property`.
+- **component: a function under an unknown element key that returns nothing is reported.** `div({ advance: () => … })` runs while rendering; the console now says so, once per key and tag. A standard HTML attribute is never reported.
+- **router: a redirection that leads back to the refused address now warns.** The outlet still stays empty, since a refused page must not stay on screen.
+- **forms: a custom control is touched when the focus leaves it.** Controls declared with `provideCraftFieldValueControl` or `provideCraftFieldCheckboxControl` stayed `craft-untouched`, so errors shown on touched fields never appeared.
+- **style: `cssVars` refuses a variable as the initial value of another one.**
+  `kind.color(theme.ink)` compiled, then the build failed in the CSS minifier,
+  and a build without it silently lost the `@property` registration. It is now a
+  type error, and `cssVars` throws, naming both variables, for a `var()` reached
+  through `.or()` or `math.max()`. Give the variable the value itself and write
+  `set(badge.ink, theme.ink)` in a sheet.
+- **style: a `many()` or `csv()` variable registers its initial values.** The
+  `@property` block held `[object Object]`, which the build refuses.
+- **lint: `require-reactive-template-bindings` accepts composed identifiers
+  given to a component** (`Field({ inputId })`), as it does on an element.
+- **lint: `require-i18n-text` ignores CSS colours** and, when one property of an
+  object is read, checks that property only.
+
 ## 0.26.0 (2026-12-30)
 
 ### 🚀 Features

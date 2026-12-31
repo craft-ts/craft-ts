@@ -75,10 +75,14 @@ export type UnionToTuple<Union, Tuple extends unknown[] = []> = [
   Union,
 ] extends [never]
   ? Tuple
-  : UnionToTuple<
-      Exclude<Union, GetUnionLast<Union>>,
-      [GetUnionLast<Union>, ...Tuple]
-    >;
+  : // `any` never empties: an expression TypeScript already reports (a missing
+    // member) reaches here as one, and recursing on it adds TS2589 to the report.
+    [0] extends [1 & Union]
+    ? Tuple
+    : UnionToTuple<
+        Exclude<Union, GetUnionLast<Union>>,
+        [GetUnionLast<Union>, ...Tuple]
+      >;
 
 export type MergeObjectUnion<Union> = [Union] extends [never]
   ? {}

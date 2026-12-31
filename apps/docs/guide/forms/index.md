@@ -358,6 +358,9 @@ For a custom control, provide `CRAFT_FIELD_VALUE_CONTROL` or
 `CRAFT_FIELD_CHECKBOX_CONTROL` on the component root. Native Craft nodes use the
 functional directive directly.
 
+A custom control is marked touched when the focus leaves its host. Moving the focus between its own
+parts does not count; a panel rendered outside the host, such as a portal, does.
+
 ### Give a field to a component
 
 A component call takes no directive: give the component the field as an input.
