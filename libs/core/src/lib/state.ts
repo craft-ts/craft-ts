@@ -98,6 +98,7 @@ import {
   type DeepYieldableReaderOf,
   type YieldableReactiveValue,
 } from './reactive-read';
+import { assignMembers } from './util/assign-members';
 
 type ResolveGeneratorResult<Result> =
   Result extends Generator<any, infer Output, unknown> ? Output : Result;
@@ -947,25 +948,20 @@ function createStateRef<StateType>(
     },
   );
 
-  const stateOutput = Object.assign(
-    readonlyStateSignal,
-    insertionsOutput.exposedInsertionsOutput,
-    {
-      hasSchema: craftSignal(schema !== undefined),
-      exceptions: craftComputed(() => {
-        // Keep the exception signal reactive when a derived source changes.
-        stateSignal();
-        const parse = latestStateException
-          ? { state: latestStateException }
-          : {};
-        return { list: Object.values(parse), parse };
-      }),
-      hasException: craftComputed(() => {
-        stateSignal();
-        return latestStateException !== undefined;
-      }),
-    },
-  ) as unknown as StateOutput<StateType, {}>;
+  assignMembers(readonlyStateSignal, insertionsOutput.exposedInsertionsOutput);
+  const stateOutput = Object.assign(readonlyStateSignal, {
+    hasSchema: craftSignal(schema !== undefined),
+    exceptions: craftComputed(() => {
+      // Keep the exception signal reactive when a derived source changes.
+      stateSignal();
+      const parse = latestStateException ? { state: latestStateException } : {};
+      return { list: Object.values(parse), parse };
+    }),
+    hasException: craftComputed(() => {
+      stateSignal();
+      return latestStateException !== undefined;
+    }),
+  }) as unknown as StateOutput<StateType, {}>;
 
   for (const property of getDeepYieldablePropertyInsertions(insertions)) {
     const exposedName = `deepYieldable${property.charAt(0).toUpperCase()}${property.slice(1)}`;

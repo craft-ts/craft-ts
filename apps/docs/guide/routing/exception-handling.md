@@ -128,6 +128,10 @@ them. A navigation the handler calls itself (`navigate`, `navigateByUrl`) is an 
 A blocker can therefore hold it: with `noop()` after it, the page of a live guard that refuses would
 stay on screen. Answer a refusal with a redirect, and keep unsaved work with `insertPersisted`.
 
+A redirection that does not leave the refused address, such as `redirectUrl` to the page a live
+guard now refuses, leaves the outlet empty and logs a warning. Redirect to another route, or answer
+`renderComponent` or `globalError()`.
+
 The context also carries the typed `exception`, its `payload`, the native `redirect`
 helpers (`createUrlTree` / `navigate` / `navigateByUrl`), and the navigation `phase` (see below). A
 handler can `yield*` craft services before its outcome.

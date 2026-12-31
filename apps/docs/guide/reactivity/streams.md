@@ -157,6 +157,14 @@ value as it is at that moment. A write of the value the reader already holds,
 and several writes in one batch, emit once at most: a batch that ends where it
 began emits nothing.
 
+A listener may write the value it listens to. The new value is delivered once the
+listener returns, not in the middle of it. A listener that writes a different
+value at every delivery is stopped after 100 of them with a
+`CraftReactiveCycleError`.
+
+This holds for these two streams, not for `craftEffect`: an effect is not run
+again for a write it makes itself.
+
 A resource's `value` empties when a new run starts, so `toChanges(process.value)`
 also emits that `undefined`. To react to "the run ended", read `status` and keep
 the resolution:

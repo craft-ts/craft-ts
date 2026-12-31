@@ -932,6 +932,9 @@ export class CraftRouterOutletController {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.clearTarget();
+        console.warn(
+          `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`,
+        );
       }
     }
   }
