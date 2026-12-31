@@ -19,6 +19,17 @@
 
 ### ⚠️ Breaking changes
 
+- **router: a `redirectTo` function is never run again.** An ordinary or `async`
+  function that reads a source with no value yet cannot wait for it: the page
+  stays, and the error handler of the router names the route and the source.
+  Migration: make it a generator, and read with
+  `yield* source.settledValue()`.
+- **router: the address a `redirectTo` function gives is followed after the
+  navigation that reached it.** Only a synchronous function that read no service
+  was followed before `navigateByUrl` returned; wait for the router to reach the
+  page instead of reading `router.url` right after it. A `redirectTo` string is
+  unchanged.
+
 - **core: `craftRoute` refuses `canDeactivate`.** The router has no such step:
   the function compiled and was never called, so the visitor left the page
   anyway. Both forms of `craftRoute` now report it. Migration: remove the key
@@ -183,18 +194,48 @@
 
 ### 🩹 Fixes
 
-- **core: the router stops watching the address when its application is
-  destroyed.** A test that followed a redirection after another one failed with
-  "Cannot create a child of a destroyed Craft injector", and a redirection or a
-  lazy route still on its way could move the address afterwards.
-- **router: a `redirectTo` that reads a source still loading no longer leaves an
-  unhandled `CraftNotSettled` rejection**, when the read comes before any
-  `await`: the redirection runs again once the source settles, as before. After
-  an `await` it does not run again, as before, and the error handler of the
-  router now says so, with the route and the source. It also reports a read made
-  in another `async` function called before any `await`, although that one does run
-  again. Wait for the source first:
-  `yield* craftUntilSettled(yield* Profile.user())`.
+- **router: a `redirectTo` function runs once per navigation, and waits where
+  it stands.** It
+  was called outside its injection context by the route matcher, then again
+  whenever it waited, threw, or gave no address: a redirection that sends a
+  `POST` could send it twice, or for ever. In a generator,
+  `yield* source.settledValue()`, `craftUntilSettled` and `craftGen` now wait on
+  their line, before as well as after an `await`. What the function throws
+  reaches the error handler of the router. `redirectTo` functions whose answers
+  send to one another stop after 20 redirections and are reported, however the
+  addresses are written and whatever history `provideCraftHistory` is given:
+  `/q?`, `/a b` or `/é` used to loop for ever and freeze the tab. The count
+  starts again at a page, at `''` and after an error, so a chain the visitor
+  interrupts halfway more than 20 times in a row, without any of these, is
+  reported as a loop too. Only answers are counted: functions that all call
+  `navigateByUrl` and answer nothing can still loop for ever, so answer the
+  address instead. A redirection that waits inside
+  `loadChildren` routes is followed, and a server render waits for it. "Once"
+  has two limits: another navigation made while it waits, to the same address
+  included, runs it again; and a server render then the hydration of its page run
+  it once each. Do not spend a single-use token there unless the server can
+  answer twice.
+- **router: the address a `redirectTo` function answers is followed as it is.**
+  A synchronous function had it decoded then encoded again: `/f/a%3Fb` became
+  `/f/a?b`, another page. Only the `:name` segments of the params of the route
+  are filled. A `:name` segment the route has no param for is followed as
+  written too, where it used to report a missing route param. In the address
+  answered, leading slashes count as one: `//a` leads to `/a`.
+- **router: a link no longer throws `Invalid URL` while the page of an address
+  like `//[` is waited for.**
+- **router: a `redirectTo` function that answers the address it was asked for is
+  reported.** Alone or behind a `redirectTo` string, it did nothing and said
+  nothing; the error handler of the router now names the loop.
+- **router: `getCurrentNavigation()` is `null` again after a redirection that
+  reaches no address**, and after one the history refuses, which is reported
+  once.
+- **router: `router.preload` no longer runs a `redirectTo` function.** It ran
+  the writes of a redirection before anyone navigated. A `redirectTo` string is
+  still followed.
+- **router: the watch of the routes stops with its application.** A test that
+  followed a redirection after another one failed with "Cannot create a child of
+  a destroyed Craft injector", and a redirection or a lazy route still on its way
+  could move the address afterwards.
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
   and `CraftGlobalError` now holds the exception, as for a guard without handler.

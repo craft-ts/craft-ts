@@ -456,8 +456,8 @@ The same holds for a `craftComputed` that reads one or several sources.
 - A failure of the source is raised at that line, as with `craftUntilSettled`: a `try` or a
   `catchTag` around it takes it. An exception nothing takes goes to `handleExceptions`.
 - Only a read made with `yield*` waits. A service that reads `settledValue()` while it is being created
-  is not created again, and `redirectTo` and exception handlers
-  [do not change](./exception-handling.md#pitfalls).
+  is not created again, and exception handlers cannot wait. A `redirectTo` generator
+  [waits the same way](./exception-handling.md#pitfalls).
 - A server render starts the queries the guard waits for, one after the other when a
   `craftComputed` reads several.
 
