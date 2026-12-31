@@ -2080,7 +2080,7 @@ type RouteInheritedServiceNames<
 > =
   | InheritedServiceNames
   | RouteSelfProvidedServiceNames<RouteDefinition, RouteCollectionName>
-  | `${ComponentScopeMark}${RouteComponentProvidedNames<RouteDefinition>}`;
+  | RouteComponentProvidedNames<RouteDefinition>;
 
 /**
  * What the component of a route provides reaches what renders inside it: the
@@ -2096,12 +2096,16 @@ type RouteComponentProvidedNames<RouteDefinition> =
       ? never
       : string extends keyof Provided
         ? never
-        : Extract<keyof Provided, string>
+        : `${ComponentScopeMark}${Extract<keyof Provided, string>}`
     : never;
 
 /** The inherited names, as the components rendered under the route read them. */
-type RenderedServiceNames<Names extends string> =
-  Names extends `${ComponentScopeMark}${infer Name}` ? Name : Names;
+type RenderedServiceNames<Names extends string> = keyof {
+  [Name in Names as Name extends `${ComponentScopeMark}${infer Bare}`
+    ? Bare
+    : Name]: true;
+} &
+  string;
 
 type RouteInheritedPublicProperties<
   RouteDefinition,
