@@ -551,7 +551,6 @@ describe('require-reactive-template-bindings', () => {
 
     expect(messages).toEqual([COMPOSED, COMPOSED, COMPOSED, ARITHMETIC]);
   });
-
 });
 
 const DECLARATIONS = `

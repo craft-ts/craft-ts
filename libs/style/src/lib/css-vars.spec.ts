@@ -138,9 +138,9 @@ describe('a list kind registers each of its values', () => {
   it('refuses a variable inside the list', () => {
     const theme = cssVars('theme', { gap: kind.length(unit.px(8)) });
 
-    expect(() => cssVars('list', { pads: many(kind.length)([theme.gap]) })).toThrow(
-      /computationally independent/,
-    );
+    expect(() =>
+      cssVars('list', { pads: many(kind.length)([theme.gap]) }),
+    ).toThrow(/computationally independent/);
   });
 });
 

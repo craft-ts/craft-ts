@@ -408,4 +408,3 @@ const other = { label: i18n.t('row'), side: 'observed' };`);
     expect(messages).toHaveLength(3);
   });
 });
-

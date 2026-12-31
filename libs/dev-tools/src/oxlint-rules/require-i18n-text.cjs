@@ -3,10 +3,7 @@
 const { property, hyperscriptOf } = require('./hyperscript-walk.cjs');
 const { withTypes } = require('./rule-types.cjs');
 const { findVariable } = require('./craft-handle-utils.cjs');
-const {
-  isCssColor,
-  returnsWrittenCopy,
-} = require('./written-copy.cjs');
+const { isCssColor, returnsWrittenCopy } = require('./written-copy.cjs');
 
 // These are the positions where a literal becomes text that a user can read.
 // Keep the list deliberately small: business values and technical strings are
@@ -61,16 +58,18 @@ function carriesCopy(text) {
 // The value of the property read on an object written in place, or declared
 // here. Nothing is proven for a computed access, a spread or an unknown object.
 function readPropertyValue(member, resolve) {
-  const name = member.computed
-    ? member.property.value
-    : member.property.name;
+  const name = member.computed ? member.property.value : member.property.name;
   if (typeof name !== 'string') return undefined;
   const object =
     member.object.type === 'Identifier'
       ? resolve(member.object)
       : member.object;
   if (object?.type !== 'ObjectExpression') return undefined;
-  if (object.properties.some((entry) => entry.type !== 'Property' || entry.computed))
+  if (
+    object.properties.some(
+      (entry) => entry.type !== 'Property' || entry.computed,
+    )
+  )
     return undefined;
   const entry = object.properties.findLast(
     (candidate) => (candidate.key.name ?? candidate.key.value) === name,
