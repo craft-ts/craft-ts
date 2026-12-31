@@ -978,7 +978,8 @@ export class CraftRouterOutletController {
   ): void {
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
-    const shownIn = page || !injector ? injector : this.screenInjector(injector);
+    const shownIn =
+      page || !injector ? injector : this.screenInjector(injector);
     /** Whether the swap was made: one that was overtaken does nothing. */
     const commit = (): boolean => {
       // The browser may invoke a View Transition callback after a newer
@@ -1404,7 +1405,12 @@ export class CraftRouterOutletController {
       for (const scope of [...this._heldScopes]) {
         if (
           scope === this._scope ||
-          scope.levels.some(({ injector }) => injector === displayed)
+          (displayed !== undefined &&
+            scope.levels.some(
+              ({ injector }) =>
+                injector === displayed ||
+                this._screenInjectors.get(injector) === displayed,
+            ))
         ) {
           continue;
         }

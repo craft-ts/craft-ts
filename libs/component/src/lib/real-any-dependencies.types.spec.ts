@@ -78,14 +78,16 @@ describe('a dependency really typed any', () => {
   });
 
   it('keeps a factory that is itself any refused where it is read', () => {
-    const { RealAnyFactory } = craftService(
-      { name: 'RealAnyFactory', providedIn: 'toProvide' },
-      anything,
-    );
-    const read = function* () {
-      // @ts-expect-error the service of an `any` factory cannot be called
-      yield* RealAnyFactory();
+    const declare = () => {
+      const { RealAnyFactory } = craftService(
+        { name: 'RealAnyFactory', providedIn: 'toProvide' },
+        anything,
+      );
+      return function* () {
+        // @ts-expect-error the service of an `any` factory cannot be called
+        yield* RealAnyFactory();
+      };
     };
-    expectTypeOf(read).toBeFunction();
+    expectTypeOf(declare).toBeFunction();
   });
 });
