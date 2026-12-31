@@ -3,8 +3,9 @@
 Suite de la sonde `S0` (`../RESULTATS.md`). Romain a dit de porter dans une PR les
 sept allègements de l'ensemble élargi. Règles : `docs/plans/2026-12-25-moteur-2.md`.
 Branche `claude/allegements-etat-179865953217877`, trois commits sur `main` à
-`17e16972`. **Proposée dans craft-ts/craft-ts#272** depuis que Romain a dit
-d'ajouter les façades à la demande : voir la dernière section.
+`17e16972`. **Fusionnée dans `main` par craft-ts/craft-ts#272** (`bdd4c812`, le
+31 décembre 2026), après que Romain a dit d'ajouter les façades à la demande et
+trois fusions de `main` : voir les deux dernières sections.
 
 ## Ce que la relecture a fait de sept allègements
 
