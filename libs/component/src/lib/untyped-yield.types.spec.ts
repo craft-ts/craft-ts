@@ -9,7 +9,7 @@ import { describe, expectTypeOf, it } from 'vitest';
 import { craftComponent } from './component';
 import { callProps, craftGenericComponent } from './generic-component';
 import { p } from './hyperscript';
-import type { Input } from './types';
+import type { Input, ValidFactoryYields } from './types';
 
 const { A } = craftService(
   { name: 'A', providedIn: 'toProvide' },
@@ -76,6 +76,15 @@ describe('an untyped yield*', () => {
       assertExhaustiveRouteExceptions(helperRoutes);
     };
     expectTypeOf(check).toBeFunction();
+  });
+});
+
+describe('the refusal of an untyped yield', () => {
+  it('stays true for an annotation that yields `any`, without any `yield*`', () => {
+    type Annotated = () => Generator<any, unknown, unknown>;
+    expectTypeOf<
+      ValidFactoryYields<Annotated>['ERROR_untyped_yield']
+    >().toEqualTypeOf<'This generator yields `any` (a `yield*` of an `any` value, or a `Generator<any, …>` annotation), which hides the services it needs, so their providers are never asked for. Type the value delegated to, or what the annotation yields.'>();
   });
 });
 

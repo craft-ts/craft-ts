@@ -535,7 +535,7 @@ export type ValidFactoryYields<Factory> = Factory extends (
               : never
           ) extends never
           ? {
-              readonly ERROR_untyped_yield: 'A `yield*` of an `any` value hides the services this template needs, so their providers are never asked for. Type the value delegated to.';
+              readonly ERROR_untyped_yield: 'This generator yields `any` (a `yield*` of an `any` value, or a `Generator<any, …>` annotation), which hides the services it needs, so their providers are never asked for. Type the value delegated to, or what the annotation yields.';
             }
           : unknown
         : unknown

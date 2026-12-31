@@ -275,9 +275,11 @@ at runtime.
 
 **Delegating to an `any` value.** A `yield*` of an `any` value types every yield
 of the generator `any`: the services read beside it are lost and no provider is
-asked for them. It is refused with `ERROR_untyped_yield`, on `craftComponent`
+asked for them. A `Generator<any, …>` annotation does the same without any
+`yield*`. It is refused with `ERROR_untyped_yield`, on `craftComponent`
 for a template, and on `assertExhaustiveRouteExceptions` for `canActivate`,
-`canMatch`, `holdUntil` and `redirectTo`. Type the value delegated to. One limit:
+`canMatch`, `holdUntil` and `redirectTo`. Type the value delegated to, or what the
+annotation yields. One limit:
 the callers of a function generic over what a template yields
 (`load: () => Generator<Y, void, unknown>` delegated to inside `craftComponent`)
 are not checked, because the type is not known where the template is declared.

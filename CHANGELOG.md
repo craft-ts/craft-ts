@@ -6,7 +6,8 @@
   yield `any`, so no provider was asked for the services read beside it. The
   error is `ERROR_untyped_yield`: on `craftComponent` for a template, on
   `assertExhaustiveRouteExceptions` for `canActivate`, `canMatch`, `holdUntil`
-  and `redirectTo`. Type the value delegated to.
+  and `redirectTo`. A generator annotated `Generator<any, …>` is refused too.
+  Type the value delegated to, or what the annotation yields.
 
   ```ts
   // before: compiles, and nobody asks for the provider of A
