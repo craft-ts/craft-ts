@@ -1,0 +1,207 @@
+{
+  "note": "Essai relecture/metier.spec.ts.txt, écrit comme du code métier (state, craftMethod, craftEffect, craftUse) et joué par le coordinateur. main : origin/main ; facades : main avec 1, 7, 9, 4, 2 et 5. « (plus tard) » : effets posés un tour après la création de l'état.",
+  "main": {
+    "A lire exceptions puis valeur": {
+      "log": ["erreurs", "valeur:0", "|", "valeur:2", "erreurs", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "A2 lire valeur puis exceptions": {
+      "log": ["valeur:0", "erreurs", "|", "valeur:2", "erreurs", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "B corriger sur erreur": {
+      "log": [
+        "reset?",
+        "save:0",
+        "|",
+        "save:2",
+        "reset?",
+        "|",
+        "|",
+        "save:4",
+        "reset?"
+      ],
+      "fin": {
+        "valeur": 4,
+        "erreur": false
+      }
+    },
+    "C ecrire toujours": {
+      "log": ["save:3", "|", "save:1", "save:3"],
+      "fin": {
+        "valeur": 3,
+        "erreur": false
+      }
+    },
+    "D forme": {
+      "log": [
+        "|",
+        "{\"list\":[],\"parse\":{}}",
+        "retour:0",
+        "{\"list\":[],\"parse\":{}}"
+      ],
+      "fin": {
+        "valeur": 0,
+        "erreur": true
+      }
+    },
+    "A lire exceptions puis valeur (plus tard)": {
+      "log": ["erreurs", "valeur:0", "|", "erreurs", "valeur:2", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "A2 lire valeur puis exceptions (plus tard)": {
+      "log": ["valeur:0", "erreurs", "|", "valeur:2", "erreurs", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "B corriger sur erreur (plus tard)": {
+      "log": [
+        "reset?",
+        "save:0",
+        "|",
+        "reset?",
+        "save:2",
+        "|",
+        "|",
+        "reset?",
+        "save:4"
+      ],
+      "fin": {
+        "valeur": 4,
+        "erreur": false
+      }
+    },
+    "C ecrire toujours (plus tard)": {
+      "log": ["save:3", "|"],
+      "fin": {
+        "valeur": 3,
+        "erreur": false
+      }
+    },
+    "D forme (plus tard)": {
+      "log": [
+        "|",
+        "{\"list\":[],\"parse\":{}}",
+        "retour:0",
+        "{\"list\":[],\"parse\":{}}"
+      ],
+      "fin": {
+        "valeur": 0,
+        "erreur": true
+      }
+    }
+  },
+  "facades": {
+    "A lire exceptions puis valeur": {
+      "log": ["erreurs", "valeur:0", "|", "erreurs", "valeur:2", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "A2 lire valeur puis exceptions": {
+      "log": ["valeur:0", "erreurs", "|", "valeur:2", "erreurs", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "B corriger sur erreur": {
+      "log": [
+        "reset?",
+        "save:0",
+        "|",
+        "reset?",
+        "save:2",
+        "|",
+        "|",
+        "reset?",
+        "save:4"
+      ],
+      "fin": {
+        "valeur": 4,
+        "erreur": false
+      }
+    },
+    "C ecrire toujours": {
+      "log": ["save:3", "|"],
+      "fin": {
+        "valeur": 3,
+        "erreur": false
+      }
+    },
+    "D forme": {
+      "log": [
+        "|",
+        "{\"list\":[],\"parse\":{}}",
+        "retour:0",
+        "{\"list\":[],\"parse\":{}}"
+      ],
+      "fin": {
+        "valeur": 0,
+        "erreur": true
+      }
+    },
+    "A lire exceptions puis valeur (plus tard)": {
+      "log": ["erreurs", "valeur:0", "|", "erreurs", "valeur:2", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "A2 lire valeur puis exceptions (plus tard)": {
+      "log": ["valeur:0", "erreurs", "|", "valeur:2", "erreurs", "|"],
+      "fin": {
+        "valeur": 2,
+        "erreur": true
+      }
+    },
+    "B corriger sur erreur (plus tard)": {
+      "log": [
+        "reset?",
+        "save:0",
+        "|",
+        "reset?",
+        "save:2",
+        "|",
+        "|",
+        "reset?",
+        "save:4"
+      ],
+      "fin": {
+        "valeur": 4,
+        "erreur": false
+      }
+    },
+    "C ecrire toujours (plus tard)": {
+      "log": ["save:3", "|"],
+      "fin": {
+        "valeur": 3,
+        "erreur": false
+      }
+    },
+    "D forme (plus tard)": {
+      "log": [
+        "|",
+        "{\"list\":[],\"parse\":{}}",
+        "retour:0",
+        "{\"list\":[],\"parse\":{}}"
+      ],
+      "fin": {
+        "valeur": 0,
+        "erreur": true
+      }
+    }
+  }
+}

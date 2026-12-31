@@ -96,6 +96,24 @@ comparaison, effets qui écrivent compris :
   donne un tour plus tard.
 - Pas cherché : pourquoi `main` se comporte autrement dans le tour de la création.
 
+### En code métier
+
+`relecture/metier.spec.ts.txt`, joué sur `main` et avec les façades
+(`mesures/metier.json`). Un état `age` sous schéma, une méthode `to`.
+
+- **Deux effets qui lisent**, l'un `age.exceptions()`, créé d'abord, l'autre
+  `age()`. Après `age.to(2)` : `main` relance la valeur puis les erreurs ; avec
+  les façades, les erreurs puis la valeur, soit l'ordre de création. Si l'effet de
+  la valeur est créé d'abord, rien ne change.
+- **Un effet qui lit `exceptions()` et remet une valeur en cas d'erreur**, un autre
+  qui lit la valeur : mêmes valeurs vues, même valeur finale, ordre seul différent.
+- **Un effet qui lit `exceptions()` et écrit toujours 3**, un autre qui lit la
+  valeur. Après `to(1)` : sur `main` le second voit 3, puis 1, puis 3 ; avec les
+  façades il ne voit que 3. Valeur finale 3 des deux côtés.
+- Vu au passage, identique des deux côtés et non creusé : après une écriture
+  refusée par le schéma, `hasException()` vaut `true` à la lecture, mais l'effet
+  qui lit `exceptions()` n'est pas relancé.
+
 ## Règle appliquée
 
 Écrite avant de lire les mesures : sans gain lisible sur la page, le coordinateur
