@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent } from './component';
-import { div, input } from './hyperscript';
+import { div } from './hyperscript';
 import { renderCraftComponent } from './testing';
 
 const warned = () =>
@@ -41,10 +41,11 @@ describe('a function under a key the element does not know', () => {
             'data-row': () => undefined,
             'aria-label': () => undefined,
             'my-option': () => undefined,
+            // The property is `tabIndex`: an attribute is matched without case.
+            tabindex: () => undefined,
           },
           'x',
         ),
-        input('field', { maxlength: () => undefined }),
       ]),
     );
 
