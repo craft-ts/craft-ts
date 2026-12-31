@@ -1604,6 +1604,9 @@ describe('functional component interpreter', () => {
         ifNode(RawStateInputView.searchInput.tooShort, () =>
           p('Enter at least two characters'),
         ),
+        asyncStateNode(RawStateInputView.searchQuery, {
+          busy: noFeedback('This spec only looks at the computed bindings.'),
+        }),
         p(function* () {
           const result: unknown = yield* RawStateInputView.searchQuery.value();
           return typeof result === 'string' ? result : '';

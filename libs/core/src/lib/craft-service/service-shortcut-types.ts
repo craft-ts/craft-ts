@@ -20,6 +20,7 @@ import type {
   CraftSettledReplacedSourcesOf,
   WithSettledOrigins,
   SettledOriginsOf,
+  CraftReadMarkersOf,
 } from '../craft-settled';
 import type {
   DeepYieldableMarker,
@@ -283,6 +284,12 @@ type ShortcutRead<Member> = [Member] extends [{ readonly type: string }]
     ? Value
     : Member;
 
+/**
+ * What `yield* View.total()` owes its consumer, beside the value: the same
+ * markers as a local `yield* total()`. Without them a computation or a
+ * generator binding reading a member through its service would render an async
+ * source that nothing is asked to handle.
+ */
 export type SinglePropertyShortcutGenerator<
   Scope extends ConcreteServiceScope,
   Inputs extends object,
@@ -291,13 +298,14 @@ export type SinglePropertyShortcutGenerator<
   Config,
   Key extends OutputDependencyKeys<Output>,
 > = Generator<
-  ServiceYieldRequest<
-    Scope,
-    MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
-    WithSinglePropertyDerivedProperties<Metadata, Output, Key>,
-    Key & string,
-    SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>
-  >,
+  | ServiceYieldRequest<
+      Scope,
+      MaybeErrorOutput<ServiceCallInputs<Scope, Inputs>, Config, Output>,
+      WithSinglePropertyDerivedProperties<Metadata, Output, Key>,
+      Key & string,
+      SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>
+    >
+  | CraftReadMarkersOf<Output[Key]>,
   ShortcutRead<
     SinglePropertyShortcutResult<Scope, Inputs, Config, Output, Key>
   >,
@@ -670,18 +678,19 @@ export type NestedYieldPropertyShortcut<
     ? {}
     : {
         (): Generator<
-          ServiceYieldRequest<
-            Scope,
-            NestedPropertyValue<Output[Key], NestedKey>,
-            WithNestedPropertyDerivedProperties<
-              Metadata,
-              Output,
-              Key,
-              NestedKey
-            >,
-            NestedKey & string,
-            NestedPropertyValue<Output[Key], NestedKey>
-          >,
+          | ServiceYieldRequest<
+              Scope,
+              NestedPropertyValue<Output[Key], NestedKey>,
+              WithNestedPropertyDerivedProperties<
+                Metadata,
+                Output,
+                Key,
+                NestedKey
+              >,
+              NestedKey & string,
+              NestedPropertyValue<Output[Key], NestedKey>
+            >
+          | CraftReadMarkersOf<NestedPropertyValue<Output[Key], NestedKey>>,
           ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
           unknown
         >;
@@ -698,22 +707,23 @@ export type NestedYieldPropertyShortcut<
               Config
             >,
           ): Generator<
-            ServiceYieldRequest<
-              Scope,
-              NestedPropertyValue<Output[Key], NestedKey>,
-              WithNestedPropertyDerivedProperties<
-                Metadata,
-                Output,
-                Key,
-                NestedKey
-              >,
-              IsMethodShortcutMember<
+            | ServiceYieldRequest<
+                Scope,
+                NestedPropertyValue<Output[Key], NestedKey>,
+                WithNestedPropertyDerivedProperties<
+                  Metadata,
+                  Output,
+                  Key,
+                  NestedKey
+                >,
+                IsMethodShortcutMember<
+                  NestedPropertyValue<Output[Key], NestedKey>
+                > extends true
+                  ? never
+                  : NestedKey & string,
                 NestedPropertyValue<Output[Key], NestedKey>
-              > extends true
-                ? never
-                : NestedKey & string,
-              NestedPropertyValue<Output[Key], NestedKey>
-            >,
+              >
+            | CraftReadMarkersOf<NestedPropertyValue<Output[Key], NestedKey>>,
             ShortcutRead<NestedPropertyValue<Output[Key], NestedKey>>,
             unknown
           >;
@@ -931,18 +941,19 @@ export type DeepYieldPropertyShortcut<
     ? {}
     : {
         (): Generator<
-          ServiceYieldRequest<
-            Scope,
-            Value,
-            WithNestedPropertyDerivedProperties<
-              Metadata,
-              Output,
-              Key,
-              NestedKey
-            >,
-            Name,
-            Value
-          >,
+          | ServiceYieldRequest<
+              Scope,
+              Value,
+              WithNestedPropertyDerivedProperties<
+                Metadata,
+                Output,
+                Key,
+                NestedKey
+              >,
+              Name,
+              Value
+            >
+          | CraftReadMarkersOf<Value>,
           ShortcutRead<Value>,
           unknown
         >;
@@ -955,18 +966,19 @@ export type DeepYieldPropertyShortcut<
               Config
             >,
           ): Generator<
-            ServiceYieldRequest<
-              Scope,
-              Value,
-              WithNestedPropertyDerivedProperties<
-                Metadata,
-                Output,
-                Key,
-                NestedKey
-              >,
-              IsMethodShortcutMember<Value> extends true ? never : Name,
-              Value
-            >,
+            | ServiceYieldRequest<
+                Scope,
+                Value,
+                WithNestedPropertyDerivedProperties<
+                  Metadata,
+                  Output,
+                  Key,
+                  NestedKey
+                >,
+                IsMethodShortcutMember<Value> extends true ? never : Name,
+                Value
+              >
+            | CraftReadMarkersOf<Value>,
             ShortcutRead<Value>,
             unknown
           >;

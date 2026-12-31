@@ -166,11 +166,22 @@ export type NamedPrimitive<Name extends string, Ref> = Ref extends {
   ? Ref
   : Ref extends { readonly [DEEP_YIELDABLE]: true }
     ? Ref
-    : Ref extends YieldableReactiveValue<infer State, any>
-      ? RenamedReactiveValueMembers<Ref> & YieldableReactiveValue<State, Name>
+    : Ref extends YieldableReactiveValue<infer State, any, unknown>
+      ? RenamedReactiveValueMembers<Ref> &
+          YieldableReactiveValue<State, Name, ReaderYieldsOf<Ref>>
       : Ref extends Signal<any>
         ? Ref & YieldableValueName<Name>
         : Ref;
+
+/**
+ * What `yield* reader()` yields. A reader is also a signal, whose call signature
+ * comes last, so the generator one is the first of the two.
+ */
+type ReaderYieldsOf<Ref> = Ref extends { (): infer Read; (): unknown }
+  ? Read extends Generator<infer Yielded, unknown, unknown>
+    ? Yielded
+    : never
+  : never;
 
 /**
  * The members a {@link NamedPrimitive} keeps from a renamed reactive value:
@@ -200,6 +211,34 @@ export interface CraftExposeRequest<Name extends string, Ref> {
   readonly name: Name;
   readonly ref: Ref;
 }
+
+/**
+ * Member names the service shortcut keeps for itself: reading a member so named
+ * through a service never reaches it.
+ */
+export type ShortcutReservedMemberName =
+  | 'apply'
+  | 'bind'
+  | 'toString'
+  | 'then'
+  | '__proto__';
+
+/**
+ * Refuses, where a primitive is declared, a member its readers could not reach.
+ * A computed name of type `string` is accepted.
+ */
+export type RefuseReservedMembers<
+  Yielded,
+  Reserved extends string,
+> = 0 extends 1 & Yielded
+  ? unknown
+  : Extract<Yielded, CraftExposeRequest<Reserved, unknown>> extends infer Found
+    ? [Found] extends [never]
+      ? unknown
+      : Found extends CraftExposeRequest<infer Name, unknown>
+        ? `ERROR: rename the member '${Name}', its readers could not reach it`
+        : unknown
+    : unknown;
 
 /**
  * Return type of the named craft primitives: a {@link CraftPrimitiveGen}

@@ -240,6 +240,52 @@ Each message is an `ERROR_…` key on the template argument of `craftComponent`:
 | `ERROR_async_state_answered_inside_a_pendingNode`                | an answer placed under a boundary that hides it, e.g. `users:loading`     |
 | `ERROR_async_feedback_without_a_slot`                            | a loading feedback with no `asyncSlot` on an ancestor                     |
 
+The obligations follow the value through services. A member read through a
+service, with `yield* View.rows()` in a computation or in a template binding,
+asks for the same answers as the source it derives from, and the message names
+that source, however many services stand between them.
+
+```typescript
+// `View.rows` derives from the query `list` of `Users`.
+div([
+  asyncStateNode(Users.list, { busy: () => p('Loading…') }),
+  ul(forNode(View.rows, { track: (user) => user.id }, (user) => li(user.name))),
+]);
+```
+
+The same holds for an event handler and for the `method` of a `mutation` that
+read through a service, although they render nothing. When the value is known to
+be there by the time they run, say so on the template with
+`asyncStateNode(Users.list, { busy: noFeedback('the button waits') })`.
+`asyncStateNode.observe` is not enough, since it answers nothing.
+
+An exception code takes two answers, one for the handler and one for the source:
+
+```typescript
+const greet = craftGen(function* () {
+  return yield* Welcome.greeting(); // derives from `Profile.user`
+});
+
+div([
+  asyncStateNode(Profile.user, {
+    busy: noFeedback('the button waits'),
+    exception: { NOT_FOUND: () => p('No profile') },
+  }),
+  button(
+    {
+      *click() {
+        yield* greet().pipe(
+          catchTag('NOT_FOUND', function* () {
+            return '';
+          }),
+        );
+      },
+    },
+    'Greet',
+  ),
+]);
+```
+
 ## Runtime behaviour
 
 When a component-level handler answers a state, the data slot stays **empty**
