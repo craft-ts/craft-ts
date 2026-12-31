@@ -205,8 +205,10 @@
 - **router: `router.preload` no longer runs a `redirectTo` function.** It ran
   the writes of a redirection before anyone navigated. A `redirectTo` string is
   still followed.
-- **router: the watch of the routes stops with its application.** After a
-  redirection, a later write could run it again with a destroyed injector.
+- **router: the watch of the routes stops with its application.** A test that
+  followed a redirection after another one failed with "Cannot create a child of
+  a destroyed Craft injector", and a redirection or a lazy route still on its way
+  could move the address afterwards.
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
   and `CraftGlobalError` now holds the exception, as for a guard without handler.

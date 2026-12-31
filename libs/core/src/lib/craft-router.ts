@@ -1204,6 +1204,7 @@ function provideCraftRouterRuntime(
         state.navigation.current = null;
       });
       inject(DestroyRef).onDestroy(() => {
+        // What is still on its way must not move the address any more.
         generation++;
         redirecting?.abort();
         watching.destroy();
