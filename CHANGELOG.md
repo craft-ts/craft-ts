@@ -89,6 +89,26 @@
   });
   ```
 
+- **core: effects created in the same turn as a `state` run in the order they
+  have when created later.** Creating a named state read its value once, to
+  name its members. Until the end of that turn, the effects that read the value
+  then ran before the ones that read `exceptions()`, `hasException()` or
+  `hasSchema()`, even when created after them. The value is no longer read at
+  creation: an effect that reads `exceptions()`, created before one that reads
+  the value, now runs before it after a write, as it already did when both were
+  created a turn later. Nothing changes when the value was read earlier in that
+  turn, by an insertion for instance.
+  - Effects that only read see the same values, as many times.
+  - If one of them writes to that state, the other may run fewer times and see
+    fewer passing values: with a first effect that reads `exceptions()` and
+    writes `3`, a second one that reads the value saw `1` then `3` after a write
+    of `1`, and now sees `3` only. To see every value, create the reader of the
+    value first.
+- **core: `hasSchema`, `exceptions` and `hasException` of a `state` are created
+  when they are first read.** Reading, listing and copying them is unchanged.
+  Assigning one on the state throws at the assignment; it used to throw at the
+  next read. Replace it on a copy: `{ ...count, hasException: fake }`.
+
 ### 🩹 Fixes
 
 - **core: an async derived value exposed under another name can be read.**

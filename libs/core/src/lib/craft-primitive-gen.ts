@@ -452,32 +452,16 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
   ref: Ref,
   options?: {
     /**
-     * `false` for a ref that is already named and must not be read at
-     * creation — reading the members of a computed's reactive value
-     * evaluates it (`craftComputed`, `craftMethod`, `craftEffect`).
+     * `false` for a ref whose members are named elsewhere and must not be read
+     * at creation — reading the members of a reactive value evaluates it
+     * (`state`, `craftComputed`, `craftMethod`, `craftEffect`).
      */
     markMembers?: boolean;
   },
 ): NamedCraftPrimitiveGen<Name, Ref> {
-  // Creating a primitive never subscribes whoever creates it: a component
-  // factory runs inside its render effect, and reading a member of a reactive
-  // ref reads its value. A subscription there runs the factory again, which
-  // creates the primitive again — its state lost, its loader restarted.
-  if (options?.markMembers !== false) {
-    untracked(() => markNamedReactiveProperties(ref));
-  }
-  const namedRef = isSignal(ref) ? markYieldableValue(ref, name) : ref;
+  const namedRef = nameRef(name, ref, options);
   const gen = (function* () {
-    // One object, two roles: the tracked-deps no-op every driver knows, and
-    // the exposure a `craftService` collects.
-    yield {
-      [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
-      [CRAFT_EXPOSE_MARKER]: true,
-      providedIn: 'global',
-      resolve: () => undefined,
-      name,
-      ref: namedRef,
-    } as never;
+    yield exposeRequest(name, namedRef);
     return namedRef;
   })();
 
@@ -485,6 +469,38 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
     [CRAFT_PRIMITIVE_GEN_MARKER]: true,
   }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
 }
+
+function nameRef<Ref>(
+  name: string,
+  ref: Ref,
+  options: Parameters<typeof createNamedPrimitiveGen>[2],
+): Ref {
+  // Creating a primitive never subscribes whoever creates it: a component
+  // factory runs inside its render effect, and reading a member of a reactive
+  // ref reads its value. A subscription there runs the factory again, which
+  // creates the primitive again — its state lost, its loader restarted.
+  if (options?.markMembers !== false) {
+    untracked(() => markNamedReactiveProperties(ref));
+  }
+  return isSignal(ref) ? markYieldableValue(ref, name) : ref;
+}
+
+/**
+ * One object, two roles: the tracked-deps no-op every driver knows, and the
+ * exposure a `craftService` collects.
+ */
+function exposeRequest(name: string, ref: unknown): never {
+  return {
+    [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
+    [CRAFT_EXPOSE_MARKER]: true,
+    providedIn: 'global',
+    resolve: resolveNothing,
+    name,
+    ref,
+  } as never;
+}
+
+const resolveNothing = () => undefined;
 
 /**
  * A named primitive whose ref is created when `yield*` drives it, not when it
@@ -513,7 +529,9 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
     const ref = declarationInjector
       ? runInCraftContext(declarationInjector, create)
       : create();
-    return yield* createNamedPrimitiveGen(name, ref, options);
+    const namedRef = nameRef(name, ref, options);
+    yield exposeRequest(name, namedRef);
+    return namedRef;
   })();
 
   return Object.assign(gen, {

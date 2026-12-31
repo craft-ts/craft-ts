@@ -177,9 +177,12 @@ const NO_DECLARATIONS: Declarations = new Map();
 /** Passed down a lookup that was given no fallback: a miss throws. */
 const NO_FALLBACK = Symbol('CraftInjector.noFallback');
 
-function declare(providers: readonly CraftProvider[]): Declarations {
-  if (providers.length === 0) return NO_DECLARATIONS;
-  const declarations: Declarations = new Map();
+function declare(
+  providers: readonly CraftProvider[],
+  base: Declarations = NO_DECLARATIONS,
+): Declarations {
+  if (providers.length === 0) return base;
+  const declarations: Declarations = new Map(base);
   for (const provider of providers) {
     const token = provider.token;
     if (provider.multi || provider.collection) {
@@ -215,6 +218,17 @@ export function ɵprepareCraftProviders(
 ): ɵCraftProviderSet {
   const kept = [...providers];
   return { providers: kept, declarations: declare(kept) };
+}
+
+/** `set` with `providers` declared after its own; `set` itself is left alone. */
+export function ɵextendCraftProviders(
+  set: ɵCraftProviderSet,
+  providers: readonly CraftProvider[],
+): ɵCraftProviderSet {
+  return {
+    providers: [...set.providers, ...providers],
+    declarations: declare(providers, set.declarations),
+  };
 }
 
 /**
@@ -380,6 +394,11 @@ class NativeCraftInjector implements CraftInjector {
       return fallback;
     }
     throw missingProviderError(token);
+  }
+
+  /** @internal What this very injector declares for `token`. */
+  ɵdeclared(token: object): CraftProvider | undefined {
+    return this.declarations.get(token)?.provider;
   }
 
   getOptional<T>(token: object): T | null {

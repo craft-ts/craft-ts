@@ -8,8 +8,12 @@ import { recordInputReader } from './input-readers';
 import { ɵassertServiceHasContext } from '../host/craft-injector';
 import {
   assertInCraftContext,
-  createCraftChildInjector,
   DestroyRef,
+  ɵcreatePreparedChildInjector,
+  ɵendsWithDestroyRefOf,
+  ɵextendChildInjectorProviders,
+  ɵinjectorInstance,
+  ɵprepareChildInjectorProviders,
   CraftInjector,
   inject,
   CraftToken,
@@ -1102,6 +1106,17 @@ const ENGINE_BUILT_SERVICES = new WeakSet<object>();
 /** The engine-built instances already named. */
 const NAMED_SERVICES = new WeakSet<object>();
 
+/**
+ * Craft's own registries hold no reactive member, now or later: there is
+ * nothing to name, and they are resolved for each primitive created.
+ */
+export function ɵwithoutReactiveMembers<Service extends object>(
+  service: Service,
+): Service {
+  NAMED_SERVICES.add(service);
+  return service;
+}
+
 /** Names the reactive members of a resolved service, once when engine-built. */
 function nameServiceMembers(value: unknown): unknown {
   // Inline on purpose: as a type predicate function, this check raises the type
@@ -1282,6 +1297,35 @@ export function ɵprovideHostName(name: string): Provider[] {
   ];
 }
 
+/** What a tagged injector says of the host it stands for. */
+type HostTag = Readonly<{ name: string; tags: readonly string[] }>;
+
+const hostTagOf = (injector: CraftInjector): HostTag =>
+  ɵinjectorInstance(injector) as HostTag;
+
+let hostTagProviders:
+  | ReturnType<typeof ɵprepareChildInjectorProviders>
+  | undefined;
+
+/** Prepared once: what differs from a host to the next is its `HostTag`. */
+function preparedHostTagProviders() {
+  return (hostTagProviders ??= ɵprepareChildInjectorProviders(
+    [
+      ɵprovideServiceReading(
+        ɵHOST_NAME_META_DATA,
+        (injector) => hostTagOf(injector).name,
+      ),
+    ],
+    [
+      {
+        token: ɵHOST_TAG_LIST,
+        useFactory: (injector) => hostTagOf(injector).tags,
+        ɵtransient: true,
+      },
+    ],
+  ));
+}
+
 export function ɵcreateHostTaggedInjector(
   injector: CraftInjector,
   hostName: string,
@@ -1294,13 +1338,16 @@ export function ɵcreateHostTaggedInjector(
 
   let parentDestroyRef: DestroyRef | null = null;
   try {
-    parentDestroyRef = inject(DestroyRef, { optional: true });
+    const ambient = inject(CraftInjector);
+    // Destroyed as a child of `injector` already, when that is what the
+    // ambient DestroyRef ends too.
+    if (!ɵendsWithDestroyRefOf(ambient, injector)) {
+      parentDestroyRef = inject(DestroyRef, { optional: true });
+    }
   } catch {
     // not in an injection context
   }
 
-  // EXPERIMENT (option A): stamp the instance ordinal that provideHostName's
-  // factory would have produced, which this useValue would otherwise discard.
   // A host that can exist several times at once carries which one it is, the
   // way a component tag already does. A singleton does not: a number on a host
   // there is exactly one of reads as noise, and would change every log line and
@@ -1311,24 +1358,25 @@ export function ɵcreateHostTaggedInjector(
       : hostName,
   );
 
-  const envInjector = createCraftChildInjector(
-    [
-      ɵprovideHostName(hostName),
-      { provide: ɵHOST_TAG_LIST, useValue: mergedTags },
-      ...extraProviders,
-    ],
-    injector as CraftInjector,
-    `HostTag(${hostName})`,
+  const prepared = preparedHostTagProviders();
+  const envInjector = ɵcreatePreparedChildInjector(
+    extraProviders.length > 0
+      ? ɵextendChildInjectorProviders(prepared, extraProviders)
+      : prepared,
+    injector,
+    { name: hostName, tags: mergedTags } satisfies HostTag,
   );
 
-  const detachFromParent = parentDestroyRef?.onDestroy(() => {
-    if (!envInjector.destroyed) {
-      envInjector.destroy();
-    }
-  });
-  // Short-lived effects/hosts can end before the surrounding component. Do
-  // not keep their already destroyed tagged injector in its destroy callbacks.
-  envInjector.get(DestroyRef).onDestroy(() => detachFromParent?.());
+  if (parentDestroyRef) {
+    const detachFromParent = parentDestroyRef.onDestroy(() => {
+      if (!envInjector.destroyed) {
+        envInjector.destroy();
+      }
+    });
+    // Short-lived effects/hosts can end before the surrounding component. Do
+    // not keep their already destroyed tagged injector in its destroy callbacks.
+    envInjector.get(DestroyRef).onDestroy(() => detachFromParent());
+  }
 
   return envInjector;
 }

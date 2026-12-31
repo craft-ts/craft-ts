@@ -4,7 +4,11 @@ import {
   runInCraftContext,
   type CraftInjector,
 } from './host/craft-compat';
-import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
+import {
+  type CraftServiceProvider,
+  ɵwithoutReactiveMembers,
+  ɵcraftValueService,
+} from './craft-service';
 import { subject } from './stream-kernel';
 import { provideFnWrapper } from './fn-wrapper';
 import { isCraftControlFlow } from './craft-control-flow';
@@ -143,7 +147,7 @@ export class InsertionSnapshotRegistry {
 
 const appSnapshotRegistryService = ɵcraftValueService(
   { name: 'AppSnapshotRegistry', providedIn: 'global' },
-  () => new AppSnapshotRegistryState(),
+  () => ɵwithoutReactiveMembers(new AppSnapshotRegistryState()),
 ) as unknown as {
   AppSnapshotRegistry: () => Generator<never, AppSnapshotRegistry, unknown>;
   APP_SNAPSHOT_REGISTRY_META_DATA: { inject(): AppSnapshotRegistry };
