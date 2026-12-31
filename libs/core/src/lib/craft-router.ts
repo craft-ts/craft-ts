@@ -108,17 +108,17 @@ import {
   executeGeneratorCompatibleFactoryAsync,
   type CraftProgramSettledStep,
 } from './craft-program-runtime';
-import { isGenerator } from './craft-generator-runtime';
-import { CraftNotSettled } from './craft-settled';
+import { ɵentryPumpOptions } from './craft-guard-runtime';
+import { isCraftNotSettled, type CraftNotSettled } from './craft-settled';
 import {
   assertCompiledSteps,
   buildPathFromTemplate,
   createBrowserHistory,
   createUrlFromParts,
   findUnresolvedLoadChildrenRoute,
-  matchCraftRoutesAsync,
   ɵmatchCraftRoutes,
-  resolveRedirectTarget,
+  ɵmatchCraftRoutesAsync,
+  resolveRedirectUrl,
   parseSearchParams,
   parseUrl,
   serializeLocation,
@@ -871,70 +871,13 @@ function commitCraftMatch(
 }
 
 /**
- * Tells whether the promises it observes had rejected before `close()`: what
- * threw then, threw without ever having suspended. `close()` queues its mark
- * behind the reactions of the promises already rejected, and ahead of any other.
- */
-function watchImmediateRejection() {
-  let closed = false;
-  let rejected = false;
-  return {
-    observe: (promise: Promise<unknown>) => {
-      void promise.catch(() => {
-        if (!closed) rejected = true;
-      });
-    },
-    close: () => queueMicrotask(() => (closed = true)),
-    happened: () => rejected,
-  };
-}
-
-interface CraftRedirectRun {
-  /**
-   * The address, when the redirection gave it without waiting for anything: a
-   * returned string, or a generator that yields nothing.
-   */
-  readonly address: () => string | undefined;
-  readonly outcome: Promise<
-    string | AnyCraftException | CraftNotSettled | null
-  >;
-}
-
-/** Runs the `redirectTo` function of a match, once. */
-function runFunctionRedirect(
-  match: CraftMatch,
-  parent: CraftInjector,
-): CraftRedirectRun {
-  let address: string | undefined;
-  const note = (value: unknown) => {
-    if (typeof value === 'string' && value.length > 0) address = value;
-    return value;
-  };
-  const outcome = resolveFunctionRedirectTo(match, parent, (result) => {
-    if (!isGenerator(result)) return note(result);
-    const next = result.next.bind(result);
-    let first = true;
-    result.next = (...sent: [] | [unknown]) => {
-      const step = next(...sent);
-      if (first && step.done) note(step.value);
-      first = false;
-      return step;
-    };
-    return result;
-  });
-  return { address: () => address, outcome };
-}
-
-/**
- * The address to go to, the exception the redirection let out, or the read it
- * stopped on after an `await`, or behind a promise of its own. A source read
- * before any `await` gives `null`: the watch that runs the redirection tracked
- * it, and runs it again.
+ * The address to go to, the exception the redirection let out, or the read
+ * nothing could wait for: one made without `yield*`. Stopped by `stopSignal`.
  */
 async function resolveFunctionRedirectTo(
   match: CraftMatch,
   parent: CraftInjector,
-  seeResult: (result: unknown) => unknown,
+  stopSignal: AbortSignal,
 ): Promise<string | AnyCraftException | CraftNotSettled | null> {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo !== 'function') {
@@ -951,30 +894,20 @@ async function resolveFunctionRedirectTo(
           name: 'CraftRedirectTo',
         })
       : parent;
-  const immediate = watchImmediateRejection();
-  const factory = redirectTo as (...args: unknown[]) => unknown;
   let settled: CraftProgramSettledStep;
   try {
-    const running = executeGeneratorCompatibleFactoryAsync({
-      // An `async` function rejects a promise of its own.
-      factory: (...args: unknown[]) => {
-        const result = factory(...args);
-        if (result instanceof Promise) immediate.observe(result);
-        return seeResult(result);
-      },
+    settled = await executeGeneratorCompatibleFactoryAsync({
+      factory: redirectTo as (...args: unknown[]) => unknown,
       thisArg: undefined,
       getInjector: () => injector,
       args: [],
       invalidYieldErrorMessage:
-        'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, or an craftUntilSettled/craftUntilDefined await request.',
+        'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, reactive reads, or an craftUntilSettled/craftUntilDefined await request.',
+      readReactive: ɵentryPumpOptions(injector, undefined).readReactive,
+      stopSignal,
     });
-    immediate.observe(running);
-    immediate.close();
-    settled = await running;
   } catch (error) {
-    if (error instanceof CraftNotSettled) {
-      return immediate.happened() ? null : error;
-    }
+    if (isCraftNotSettled(error)) return error;
     if (isCraftException(error)) return error;
     throw error;
   }
@@ -1000,10 +933,6 @@ async function resolveFunctionRedirectTo(
     return url.length > 0 && url !== '[object Object]' ? url : null;
   }
   return null;
-}
-
-function toAbsoluteRedirectUrl(url: string): string {
-  return url.startsWith('/') ? url : `/${url}`;
 }
 
 /**
@@ -1133,70 +1062,74 @@ function provideCraftRouterRuntime(
       // last reached, and where the latest one led.
       let redirections: string[] = [];
       let redirectedTo: string | undefined;
-      craftWatch(() => {
-        const nextLocation = location();
-        const current = ++generation;
-        leaveNavigation?.();
-        let redirection: CraftRedirectRun['outcome'] | undefined;
-        const syncMatch = ɵmatchCraftRoutes(compiled, nextLocation, (found) => {
-          if (typeof found.route.redirectTo !== 'function') {
-            return resolveRedirectTarget(found);
-          }
-          const run = runFunctionRedirect(found, environmentInjector);
-          const address = run.address();
-          // An address given right away is followed right away: the match
-          // goes on from it, and only a failure is left to read of the run.
-          if (address !== undefined) {
-            void run.outcome.catch((error: unknown) =>
-              errorHandler.handleError(error),
-            );
-            return address;
-          }
-          redirection = run.outcome;
-          return null;
-        });
-        if (
-          typeof syncMatch?.route.redirectTo !== 'function' ||
-          serializeLocation(nextLocation) !== redirectedTo
-        ) {
+      // Stops the redirection of the address just left at its next wait.
+      let redirecting: AbortController | undefined;
+      // Runs the `redirectTo` function of a match, once, if it has one.
+      const redirect = (
+        matched: CraftMatch | null,
+        from: RuntimeCraftLocation,
+        current: number,
+      ): boolean => {
+        const url = serializeLocation(from);
+        if (typeof matched?.route.redirectTo !== 'function') {
           redirections = [];
+          return false;
         }
-        if (redirection) {
-          leaveAddress();
-          const redirected = holdNavigation(redirection);
-          void redirection
-            .then((redirectUrl) => {
-              if (current !== generation || !redirectUrl) return;
-              if (redirectUrl instanceof CraftNotSettled) {
+        if (url !== redirectedTo) redirections = [];
+        leaveAddress();
+        redirecting = new AbortController();
+        const { signal } = redirecting;
+        // Outside the watch: what the function reads is not followed, so
+        // nothing runs it again, and what it writes is published as usual.
+        const redirection = Promise.resolve().then(() =>
+          signal.aborted
+            ? null
+            : resolveFunctionRedirectTo(matched, environmentInjector, signal),
+        );
+        const redirected = holdNavigation(redirection);
+        const followed = redirection
+          .then((redirectUrl) => {
+            if (current !== generation || !redirectUrl) return;
+            if (typeof redirectUrl !== 'string') {
+              if (isCraftNotSettled(redirectUrl)) {
                 errorHandler.handleError(
                   new Error(
-                    `[craft router] redirectTo of "${serializeLocation(nextLocation)}" read "${redirectUrl.source}" after an await or behind another promise, before it had a value: the redirection may not run again by itself. Wait for the source first, with yield* craftUntilSettled(...).`,
+                    `[craft router] redirectTo of "${url}" read "${redirectUrl.source}" before it had a value, and nothing can wait for that read. Make the redirection a generator and wait there: const value = yield* source.settledValue().`,
                   ),
                 );
                 return;
               }
               // No handler answers for a redirection: the exception goes where
               // the one of a guard without handler goes. The page stays.
-              if (typeof redirectUrl !== 'string') {
-                ɵinjectCraftGlobalErrorIn(environmentInjector).set(redirectUrl);
-                return;
-              }
-              const target = toAbsoluteRedirectUrl(redirectUrl);
-              if (target !== serializeLocation(nextLocation)) {
-                redirections.push(serializeLocation(nextLocation));
-                if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-                  errorHandler.handleError(ɵredirectLoopError(redirections));
-                  redirections = [];
-                  return;
-                }
-                redirectedTo = target;
-                history.replace(target, history.getState());
-              }
-            })
-            .catch((error: unknown) => errorHandler.handleError(error))
-            .finally(redirected);
-          return;
-        }
+              ɵinjectCraftGlobalErrorIn(environmentInjector).set(redirectUrl);
+              return;
+            }
+            const target = resolveRedirectUrl(redirectUrl, matched);
+            if (target === url) return;
+            redirections.push(url);
+            if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+              errorHandler.handleError(ɵredirectLoopError(redirections));
+              redirections = [];
+              return;
+            }
+            redirectedTo = target;
+            history.replace(target, history.getState());
+          })
+          .catch((error: unknown) => {
+            if (!signal.aborted) errorHandler.handleError(error);
+          })
+          .finally(redirected);
+        // A server answers with the page reached; hydration keeps its DOM.
+        ssrRuntime?.track('route redirection', followed);
+        hydrationRuntime?.track('route redirection', followed);
+        return true;
+      };
+      const watching = craftWatch(() => {
+        const nextLocation = location();
+        const current = ++generation;
+        leaveNavigation?.();
+        redirecting?.abort();
+        const syncMatch = ɵmatchCraftRoutes(compiled, nextLocation);
         const pending = findUnresolvedLoadChildrenRoute(
           compiled,
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
@@ -1205,7 +1138,7 @@ function provideCraftRouterRuntime(
           leaveAddress();
           // `loadChildren` may read a query: that must not make this watch depend on it.
           const loading = untracked(() =>
-            matchCraftRoutesAsync(
+            ɵmatchCraftRoutesAsync(
               compiled,
               { ...nextLocation, pathname: nextLocation.pathname || '/' },
               (load) => runInCraftContext(environmentInjector, load),
@@ -1213,6 +1146,10 @@ function provideCraftRouterRuntime(
           ).then(
             (resolved) => {
               if (current !== generation) return;
+              if (redirect(resolved, nextLocation, current)) {
+                clearChildrenLoadError(environmentInjector);
+                return;
+              }
               commitCraftMatch(
                 match,
                 history,
@@ -1254,6 +1191,7 @@ function provideCraftRouterRuntime(
           });
           return;
         }
+        if (redirect(syncMatch, nextLocation, current)) return;
         commitCraftMatch(
           match,
           history,
@@ -1264,6 +1202,11 @@ function provideCraftRouterRuntime(
         );
         clearChildrenLoadError(environmentInjector);
         state.navigation.current = null;
+      });
+      inject(DestroyRef).onDestroy(() => {
+        generation++;
+        redirecting?.abort();
+        watching.destroy();
       });
       return match;
     }) as unknown as CraftSignal<CraftMatch | null>) as unknown as Provider,
@@ -1494,10 +1437,12 @@ function createNativeCraftRouter(
           ? toUrl(input as CraftRouterInputWithOptionalQueryParams)
           : String(input);
       const next = parseUrl(toCraftRouterUrl(target, useHashLocation));
-      const match = await matchCraftRoutesAsync(compiledRoutes, next, (load) =>
+      const match = await ɵmatchCraftRoutesAsync(compiledRoutes, next, (load) =>
         runInCraftContext(rootInjector, load),
       );
-      if (!match) return;
+      // Where a `redirectTo` function leads is known by running it, which only
+      // a navigation may do.
+      if (!match || typeof match.route.redirectTo === 'function') return;
       await prepareRouteChains(
         {
           runner: chainRunner,

@@ -10,6 +10,16 @@
 
 ### ⚠️ Breaking changes
 
+- **router: a `redirectTo` function is never run again.** An ordinary or `async`
+  function that reads a source with no value yet cannot wait for it: the page
+  stays, and the error handler of the router names the route and the source.
+  Migration: make it a generator, and read with
+  `yield* source.settledValue()`.
+- **router: the address a `redirectTo` function gives is followed after the
+  navigation that reached it.** A function that waited for nothing was followed
+  before `navigateByUrl` returned; wait for the router to reach the page instead
+  of reading `router.url` right after it. A `redirectTo` string is unchanged.
+
 - **core: `craftRoute` refuses `canDeactivate`.** The router has no such step:
   the function compiled and was never called, so the visitor left the page
   anyway. Both forms of `craftRoute` now report it. Migration: remove the key
@@ -174,26 +184,20 @@
 
 ### 🩹 Fixes
 
-- **core: the `constructor` of a member shortcut is the one of a function.**
-  `View.member.constructor` and `inject.member.constructor` returned a shortcut,
-  as they would for a member of the service. A nested member literally named
-  `constructor` is not reachable through a shortcut, as was already the case one
-  level deeper.
-
-- **router: a `redirectTo` function runs once per redirection.** The route
-  matcher called it outside its injection context, then the router called it
-  again whenever it waited, threw, or gave no address: a redirection that sends a
-  `POST` sent two. What it throws now reaches the error handler of the router
-  instead of ending on an unhandled rejection. `router.preload` still calls it.
-
-- **router: a `redirectTo` that reads a source still loading no longer leaves an
-  unhandled `CraftNotSettled` rejection**, when the read comes before any
-  `await`: the redirection runs again once the source settles, as before. After
-  an `await` it does not run again, as before, and the error handler of the
-  router now says so, with the route and the source. It also reports a read made
-  in another `async` function called before any `await`, although that one does run
-  again. Wait for the source first:
-  `yield* craftUntilSettled(yield* Profile.user())`.
+- **router: a `redirectTo` function runs once, and waits where it stands.** It
+  was called outside its injection context by the route matcher, then again
+  whenever it waited, threw, or gave no address: a redirection that sends a
+  `POST` could send it twice, or for ever. In a generator,
+  `yield* source.settledValue()`, `craftUntilSettled` and `craftGen` now wait on
+  their line, before as well as after an `await`. What the function throws
+  reaches the error handler of the router. Redirections that lead to one another
+  stop after 20, whatever their form. A redirection that waits inside
+  `loadChildren` routes is followed, and a server render waits for it.
+- **router: `router.preload` no longer runs a `redirectTo` function.** It ran
+  the writes of a redirection before anyone navigated. A `redirectTo` string is
+  still followed.
+- **router: the watch of the routes stops with its application.** After a
+  redirection, a later write could run it again with a destroyed injector.
 - **router: an exception that leaves a `redirectTo` is published as the global
   error.** The navigation did nothing and said nothing. It still does not move,
   and `CraftGlobalError` now holds the exception, as for a guard without handler.

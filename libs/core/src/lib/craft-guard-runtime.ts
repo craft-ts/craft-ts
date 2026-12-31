@@ -48,11 +48,11 @@ const GUARD_PUMP_OPTIONS: CraftProgramPumpOptions = {
 };
 
 /**
- * At the entry of a page, a read that has no value yet suspends the stage, then
+ * At the entry of a page, and in a `redirectTo`, a read that has no value yet suspends the stage, then
  * is made again. `awaited` is told every source the stage reads that way, one
  * already there included.
  */
-function entryPumpOptions(
+export function ɵentryPumpOptions(
   injector: CraftInjector,
   awaited: Set<object> | undefined,
 ): CraftProgramPumpOptions {
@@ -390,7 +390,7 @@ async function driveStageToSettled(
   injector: CraftInjector,
   awaited?: Set<object>,
 ): Promise<CraftProgramSettledStep> {
-  const options = entryPumpOptions(injector, awaited);
+  const options = ɵentryPumpOptions(injector, awaited);
   const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, options),
   );

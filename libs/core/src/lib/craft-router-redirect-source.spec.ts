@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftException } from './craft-exception';
 import { CraftNotSettled } from './craft-settled';
 import { CraftErrorHandler } from './host/craft-compat';
-import { craftSignal } from './host/craft-signal';
 import { ɵinjectCraftGlobalError } from './craft-route-exceptions';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { ɵinjectCraftMatch } from './craft-router-tokens';
@@ -139,7 +138,7 @@ describe('redirectTo reading a source', () => {
 
     expect(reported).toHaveLength(1);
     expect(String(reported[0])).toContain('"userById"');
-    expect(String(reported[0])).toContain('yield* craftUntilSettled(...)');
+    expect(String(reported[0])).toContain('yield* source.settledValue()');
     expect(rejections).toEqual([]);
   });
 });
@@ -227,7 +226,7 @@ describe('redirectTo suspended on a source', () => {
     expect(rejections).toEqual([]);
   });
 
-  it('writes once, and says so, when the read follows an await', async () => {
+  it('waits for the answer of a write it made before an await', async () => {
     let posts = 0;
     const { Api } = craftService(
       { name: 'Api', providedIn: 'global' },
@@ -252,11 +251,8 @@ describe('redirectTo suspended on a source', () => {
     await after(200);
 
     expect(posts).toBe(1);
-    expect(router.url).toBe('/go');
-    expect(reported).toHaveLength(1);
-    expect(String(reported[0])).toContain('redirectTo of "/go"');
-    expect(String(reported[0])).toContain('"consume"');
-    expect(String(reported[0])).toContain('yield* craftUntilSettled(...)');
+    expect(router.url).toBe('/a');
+    expect(reported).toEqual([]);
     expect(rejections).toEqual([]);
   });
 
@@ -276,7 +272,7 @@ describe('redirectTo suspended on a source', () => {
     expect(rejections).toEqual([]);
   });
 
-  it('redirects once the source is waited for, as the message advises', async () => {
+  it('redirects once a source it asked for is waited for', async () => {
     const { Source, loads } = source();
     const { router } = start(function* () {
       yield* pause();
@@ -305,26 +301,7 @@ describe('redirectTo suspended on a source', () => {
     expect(globalError()).toMatchObject({ _tag: 'NOT_FOUND' });
   });
 
-  // The type of `redirectTo` allows an async function. Route matching calls it
-  // too and drops its promise, so these two cannot assert on rejections.
-  it('says nothing when an async function reads before its first await', async () => {
-    const to = craftSignal<string | undefined>(undefined);
-    const { router } = start(async () => {
-      const value = to();
-      if (!value) throw new CraftNotSettled('current', 'loading');
-      return value;
-    });
-
-    await router.navigateByUrl('/go');
-    await after(10);
-    to.set('/a');
-    await after(50);
-
-    expect(router.url).toBe('/a');
-    expect(reported).toEqual([]);
-  });
-
-  it('says so when an async function reads after an await', async () => {
+  it('says what to do when an async function lets a read out', async () => {
     const { router } = start(async () => {
       await after(1);
       throw new CraftNotSettled('current', 'loading');
@@ -333,7 +310,7 @@ describe('redirectTo suspended on a source', () => {
     await router.navigateByUrl('/go');
     await after(50);
 
-    expect(String(reported[0])).toContain('after an await');
+    expect(String(reported[0])).toContain('yield* source.settledValue()');
     expect(reported).toHaveLength(1);
   });
 });

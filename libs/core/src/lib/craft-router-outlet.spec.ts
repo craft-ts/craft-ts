@@ -430,7 +430,8 @@ describe('CraftRouterOutlet', () => {
     const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
-    await flush();
+    // A function runs apart from the match of its address.
+    await flushChain();
 
     expect(craftHistory().get().pathname).toBe('/admin');
     expect(outlet.targetComponent()).toBe(TargetCmp);
@@ -456,7 +457,8 @@ describe('CraftRouterOutlet', () => {
     const outlet = CraftTestBed.runInCraftContext(() =>
       createCraftRouterOutletController(),
     );
-    await flush();
+    // A function runs apart from the match of its address.
+    await flushChain();
 
     expect(craftHistory().get().pathname).toBe('/home');
     expect(outlet.targetComponent()).toBe(TargetCmp);

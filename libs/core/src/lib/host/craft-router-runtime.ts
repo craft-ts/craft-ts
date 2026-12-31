@@ -615,7 +615,10 @@ function matchRouteList(
   return null;
 }
 
-function resolveRedirectUrl(redirectTo: string, match: CraftMatch): string {
+export function resolveRedirectUrl(
+  redirectTo: string,
+  match: CraftMatch,
+): string {
   const absolute = redirectTo.startsWith('/') ? redirectTo : `/${redirectTo}`;
   const parsed = parseUrl(absolute);
   return `${buildPathFromTemplate(parsed.pathname, match.params)}${parsed.search}${parsed.hash}`;
@@ -625,14 +628,28 @@ export function matchCraftRoutes(
   routes: unknown,
   location: CraftLocation,
 ): CraftMatch | null {
-  return ɵmatchCraftRoutes(routes, location, resolveRedirectTarget);
+  return matchFollowing(routes, location, resolveRedirectTarget);
 }
 
 /**
- * {@link matchCraftRoutes} with the way to read a `redirectTo` chosen by the
- * caller. The router runs a redirection once: it gives its own.
+ * The match of the router: it follows the `redirectTo` strings and stops on a
+ * route whose `redirectTo` is a function, which only the router runs.
  */
 export function ɵmatchCraftRoutes(
+  routes: unknown,
+  location: CraftLocation,
+): CraftMatch | null {
+  return matchFollowing(routes, location, stringRedirectTarget);
+}
+
+function stringRedirectTarget(match: CraftMatch): string | null {
+  const redirectTo = match.route.redirectTo;
+  return typeof redirectTo === 'string' && redirectTo.length > 0
+    ? redirectTo
+    : null;
+}
+
+function matchFollowing(
   routes: unknown,
   location: CraftLocation,
   redirectTargetOf: (match: CraftMatch) => string | null,
@@ -671,8 +688,7 @@ export function ɵmatchCraftRoutes(
   }
 }
 
-/** The address a `redirectTo` gives right away, without a router to run it. */
-export function resolveRedirectTarget(match: CraftMatch): string | null {
+function resolveRedirectTarget(match: CraftMatch): string | null {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo === 'string') {
     return redirectTo.length > 0 ? redirectTo : null;
@@ -875,10 +891,28 @@ async function ensureChildrenLoaded(
 }
 
 /** `runInContext` gives `loadChildren` the injector of the application. */
-export async function matchCraftRoutesAsync(
+export function matchCraftRoutesAsync(
   routes: unknown,
   location: CraftLocation,
   runInContext: <T>(load: () => T) => T = (load) => load(),
+): Promise<CraftMatch | null> {
+  return matchLoading(routes, location, runInContext, matchCraftRoutes);
+}
+
+/** {@link matchCraftRoutesAsync} for the router, which calls no function. */
+export function ɵmatchCraftRoutesAsync(
+  routes: unknown,
+  location: CraftLocation,
+  runInContext: <T>(load: () => T) => T,
+): Promise<CraftMatch | null> {
+  return matchLoading(routes, location, runInContext, ɵmatchCraftRoutes);
+}
+
+async function matchLoading(
+  routes: unknown,
+  location: CraftLocation,
+  runInContext: <T>(load: () => T) => T,
+  matchRoutes: typeof matchCraftRoutes,
 ): Promise<CraftMatch | null> {
   if (!Array.isArray(routes)) {
     return null;
@@ -890,7 +924,7 @@ export async function matchCraftRoutesAsync(
   };
 
   for (;;) {
-    const match = matchCraftRoutes(compiled, current);
+    const match = matchRoutes(compiled, current);
     const pending = findUnresolvedLoadChildrenRoute(
       compiled,
       splitPath((match ?? current).pathname || '/'),

@@ -277,26 +277,27 @@ the handler is declared under. With one (`craftExceptionHandler<E>(…)`),
 TypeScript cannot infer what the handler returns, so the application refuses to
 start and names the handler to correct.
 
-**A `redirectTo` does not wait for a source read after an `await`.** Before any
-`await`, reading a source still loading is enough: the function runs again, from
-its first line, once the source settles. After an `await`, nothing tracks the
-read: the page stays, and the error handler of the router names the route and the
-source. It also does when the read sits in another `async` function, called before
-any `await`, although the redirection then runs again. Wait for the source instead
-of reading it:
+**A `redirectTo` waits only where it says `yield*`.** It runs once per
+navigation and is never run again. In a generator,
+`yield* source.settledValue()`, `craftUntilSettled` and `craftGen` wait on their
+line:
 
 ```ts
 redirectTo: function* () {
-  yield* craftUntilSettled(CraftHttpClient.post(/* … */));
-  const user = yield* craftUntilSettled(yield* Profile.user());
-  return user.isAdmin ? '/admin' : '/home';
+  yield* Api.consume.mutate(token);
+  const answer = yield* Api.consume.settledValue();
+  return answer.to;
 },
 ```
 
-**A `redirectTo` runs once per redirection, and again when a source it reads
-settles.** What it throws reaches the error handler of the router.
-`router.preload` runs it too: a link preloaded on hover runs the redirection
-before anyone navigates, so keep writes out of a redirection you preload.
+An ordinary or `async` function cannot wait for a source: when it reads one with
+no value yet, the page stays and the error handler of the router names the route
+and the source.
+
+The address it gives is followed after the navigation that reached it, so
+`router.url` still shows the previous one right after `navigateByUrl` returns.
+What it throws reaches the error handler of the router. `router.preload` does not
+run it.
 
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.

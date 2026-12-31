@@ -497,6 +497,8 @@ export async function executeGeneratorCompatibleFactoryAsync<
   appStartNotSupportedErrorMessage,
   abortSignal,
   sleepSignal,
+  readReactive,
+  stopSignal,
 }: {
   factory: (this: This, ...args: Args) => Result;
   thisArg: This;
@@ -506,15 +508,22 @@ export async function executeGeneratorCompatibleFactoryAsync<
   appStartNotSupportedErrorMessage?: string;
   abortSignal?: AbortSignal;
   sleepSignal?: AbortSignal;
+  readReactive?: CraftProgramPumpOptions['readReactive'];
+  /**
+   * Stops the program at its next wait, and leaves the requests it has sent:
+   * {@link abortSignal} cancels those too.
+   */
+  stopSignal?: AbortSignal;
 }): Promise<CraftProgramSettledStep> {
   const injector = getInjector();
   const load = abortSignal && followUntilReleased(abortSignal);
   const options: CraftProgramPumpOptions = {
     invalidYieldErrorMessage,
     appStartNotSupportedErrorMessage,
-    abortSignal,
+    abortSignal: stopSignal ?? abortSignal,
     sleepSignal,
     requestSignal: load?.signal,
+    readReactive,
   };
   const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),
