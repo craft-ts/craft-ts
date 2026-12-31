@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComputed } from './craft-computed';
 import { craftException } from './craft-exception';
+import { craftGen } from './craft-gen';
 import { withTransitionTimings } from './craft-pending';
 import { createServerPlatform, provideCraftPlatform } from './craft-platform';
 import { craftExceptionHandler } from './craft-route-exceptions';
@@ -14,6 +15,7 @@ import {
 import { createCraftRouterOutletController } from './craft-router-outlet';
 import { ɵinjectCraftRouterRuntime } from './craft-router-tokens';
 import { craftService } from './craft-service';
+import { catchTag } from './craft-program-operators';
 import { ɵholdSettledRead, ɵsettledNoticeOf } from './craft-settled';
 import { craftUntilSettled } from './craft-until-settled';
 import { craftUse } from './craft-use';
@@ -83,7 +85,7 @@ function sources() {
   return { account, stock, who, Account, Access };
 }
 
-type Step = 'canMatch' | 'canActivate';
+type Step = 'canMatch' | 'canActivate' | 'holdUntil';
 type Guard = () => Generator<unknown, unknown, unknown>;
 
 const goneToLogin = {
@@ -96,26 +98,13 @@ const goneToLogin = {
 };
 
 function open(step: Step, guard: Guard, server = false) {
-  const route = craftRoute as unknown as (
-    path: string,
-    definition: object,
-    handlers?: object,
-  ) => ReturnType<typeof craftRoute>;
-  const collection = craftRoutes as unknown as (
-    name: 'settledGuard',
-    list: unknown[],
-  ) => {
-    settledGuardRoutes: {
-      toRoutes(): Parameters<typeof provideCraftRouter>[0];
-    };
-  };
-  const page = (component: unknown) => ({
-    loadComponent: async () => component as Type<unknown>,
+  const page = <Component>(component: Type<Component>) => ({
+    loadComponent: async () => component,
   });
-  const { settledGuardRoutes } = collection('settledGuard', [
-    route('page', { ...page(Page), [step]: guard }, goneToLogin),
-    route('login', page(Login)),
-    route('other', page(Other)),
+  const { settledGuardRoutes } = craftRoutes('settledGuard', [
+    craftRoute('page', { ...page(Page), [step]: guard }, goneToLogin),
+    craftRoute('login', page(Login)),
+    craftRoute('other', page(Other)),
   ]);
   window.history.replaceState(null, '', '/page');
   CraftTestBed.configureTestingModule({
@@ -321,5 +310,407 @@ describe('a live guard that reads `settledValue()`', () => {
     account.last().ok(false);
     await flush();
     expect(screen(outlet)).toBe('/login loaded Login');
+  });
+});
+
+/** Shared services a live guard only reads once `role` is no longer 'admin'. */
+function liveSources() {
+  const rights = deferred();
+  const byId = deferred();
+  const role = craftSignal('admin');
+  const owner = craftSignal('me');
+  const id = craftSignal('a');
+  const { Perm } = craftService(
+    { name: 'Perm', providedIn: 'global' },
+    function* () {
+      yield* query('rights', { params: () => owner(), loader: rights.loader });
+    },
+  );
+  const { Users } = craftService(
+    { name: 'Users', providedIn: 'global' },
+    function* () {
+      const users = yield* query('byId', {
+        params: () => id(),
+        identifier: (params: string) => params,
+        loader: byId.loader,
+      });
+      yield* craftComputed('current', function* () {
+        const me = yield* users.select(id())!.settledValue();
+        return me.pro;
+      });
+    },
+  );
+  return { rights, byId, role, owner, id, Perm, Users };
+}
+
+const allow = (pro: boolean) =>
+  pro ? true : craftException({ _tag: 'NOT_PRO' });
+
+describe('a live guard that discovers a source after the display', () => {
+  const display = async (guard: Guard, before?: () => void) => {
+    const activate = open('canActivate', guard);
+    before?.();
+    const outlet = activate();
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+    return outlet;
+  };
+
+  const readingRights = ({ role, Perm }: ReturnType<typeof liveSources>) =>
+    function* () {
+      if (role() === 'admin') return true;
+      const me = yield* Perm.rights.settledValue();
+      return allow(me.pro);
+    };
+
+  it.each(['already created', 'created by that run'] as const)(
+    'judges a shared service %s',
+    async (when) => {
+      const sources = liveSources();
+      const { role, rights, Perm } = sources;
+      const outlet = await display(
+        readingRights(sources),
+        when === 'already created'
+          ? () => CraftTestBed.runInCraftContext(() => craftUse(Perm()))
+          : undefined,
+      );
+
+      role.set('guest');
+      await flush();
+      expect(screen(outlet)).toBe('/page loaded Page');
+      rights.last().ok(false);
+      await flush();
+
+      expect(screen(outlet)).toBe('/login loaded Login');
+      expect(rights.loads).toHaveLength(1);
+    },
+  );
+
+  it('keeps following it once it has allowed', async () => {
+    const sources = liveSources();
+    const { role, owner, rights } = sources;
+    const outlet = await display(readingRights(sources));
+    role.set('guest');
+    await flush();
+    rights.last().ok(true);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+
+    owner.set('someone else');
+    await flush();
+    rights.last().ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
+    expect(rights.loads).toHaveLength(2);
+  });
+
+  it('goes on following a selection whose id changes twice', async () => {
+    const { byId, id, Users } = liveSources();
+    const activate = open('canActivate', function* () {
+      return allow(yield* Users.current());
+    });
+    const outlet = activate();
+    await flush();
+    byId.last().ok(true);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+
+    id.set('b');
+    await flush();
+    id.set('c');
+    await flush();
+    byId.loads[1].ok(false);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+    byId.loads[2].ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
+    expect(byId.loads).toHaveLength(3);
+  });
+
+  it.each([true, false])(
+    'judges a query the guard creates, loaded once (pro: %s)',
+    async (pro) => {
+      const { role } = liveSources();
+      const inline = deferred();
+      const outlet = await display(function* () {
+        if (role() === 'admin') return true;
+        const me = yield* query('inline', {
+          params: () => 'me',
+          loader: inline.loader,
+        });
+        return allow((yield* me.settledValue()).pro);
+      });
+
+      role.set('guest');
+      await flush();
+      expect(screen(outlet)).toBe('/page loaded Page');
+      inline.last().ok(pro);
+      await flush();
+      await flush();
+
+      expect(screen(outlet)).toBe(
+        pro ? '/page loaded Page' : '/login loaded Login',
+      );
+      expect(inline.loads).toHaveLength(1);
+    },
+  );
+
+  it.each([true, false])(
+    'judges a query and a computed the guard creates (pro: %s)',
+    async (pro) => {
+      const { role } = liveSources();
+      const inline = deferred();
+      const outlet = await display(function* () {
+        if (role() === 'admin') return true;
+        const me = yield* query('inline', {
+          params: () => 'me',
+          loader: inline.loader,
+        });
+        const allowed = yield* craftComputed('allowed', function* () {
+          return (yield* me.settledValue()).pro;
+        });
+        return allow(yield* allowed());
+      });
+
+      role.set('guest');
+      await flush();
+      inline.last().ok(pro);
+      await flush();
+      await flush();
+
+      expect(screen(outlet)).toBe(
+        pro ? '/page loaded Page' : '/login loaded Login',
+      );
+      expect(inline.loads).toHaveLength(1);
+    },
+  );
+
+  it('loads once each query the guard creates one after the other', async () => {
+    const { role } = liveSources();
+    const first = deferred();
+    const second = deferred();
+    const outlet = await display(function* () {
+      if (role() === 'admin') return true;
+      const account = yield* query('one', {
+        params: () => 'me',
+        loader: first.loader,
+      });
+      const me = yield* account.settledValue();
+      const plan = yield* query('two', {
+        params: () => 'me',
+        loader: second.loader,
+      });
+      const offer = yield* plan.settledValue();
+      return allow(me.pro && offer.pro);
+    });
+
+    role.set('guest');
+    await flush();
+    first.last().ok(true);
+    await flush();
+    await flush();
+    second.last().ok(false);
+    await flush();
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
+    expect(first.loads).toHaveLength(1);
+    expect(second.loads).toHaveLength(1);
+  });
+
+  it('waits for both sources of a shared computed', async () => {
+    const { role } = liveSources();
+    const { Access, account, stock } = sources();
+    const outlet = await display(function* () {
+      if (role() === 'admin') return true;
+      return allow(yield* Access.allowed());
+    });
+
+    role.set('guest');
+    await flush();
+    account.last().ok(true);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+    stock.last().ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
+    expect(account.loads).toHaveLength(1);
+    expect(stock.loads).toHaveLength(1);
+  });
+
+  it('forgets the pending run when what led to it changes', async () => {
+    const sources = liveSources();
+    const { role, rights } = sources;
+    const outlet = await display(readingRights(sources));
+    role.set('guest');
+    await flush();
+    role.set('admin');
+    await flush();
+    rights.last().ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/page loaded Page');
+    expect(rights.loads).toHaveLength(1);
+  });
+
+  it('judges with what changed during the wait', async () => {
+    const { role, rights, Perm } = liveSources();
+    const strict = craftSignal(true);
+    const outlet = await display(function* () {
+      if (role() === 'admin') return true;
+      const demanding = strict();
+      const me = yield* Perm.rights.settledValue();
+      return demanding ? allow(me.pro) : true;
+    });
+    role.set('guest');
+    await flush();
+    strict.set(false);
+    await flush();
+    rights.last().ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/page loaded Page');
+    expect(rights.loads).toHaveLength(1);
+  });
+
+  it('does not bring back a visitor who left during the wait', async () => {
+    const sources = liveSources();
+    const { role, rights } = sources;
+    const outlet = await display(readingRights(sources));
+    role.set('guest');
+    await flush();
+    await router().navigateByUrl('/other');
+    await flush();
+    rights.last().ok(false);
+    await flush();
+
+    expect(screen(outlet)).toBe('/other loaded Other');
+    expect(rights.loads).toHaveLength(1);
+  });
+});
+
+describe.each(['canMatch', 'canActivate'] as const)(
+  'a source that failed, read in `%s`',
+  (step) => {
+    const caught = (Source: ReturnType<typeof sources>['Account']) => {
+      const seen = { finally: 0 };
+      const guard = function* () {
+        try {
+          yield* Source.current.settledValue();
+          return true;
+        } catch {
+          return craftException({ _tag: 'NOT_PRO' });
+        } finally {
+          seen.finally += 1;
+        }
+      };
+      return { guard, seen };
+    };
+    const recovered = (Source: ReturnType<typeof sources>['Account']) => {
+      const read = craftGen(function* () {
+        yield* Source.current.settledValue();
+        return true;
+      });
+      return () =>
+        read().pipe(
+          catchTag('GONE', function* () {
+            return true;
+          }),
+        );
+    };
+
+    it.each(['slow', 'ready'] as const)(
+      'can be caught with `try`, %s',
+      async (speed) => {
+        const { Account, account } = sources();
+        const { guard, seen } = caught(Account);
+        const activate = open(step, guard);
+        if (speed === 'ready') {
+          CraftTestBed.runInCraftContext(() => craftUse(Account()));
+          await flush();
+          account.last().fail();
+          await flush();
+        }
+        const outlet = activate();
+        await flush();
+        if (speed === 'slow') {
+          expect(seen.finally).toBe(0);
+          account.last().fail();
+          await flush();
+        }
+        expect(screen(outlet)).toBe('/login loaded Login');
+        expect(seen.finally).toBeGreaterThan(0);
+      },
+    );
+
+    it.each(['slow', 'ready'] as const)(
+      'can be recovered with `catchTag`, %s',
+      async (speed) => {
+        const { Account, account } = sources();
+        const activate = open(step, recovered(Account) as Guard);
+        if (speed === 'ready') {
+          CraftTestBed.runInCraftContext(() => craftUse(Account()));
+          await flush();
+          account.last().gone();
+          await flush();
+        }
+        const outlet = activate();
+        await flush();
+        if (speed === 'slow') {
+          account.last().gone();
+          await flush();
+        }
+        expect(screen(outlet)).toBe('/page loaded Page');
+      },
+    );
+  },
+);
+
+describe('a live guard that catches a failed source', () => {
+  it('judges the failure that happens after the display', async () => {
+    const { Account, account, who } = sources();
+    const outlet = open('canActivate', function* () {
+      try {
+        yield* Account.current.settledValue();
+        return true;
+      } catch {
+        return craftException({ _tag: 'NOT_PRO' });
+      }
+    })();
+    await flush();
+    account.last().ok(true);
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+
+    who.set('someone else');
+    await flush();
+    expect(screen(outlet)).toBe('/page loaded Page');
+    account.last().fail();
+    await flush();
+
+    expect(screen(outlet)).toBe('/login loaded Login');
+  });
+});
+
+describe('`settledValue()` in `holdUntil`', () => {
+  it.each(['slow', 'failed'] as const)('%s', async (outcome) => {
+    const { Account, account } = sources();
+    const outlet = open('holdUntil', function* () {
+      const query = yield* Account.current();
+      yield* Account.current.settledValue();
+      return query;
+    })();
+    await flush();
+    expect(outlet.state()).not.toBe('loaded');
+    if (outcome === 'slow') account.last().ok(true);
+    else account.last().fail();
+    await flush();
+
+    expect(account.loads).toHaveLength(1);
+    expect(outlet.state()).toBe(outcome === 'slow' ? 'loaded' : 'error');
   });
 });

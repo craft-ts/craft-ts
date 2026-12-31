@@ -18,7 +18,7 @@ import {
 import { ɵinjectCraftA11yNavigationFocus } from './craft-a11y';
 import { isCraftException, type AnyCraftException } from './craft-exception';
 import {
-  evaluateCraftGuardSync,
+  ɵwatchCraftLiveGuard,
   type RouteChainOutcome,
 } from './craft-guard-runtime';
 import {
@@ -1303,18 +1303,17 @@ export class CraftRouterOutletController {
     for (const level of levelsToRun(scope.levels)) {
       const { guard, reactiveGuards } = level.meta;
       if (reactiveGuards === false || !guard) continue;
-      const watch = runInCraftContext(level.injector, () =>
-        craftWatch(() => {
+      const watch = ɵwatchCraftLiveGuard(
+        () => {
           const { route, state } = stepSnapshots(
             untracked(level.match),
             level.reads,
           );
-          const result = evaluateCraftGuardSync(
-            guard(route as never, state as never),
-            level.injector,
-            level.awaited,
-          );
-
+          return guard(route as never, state as never);
+        },
+        level.injector,
+        level.awaited,
+        (result) => {
           if (this._frozen) return;
           if (result.kind === 'refused') {
             const { outcome } = result;
@@ -1328,7 +1327,7 @@ export class CraftRouterOutletController {
           untracked(
             () => void this.handleReactiveException(result.exception, level),
           );
-        }),
+        },
       );
       this._reactiveWatches.push(watch);
     }

@@ -23,6 +23,7 @@ import {
   isReactiveReadRequest,
   type ReactiveReadRequest,
 } from './reactive-read';
+import { isCraftNotSettled } from './craft-settled';
 import { injectFnWrapper } from './fn-wrapper';
 import {
   isTemporalAwaitRequest,
@@ -147,7 +148,8 @@ export type CraftProgramPumpOptions = {
   /**
    * Answers the reads the program asks with `yield*`, `resolve` making the read.
    * `retryAfter` suspends the program on its `yield`: the same read is made
-   * again once that promise resolves.
+   * again once that promise resolves. What it throws is raised in the program,
+   * where a `try` or a `catchTag` may take it, except `CraftNotSettled`.
    */
   readReactive?: (
     request: ReactiveReadRequest,
@@ -161,6 +163,14 @@ function isRetriedYield(
   value: unknown,
 ): value is { readonly [RETRIED_YIELD]: unknown } {
   return typeof value === 'object' && value !== null && RETRIED_YIELD in value;
+}
+
+/**
+ * The `resumeValue` that makes `request` again, for a program left suspended on
+ * it because its `readReactive` threw.
+ */
+export function ɵretriedYield(request: ReactiveReadRequest): unknown {
+  return { [RETRIED_YIELD]: request };
 }
 
 function isLoadBoundValue(value: unknown): value is ɵLoadBoundValue {
@@ -242,14 +252,22 @@ export function pumpCraftProgramSync(
       }
 
       if (options.readReactive && isReactiveReadRequest(yielded)) {
-        const answer = options.readReactive(yielded, () => {
-          const read = resolveCraftGeneratorYield(
-            yielded,
-            injector,
-            'function',
-          );
-          return read.handled ? read.value : undefined;
-        });
+        let answer: ReturnType<typeof options.readReactive>;
+        try {
+          answer = options.readReactive(yielded, () => {
+            const read = resolveCraftGeneratorYield(
+              yielded,
+              injector,
+              'function',
+            );
+            return read.handled ? read.value : undefined;
+          });
+        } catch (failure) {
+          // Not there yet is not a failure: the program never sees it.
+          if (isCraftNotSettled(failure)) throw failure;
+          current = iterator.throw(failure);
+          continue;
+        }
         if ('retryAfter' in answer) {
           return {
             kind: 'await',

@@ -5,8 +5,10 @@
 - **core: a route guard that reads `settledValue()` waits for the data.**
   `yield* query.settledValue()` in `canMatch`, `canActivate` or `holdUntil`
   compiled, then left a blank screen with no error when the value was not there
-  yet. The stage now waits, then goes on from that read. A live `canActivate`
-  follows the shared sources it read on entry.
+  yet. The stage now waits, then goes on from that read, and a server render
+  starts each query it waits for. A live `canActivate` does the same with a
+  source it meets after the page is displayed, then follows it. A failure of the
+  source is raised at the read, where `try` and `catchTag` take it.
 
 ### ⚠️ Breaking changes
 

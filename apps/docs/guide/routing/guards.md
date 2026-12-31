@@ -302,15 +302,21 @@ never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuar
 [The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
 and an error close the page too.
 
-A live guard goes on past `craftUntilSettled`, `craftUntilDefined` or
-[`settledValue()`](#settled-value) when what it waits for is **shared**, such as a query of a service:
-the same one it waited for or read on entry. It follows the query and everything read after it. While
-the query loads again, the page stays; it closes only if the new answer says so.
+A live guard that meets [`settledValue()`](#settled-value) without a value keeps the page, waits,
+then goes on from that line, whether or not it read that source on entry. It then follows what it
+read and judges again at the next change. A query the guard creates is loaded once for that
+judgement. A change to something read before the wait gives the run up and starts a new one, so a
+late answer does not decide.
 
-What the guard creates itself, a query or an HTTP call, is new at each run. When the guard has to
-wait for it, it stops there and keeps the page: that part is checked on entry only. So read a query of a service when access can
-be lost. A shared wait placed before it now lets the guard reach it again on each change, which
-sends its request again.
+A live guard goes on past `craftUntilSettled` or `craftUntilDefined` only when what it waits for is
+**shared**, such as a query of a service, and is the same one it waited for on entry. It follows the
+query and everything read after it. While the query loads again, the page stays; it closes only if
+the new answer says so.
+
+With these two, what the guard creates itself, a query or an HTTP call, is new at each run. The
+guard stops there and keeps the page: that part is checked on entry only. So read a query of a
+service when access can be lost. A shared wait placed before it lets the guard reach it again on
+each change, which sends its request again.
 
 ## How composition works
 
@@ -439,16 +445,18 @@ exhaustive `handleExceptions` map — the compiler still forces you to handle ev
 ### `settledValue()` — read a value that may not be there yet {#settled-value}
 
 In `canMatch`, `canActivate` and `holdUntil`, `yield* source.settledValue()` waits until the source
-has a value, then the guard goes on from that line. It is not run again from the start. The same holds
-for a `craftComputed` that reads one or several sources.
+has a value, then the guard goes on from that line: the answer does not run it again from the start.
+The same holds for a `craftComputed` that reads one or several sources.
 
 <<< @/tests/snippets/guide/routing/guards/async-guards.spec.ts#settled
 
-- An exception of the source goes to `handleExceptions`, like with `craftUntilSettled`.
+- A failure of the source is raised at that line, as with `craftUntilSettled`: a `try` or a
+  `catchTag` around it takes it. An exception nothing takes goes to `handleExceptions`.
 - Only a read made with `yield*` waits. A service that reads `settledValue()` while it is being created
   is not created again, and `redirectTo` and exception handlers
   [do not change](./exception-handling.md#pitfalls).
-- A server render starts the queries the guard waits for.
+- A server render starts the queries the guard waits for, one after the other when a
+  `craftComputed` reads several.
 
 Use `craftUntilSettled` instead:
 
