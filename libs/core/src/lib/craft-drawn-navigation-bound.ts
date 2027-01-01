@@ -4,8 +4,10 @@ import { ɵCRAFT_MAX_REDIRECTS } from './craft-redirect-limit';
 /**
  * Bounds the navigations that drawings call one after the other: pages that
  * send to each other would do it forever. What counts is the pages left that
- * way, not the calls: all those of one page count for one. The row ends once
- * nothing is waited for any more and the stack is over, so that a page stayed.
+ * way, not the calls: all those of one page count for one. Components of one
+ * page may contradict each other without any page being drawn again: the
+ * returns to one address count too. The row ends once nothing is waited for any
+ * more and the stack is over, so that a page stayed.
  *
  * Read in a microtask: a chain lets go of its wait between two addresses.
  */
@@ -18,6 +20,10 @@ export function ɵcreateDrawnNavigationBound(
   let inARow = 0;
   // The page of the last count.
   let counted: number | undefined;
+  // How often the row came back to each address, and the last one counted.
+  const returns = new Map<string, number>();
+  let last: string | undefined;
+  let reported = false;
   let waiting = false;
   let checking = false;
   const checkLater = () => {
@@ -28,6 +34,9 @@ export function ɵcreateDrawnNavigationBound(
       if (waiting) return;
       inARow = 0;
       counted = undefined;
+      returns.clear();
+      last = undefined;
+      reported = false;
     });
   };
   tracker.subscribeWaiting((value) => {
@@ -41,14 +50,24 @@ export function ɵcreateDrawnNavigationBound(
       counted = ɵcraftPageNumber();
       inARow++;
       checkLater();
-      if (inARow === ɵCRAFT_MAX_REDIRECTS + 1) {
-        report(
-          new Error(
-            `[craft router] The navigation to "${url}" is ignored: ${ɵCRAFT_MAX_REDIRECTS} pages in a row navigated while being drawn, and none stayed. Until one does, what is called while drawing is ignored, without another report. Navigate from an event, a method or a route guard.`,
-          ),
-        );
-      }
     }
-    return inARow <= ɵCRAFT_MAX_REDIRECTS;
+    // Asked again before the address changed, it is one return only.
+    if (url !== last) {
+      last = url;
+      returns.set(url, (returns.get(url) ?? 0) + 1);
+    }
+    if ((returns.get(url) ?? 0) > ɵCRAFT_MAX_REDIRECTS) {
+      inARow = Math.max(inARow, ɵCRAFT_MAX_REDIRECTS + 1);
+    }
+    if (inARow <= ɵCRAFT_MAX_REDIRECTS) return true;
+    if (!reported) {
+      reported = true;
+      report(
+        new Error(
+          `[craft router] The navigation to "${url}" is ignored: what is called while being drawn led to ${ɵCRAFT_MAX_REDIRECTS} pages in a row, or ${ɵCRAFT_MAX_REDIRECTS} times back to one address, and nothing stayed. Until something does, what is called while drawing is ignored, without another report. Navigate from an event, a method or a route guard.`,
+        ),
+      );
+    }
+    return false;
   };
 }

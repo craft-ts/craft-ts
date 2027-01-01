@@ -2,6 +2,29 @@
 
 ### 🩹 Fixes
 
+- **core: a late refusal inside a page being left no longer moves the
+  address.** The guard of a nested outlet, answering after a navigation had gone
+  elsewhere, brought the address back and made that navigation answer `false`.
+  A nested page refused under a page left is still taken off the screen at once,
+  live guards included, but its refusal no longer redirects nor moves the address.
+- **core: the view follows the address a page moved to while drawn.** A
+  component calling `navigateByUrl` to another query of its own page changed the
+  address and stayed on the previous view, as two `ifNode` blocks could. The
+  address is now published once more after such a drawing, so what reads
+  `router.url` is drawn once more. A server render is unchanged.
+- **core: components that write the address already shown while drawn no longer
+  raise a reactive cycle.** Two components of one page that read `router.url`
+  and write their query key at every drawing woke each other until
+  `CraftReactiveCycleError`. Writing the address already shown while drawing
+  now wakes nothing. Writes that contradict each other are stopped by the drawn
+  navigation bound, which also counts 20 returns to one address.
+- **core: a page that writes its typed query params while drawn no longer
+  freezes the tab.** A body calling `patch`, `set`, `update` or `reset` at every
+  drawing wrote the address for ever. Called while drawing, a write of the same
+  values now does nothing. Writes that change them count like navigations called
+  while drawing: after 20 pages in a row, they are ignored and reported once. A
+  write delayed by `limitUrlUpdates` is not waited for by `navigate()`, and a
+  loop through it is slow but not cut.
 - **router: guards and `redirectTo` functions that navigate to each other are
   stopped.** A `canActivate` that navigates to a `redirectTo` leading back to it
   froze the tab. After 20 navigations called in a row by guards and `redirectTo`

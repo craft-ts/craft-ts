@@ -1,4 +1,6 @@
 import { QUERY_DEFAULTS } from './query-params-defaults';
+import { ɵCRAFT_DRAWN_WRITES, ɵcraftIsDrawing } from './craft-drawing';
+import { ɵinjectCraftAppState } from './host/craft-app-state';
 import {
   assertInCraftContext,
   batch,
@@ -751,21 +753,21 @@ function createQueryParamsRef<
 
   // Save the original set method before we override it
   const originalSet = queryParamsState.set.bind(queryParamsState);
+  const drawnWrites = ɵinjectCraftAppState(ɵCRAFT_DRAWN_WRITES);
 
   // Navigation helper
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastWrite = -Infinity;
   let destroyed = false;
+  // The ref is made again at each drawing: what is on its way is shared.
+  const ownKeys = Object.keys(queryParamsConfig).join('&');
   inject(DestroyRef).onDestroy(() => {
     destroyed = true;
     clearTimeout(timer);
   });
-  const navigate = (
-    newState: QueryParamsToState<QueryParamsType>,
-    navOptions?: QueryParamsNavigationOptions,
-  ) => {
+  const serialize = (newState: QueryParamsToState<QueryParamsType>) =>
     // Only include params that differ from their fallback values (SEO optimization)
-    const serializedParams = Object.entries(queryParamsConfig).reduce(
+    Object.entries(queryParamsConfig).reduce(
       (acc, [key, config]) => {
         const currentValue = newState[key];
         // Skip if value equals fallback value
@@ -789,12 +791,54 @@ function createQueryParamsRef<
       {} as Record<string, string | string[]>,
     );
 
-    // Update the local state only after all codecs have encoded successfully.
-    originalSet(newState);
-
+  const navigate = (
+    newState: QueryParamsToState<QueryParamsType>,
+    navOptions?: QueryParamsNavigationOptions,
+  ) => {
+    const serializedParams = serialize(newState);
     const mergedOptions = { ...defaults, ...options, ...navOptions };
+    const mode =
+      historyMode(navOptions) ??
+      historyMode(options) ??
+      defaults?.history ??
+      'replace';
+    let release: (() => void) | null | undefined;
+    let asked: string | undefined;
+    if (ɵcraftIsDrawing()) {
+      const next = serializeSearchParams(serializedParams);
+      const now = serializeSearchParams(
+        serialize(untracked(() => queryParamsState())),
+      );
+      // A page drawn again because of what it wrote would write it for ever.
+      // The state goes back to the address until the write lands: one already
+      // on its way is not asked again in the same way.
+      if (next === now) return;
+      asked = JSON.stringify([
+        next,
+        mergedOptions.queryParamsHandling ?? 'merge',
+        !!mergedOptions.skipLocationChange,
+        mode,
+        mergedOptions.preserveFragment !== false,
+      ]);
+      if (asked === drawnWrites.coming.get(ownKeys)) return;
+      const { pathname } = history.get();
+      release = drawnWrites.hold?.(`${pathname}${next}`, `${pathname}${now}`);
+      if (release === null) return;
+    }
+
+    // Update the local state only after all codecs have encoded successfully.
+    // The navigations wait for the write of a drawing: whatever fails, they
+    // must stop waiting.
+    try {
+      originalSet(newState);
+    } catch (error) {
+      release?.();
+      throw error;
+    }
 
     clearTimeout(timer);
+    // This write replaces what was on its way for these keys.
+    drawnWrites.coming.delete(ownKeys);
     // A pending debounce/throttle write is dropped once the owner is destroyed
     // (it would land on the next route); an unthrottled write keeps the
     // previous microtask behavior and always lands.
@@ -824,25 +868,40 @@ function createQueryParamsRef<
         history.skip(url, null);
         return;
       }
-      if (
-        (historyMode(navOptions) ??
-          historyMode(options) ??
-          defaults?.history ??
-          'replace') === 'replace'
-      ) {
+      if (mode === 'replace') {
         history.replace(url);
         return;
       }
       history.push(url);
     };
+    // Let go after the write: the page it draws again has taken its own hold.
+    const done = release ?? undefined;
+    const writeThenLetGo = () => {
+      if (drawnWrites.coming.get(ownKeys) === asked) {
+        drawnWrites.coming.delete(ownKeys);
+      }
+      try {
+        write();
+      } finally {
+        done?.();
+      }
+    };
+    // A navigation does not wait for a timer: what is asked for later is not
+    // part of the page it shows.
+    const writeLater = (delayMs: number) => {
+      timer = setTimeout(() => write(true), delayMs);
+      done?.();
+    };
     const limit = mergedOptions.limitUrlUpdates;
-    if (!limit) queueMicrotask(() => write());
-    else if (limit.method === 'debounce')
-      timer = setTimeout(() => write(true), limit.timeMs);
+    if (!limit) {
+      // Only a write sure to land: a timer is dropped with its owner.
+      if (asked !== undefined) drawnWrites.coming.set(ownKeys, asked);
+      queueMicrotask(writeThenLetGo);
+    } else if (limit.method === 'debounce') writeLater(limit.timeMs);
     else {
       const remaining = lastWrite + limit.timeMs - Date.now();
-      if (remaining > 0) timer = setTimeout(() => write(true), remaining);
-      else write();
+      if (remaining > 0) writeLater(remaining);
+      else writeThenLetGo();
     }
   };
 

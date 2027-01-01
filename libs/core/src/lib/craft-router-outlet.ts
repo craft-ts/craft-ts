@@ -237,6 +237,12 @@ const hasNavigateWhen = (
 ): scope is CraftRouteScope =>
   !!scope?.levels.some(({ meta }) => meta?.navigateWhen);
 
+/** The outlet holding each page that has outlets of its own, by child match. */
+const PAGE_HOLDERS = new WeakMap<
+  object,
+  { outlet: CraftRouterOutletController; scope: CraftRouteScope }
+>();
+
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
@@ -330,6 +336,8 @@ export class CraftRouterOutletController {
   >();
   /** The scopes built or adopted here and not released yet: see {@link releaseLeftScopes}. */
   private readonly _heldScopes = new Set<CraftRouteScope>();
+  /** Absent for the outlet of the top level. */
+  private _childMatch: object | null | undefined;
   private _releaseScheduled = false;
   /** The outcome of the chain the activation under way started for this outlet; consumed once by `runChain`. A preload gives none. */
   private _adoptedOutcome: Promise<CraftRouteLevelsOutcome> | null = null;
@@ -402,6 +410,7 @@ export class CraftRouterOutletController {
     addressLeft.add(abandon);
     this.destroyRef.onDestroy(() => addressLeft.delete(abandon));
     const childMatchSignal = ɵinjectCraftChildMatch();
+    this._childMatch = childMatchSignal;
     // Registered in construction order: an outer outlet before those inside it.
     this.headStore.register(this, childMatchSignal, (childMatch) =>
       [...this._heldScopes].some((scope) => scope.childMatch === childMatch),
@@ -603,6 +612,10 @@ export class CraftRouterOutletController {
       );
     }
     this._heldScopes.add(this._scope);
+    PAGE_HOLDERS.set(this._scope.childMatch, {
+      outlet: this,
+      scope: this._scope,
+    });
     this.releaseLeftScopes();
 
     this.publishViewTransitionPayload();
@@ -862,6 +875,17 @@ export class CraftRouterOutletController {
     this.clearTimers();
     // A live guard whose exception is ignored: the page is already there.
     if (outcome.kind === 'data' || outcome.kind === 'noop') return;
+    // The page holding this outlet is left: what is refused inside it still
+    // goes off the screen, but nothing moves the address any more.
+    if (
+      (outcome.kind === 'redirect' || outcome.kind === 'stay') &&
+      this.isInLeftPage()
+    ) {
+      this._admission = 'refused';
+      this.clearTarget();
+      this.routeActivationTracker.release(this);
+      return;
+    }
     this._admission = 'refused';
     this._refusedRoute = level.route;
     // The page of a refused activation must not appear: with View Transitions
@@ -931,6 +955,15 @@ export class CraftRouterOutletController {
         return;
       }
     }
+  }
+
+  /** Whether an outlet above has gone on to another page than the one holding this. */
+  private isInLeftPage(): boolean {
+    const holder = this._childMatch && PAGE_HOLDERS.get(this._childMatch);
+    return (
+      !!holder &&
+      (holder.outlet._scope !== holder.scope || holder.outlet.isInLeftPage())
+    );
   }
 
   private guardAnswer() {
