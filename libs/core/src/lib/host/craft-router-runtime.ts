@@ -520,9 +520,15 @@ export function createBrowserHistory(
     const arrived = readHistoryState(event.state ?? win.history.state);
     if (restoring !== undefined) {
       const expected = arrived.index === restoring;
-      if (expected && replaying?.index === restoring) {
-        land(replaying, restoring, arrived.state);
-        return;
+      if (replaying?.index === restoring) {
+        if (expected) {
+          land(replaying, restoring, arrived.state);
+          return;
+        }
+        // An anchor followed meanwhile: the browser still goes back.
+        if (arrived.index === undefined && restoring < (currentIndex ?? 0)) {
+          return;
+        }
       }
       if (!expected) {
         endReplay(false);

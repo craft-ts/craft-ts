@@ -458,6 +458,23 @@ describe('asked while the browser is on the way', () => {
     expect(window.history.state).toEqual({ ɵcraftIndex: 2 });
   });
 
+  // Chromium and WebKit still make the Back after an anchor followed meanwhile.
+  it('answers true when the Back lands after an anchor', async () => {
+    const { router, blocker } = await agreed();
+    const traverse = window.history.go.bind(window.history);
+    vi.spyOn(window.history, 'go').mockImplementationOnce((delta = 0) => {
+      // One more entry to cross: the one of the anchor.
+      setTimeout(() => traverse(delta - 1), 0);
+    });
+
+    const proceeded = blocker.proceed();
+    window.location.hash = 'x';
+
+    await expect(proceeded).resolves.toBe(true);
+    await settled();
+    expectAt(router, '/b');
+  });
+
   it('does not ask again about an agreed move the browser is late to make', async () => {
     const { router, blocker, dirty } = await agreed();
     dirty.set(true);

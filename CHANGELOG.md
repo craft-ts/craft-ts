@@ -18,9 +18,6 @@
   router.url;
   ```
 
-- **core: the first history entry is numbered.** `history.state` is
-  `{ ɵcraftIndex: 0 }` once the router has started, where it was `null`.
-
 - **core, component: `renderCraft` rejects when a navigation breaks.** A
   `redirectTo`, a guard, a `holdUntil` or a `loadComponent` that failed, a
   redirection loop and a craft exception nothing handles resolved with an empty
@@ -59,14 +56,10 @@
 ### 🩹 Fixes
 
 - **core: one Back at a time.** Two `back()` calls before the browser had moved
-  went back two pages. A `historyBack` link now also ignores the second click of
-  a double click, when the page it reaches shows it again under the pointer.
-- **core: the last navigation asked wins.** While the browser is on its way (a
-  Back of the application, or `proceed()`), a navigation waits for it, and the
-  address is written once it is there.
-- **core: `historyBack` after an anchor** took its fallback although a page was
-  behind. It returns to the previous page, over the anchors, in a browser with
-  the Navigation API; without it, it still takes its fallback.
+  went back two pages. A `historyBack` link now also ignores every later click of
+  a multi-click, when the page it reaches shows it again under the pointer.
+- **core: a navigation asked during `proceed()` wins.** It changes the page at
+  once, and its address is written once the browser is there.
 - **core: an address the history refuses** (another origin, a state that cannot
   be cloned, too many writes) no longer counts as an entry: `historyBack` could
   then leave the application.
