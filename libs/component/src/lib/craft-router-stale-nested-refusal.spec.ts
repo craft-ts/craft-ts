@@ -2,6 +2,7 @@
 import {
   craftException,
   craftExceptionHandler,
+  CraftRouter,
   craftRouteHead,
   craftRoutes,
   craftRouteTarget,
@@ -370,11 +371,16 @@ async function answeringWhileLeaving(
         };
   window.history.replaceState(null, '', '/other');
   document.title = 'START';
+  let block: CraftRouter['block'] | undefined;
+  const Start = craftComponent(`StaleStart${count++}`, function* () {
+    ({ block } = yield* CraftRouter());
+    return p('OTHER');
+  });
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
       provideCraftRouter(
         compile(
-          { path: 'other', component: Other },
+          { path: 'other', component: Start },
           { path: 'n', component: Parent, children: compile(route) },
           {
             path: 'p',
@@ -411,7 +417,7 @@ async function answeringWhileLeaving(
 
   const blocker =
     next === 'blocked'
-      ? router.block({ when: () => true, beforeUnload: false })
+      ? block?.({ when: () => true, beforeUnload: false })
       : null;
   let answer: boolean | undefined;
   void router.navigateByUrl('/p').then((value) => (answer = value));
