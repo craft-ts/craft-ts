@@ -1888,14 +1888,15 @@ export class CraftRouterOutletController {
    * pile up: several activations can come before that, and each set must end.
    */
   private setGuardsAside(): void {
-    this._leftGuards.push(...this._liveGuards.splice(0));
+    this._leftGuards = [...this._leftGuards, ...this._liveGuards.splice(0)];
   }
 
   /** The page taken off is allowed again: it is asked for anew. */
   private returnToTakenOffPage(): void {
-    const url = this._takenOff!.url;
+    const takenOff = this._takenOff;
+    if (takenOff === null) return;
     this._takenOff = null;
-    void this.router.navigateByUrl(url, GUARD_ANSWER);
+    void this.router.navigateByUrl(takenOff.url, GUARD_ANSWER);
   }
 
   /** Ends the live guards of the page being left: it goes off the screen. */
