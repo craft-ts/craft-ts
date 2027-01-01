@@ -1618,7 +1618,7 @@ function createNativeCraftRouter(
     if (extras?.ɵignoreBlockers) {
       // Whatever was held was about the page the guard has just answered for.
       // Not so for a page coming back: the visitor has yet to answer.
-      if (!extras.ɵkeepsHeld) gate.release();
+      if (extras.ɵignoreBlockers !== 'keeps-held') gate.release();
     } else if (
       url !== serializeLocation(location()) &&
       gate.hold(url, extras)

@@ -1939,7 +1939,7 @@ export class CraftRouterOutletController {
     // A navigation a blocker holds is the visitor's: it stays held.
     void this.router.navigateByUrl(takenOff.url, {
       ...GUARD_ANSWER,
-      ɵkeepsHeld: true,
+      ɵignoreBlockers: 'keeps-held',
     });
   };
 
