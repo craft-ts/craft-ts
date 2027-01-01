@@ -1,3 +1,4 @@
+import { ɵhandleCraftError } from './craft-report-error';
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import { ɵcraftRouteStepProgram } from './craft-route-step';
 import {
@@ -359,8 +360,6 @@ export class CraftRouterOutletController {
   private _redirectedFrom: string | null = null;
   /** The next navigation to start is that redirection. */
   private _redirecting = false;
-  /** The addresses refused with a redirection since a page was last let in. */
-  private _redirections: string[] = [];
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
@@ -394,7 +393,7 @@ export class CraftRouterOutletController {
   private _refusedOnScreen = false;
   /** The live guards whose last answer refuses their page. */
   private readonly _refusing = new Set<object>();
-  /** The page being left is refused: its guards only keep `_refusing` true. */
+  /** The page being left is refused: its guards only update `_refusing`. */
   private _leftRefused = false;
 
   get isActivated(): boolean {
@@ -427,7 +426,6 @@ export class CraftRouterOutletController {
       // Someone else navigates: what this outlet refused may be asked for again.
       if (!this._redirecting) {
         this._redirectedFrom = null;
-        this._redirections = [];
       }
       this._redirecting = false;
     });
@@ -527,7 +525,7 @@ export class CraftRouterOutletController {
   }
 
   deactivate(): void {
-    this.teardown();
+    this.replacePage();
     this.headStore.remove(this);
     this._match = null;
     this._scope = null;
@@ -567,7 +565,7 @@ export class CraftRouterOutletController {
       return;
     }
     const state = this.state();
-    this.teardown();
+    this.replacePage();
     // Nothing was admitted: the next match activates again, even for this route.
     this._admission = 'refused';
     this._adoptedOutcome = null;
@@ -663,10 +661,10 @@ export class CraftRouterOutletController {
       // The page stays on screen until the next one replaces it: still guarded,
       // and so is a refused one, which its guards may allow again.
       this._leftGuards = this._liveGuards;
-      this._leftRefused = !admitted;
+      this._leftRefused = !admitted && this._refusing.size > 0;
       this._liveGuards = [];
     }
-    this.teardown();
+    this.replacePage();
     // The page left stays on screen for now: its head stays as it is.
     this.headStore.freezeWithin(this);
     this._match = activated;
@@ -826,8 +824,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
-          this._admission = 'admitted';
-          this._redirections = [];
+          this.admit();
           this.publishHead();
           this.publishRouteActivation('activated');
           this.installNavigateWhen();
@@ -973,6 +970,11 @@ export class CraftRouterOutletController {
     }
     this._admission = 'refused';
     this._refusedRoute = level.route;
+    if (outcome.kind === 'redirect' || outcome.kind === 'stay') {
+      this.settle.refuse(
+        this._match ? serializeLocation(this._match) : this.router.url,
+      );
+    }
     // The page of a refused activation must not appear: with View Transitions
     // its swap may still wait for the browser when a live guard refuses. A
     // handler that answered `stay()` with nowhere to go back to keeps the page,
@@ -996,19 +998,24 @@ export class CraftRouterOutletController {
         );
         void this.redirect(String(outcome.target));
         return;
-      case 'stay':
+      case 'stay': {
         this.settle.fail(this._wait);
         this.publishRouteActivation(
           'failed',
           'Route activation was cancelled.',
         );
-        if (this._previousUrl !== this.router.url) {
-          void this.router.navigateByUrl(this._previousUrl, this.guardAnswer());
+        const back =
+          this._previousUrl === this.router.url
+            ? undefined
+            : this.settle.backTo(this.rank, this._previousUrl);
+        if (back !== undefined && back !== this.router.url) {
+          void this.router.navigateByUrl(back, this.guardAnswer());
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
           this.clearTarget();
         }
         return;
+      }
       case 'render': {
         const sink = meta.exceptionSinks[outcome.exception._tag];
         if (sink) this.sinkOf(sink).set(outcome.exception);
@@ -1028,18 +1035,13 @@ export class CraftRouterOutletController {
           injector,
         );
         return;
-      case 'thrownError': {
-        const exception = isCraftException(outcome.error)
-          ? outcome.error
-          : null;
-        this.publishGlobalError(exception);
+      case 'thrownError':
         void this.showErrorComponent(
           this.errorComponentFor(level),
-          exception,
+          this.publishThrownError(outcome.error),
           injector,
         );
         return;
-      }
     }
   }
 
@@ -1057,6 +1059,11 @@ export class CraftRouterOutletController {
     return this._scope === scope || this._returnedTo === scope;
   }
 
+  private admit(): void {
+    this._admission = 'admitted';
+    if (this._match) this.settle.admit(serializeLocation(this._match));
+  }
+
   private guardAnswer() {
     return { ...GUARD_ANSWER, ɵanswers: this._wait };
   }
@@ -1065,10 +1072,10 @@ export class CraftRouterOutletController {
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
-    this._redirections.push(refused ?? this.router.url);
-    if (this._redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      this.errorHandler.handleError(ɵredirectLoopError(this._redirections));
-      this._redirections = [];
+    const redirections = this.settle.redirect(refused ?? this.router.url);
+    if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+      ɵhandleCraftError(this.errorHandler, ɵredirectLoopError(redirections));
+      redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
       return;
@@ -1314,7 +1321,7 @@ export class CraftRouterOutletController {
     // Read from the top: the routes of the page being left have no say.
     const component = this.routeLoadErrorComponentFor(this.rootInjector);
     if (!component) return;
-    this.teardown();
+    this.replacePage();
     this._match = null;
     this._scope = null;
     this._adoptedOutcome = null;
@@ -1343,8 +1350,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
-          this._admission = 'admitted';
-          this._redirections = [];
+          this.admit();
           this.publishHead();
           this.publishRouteActivation('activated');
           this.installNavigateWhen();
@@ -1524,7 +1530,11 @@ export class CraftRouterOutletController {
         (result) => {
           if (result.kind === 'refused' || result.kind === 'exception') {
             this._refusing.add(self);
-          } else this._refusing.delete(self);
+          } else {
+            this._refusing.delete(self);
+            // Allowed again: the next refusal is a new one.
+            if (!this._refusing.size) this._leftRefused = false;
+          }
           // The outlet has gone on to another page, and this one is still on
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {
@@ -1580,8 +1590,7 @@ export class CraftRouterOutletController {
     });
     this.releaseLeftScopes();
     if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
-      const { error } = result.outcome;
-      this.publishGlobalError(isCraftException(error) ? error : null);
+      this.publishThrownError(result.outcome.error);
     }
   }
 
@@ -1600,12 +1609,22 @@ export class CraftRouterOutletController {
     const guards = this._leftGuards;
     if (guards.length === 0) return;
     this._leftGuards = [];
-    // Often in the middle of a swap: what fails to end stops nothing else.
+    this.releaseGuards(guards);
+  }
+
+  /** Often in the middle of a swap: what fails to end stops nothing else. */
+  private releaseGuards(guards: (() => void)[]): void {
     try {
       runCraftCleanups(guards);
     } catch (error) {
       this.errorHandler.handleError(error);
     }
+  }
+
+  /** `teardown` for an outlet that goes on: a guard failing to end is reported. */
+  private replacePage(): void {
+    this.releaseGuards(this._liveGuards.splice(0));
+    this.teardown();
   }
 
   /** The page is there: follows the reasons its routes give to leave it. */
@@ -1791,6 +1810,17 @@ export class CraftRouterOutletController {
 
   private publishGlobalError(exception: AnyCraftException | null): void {
     ɵinjectCraftGlobalErrorIn(this.rootInjector).set(exception);
+  }
+
+  /**
+   * Publishes what a guard threw. A plain error is no exception anything can
+   * read: it is reported, or nobody hears of it.
+   */
+  private publishThrownError(error: unknown): AnyCraftException | null {
+    const exception = isCraftException(error) ? error : null;
+    this.publishGlobalError(exception);
+    if (!exception) ɵhandleCraftError(this.errorHandler, error);
+    return exception;
   }
 
   private async resolvePendingComponent(meta: DisplaySettings): Promise<void> {

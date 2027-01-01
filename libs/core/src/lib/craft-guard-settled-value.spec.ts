@@ -1048,6 +1048,9 @@ describe('what a live guard creates', () => {
   });
 
   it('judges again even if releasing the last run fails', async () => {
+    const reported = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const role = craftSignal('admin');
     let runs = 0;
     const outlet = await displayed(function* () {
@@ -1060,10 +1063,15 @@ describe('what a live guard creates', () => {
       return allow(role() === 'admin');
     });
 
-    expect(() => role.set('guest')).toThrow('cleanup');
+    // The writer of the signal is not told: the failure is reported.
+    expect(() => role.set('guest')).not.toThrow();
     await flush();
 
     expect(screen(outlet)).toBe('/login loaded Login');
+    expect(reported.mock.calls.map(([error]) => String(error))).toEqual([
+      'Error: cleanup',
+    ]);
+    reported.mockRestore();
   });
 });
 

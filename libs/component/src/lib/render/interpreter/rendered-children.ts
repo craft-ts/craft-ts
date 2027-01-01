@@ -4,6 +4,7 @@
  * replace) shared by elements and fragments.
  */
 
+import { ɵCraftErrorHandler } from '@craft-ts/core/internal';
 import {
   normalizeChildren,
   type CraftNode,
@@ -53,6 +54,27 @@ export function throwCleanupErrors(errors: unknown[] | undefined): void {
   if (errors === undefined) return;
   if (errors.length === 1) throw errors[0];
   throw new AggregateError(errors, 'Craft cleanup failed.');
+}
+
+/**
+ * What a re-render removed and could not release: reported, since throwing would
+ * leave the replacement half done and stop whoever wrote the signal. So would a
+ * handler that throws: what it threw reaches the page like any uncaught error.
+ */
+function reportCleanupError(context: RenderContext, error: unknown): void {
+  try {
+    (
+      context.injector.get(ɵCraftErrorHandler, null) ?? new ɵCraftErrorHandler()
+    ).handleError(error);
+  } catch (thrown) {
+    if (typeof globalThis.reportError === 'function') {
+      globalThis.reportError(thrown);
+      return;
+    }
+    queueMicrotask(() => {
+      throw thrown;
+    });
+  }
 }
 
 /** Mounts one virtual node before `before`, as `mount-node.ts` does. */
@@ -165,18 +187,26 @@ export function patchRenderedChildren(
         childNodeContext(context, next, index, clearRootScope),
       );
       rendered[index] = replacement;
-      current.destroy();
+      try {
+        current.destroy();
+      } catch (error) {
+        reportCleanupError(context, error);
+      }
     }
   }
 
   if (rendered.length > nextNodes.length) {
-    throwCleanupErrors(
-      destroyRenderedChildren(
-        rendered.splice(nextNodes.length).reverse(),
-        false,
-        undefined,
-      ),
-    );
+    try {
+      throwCleanupErrors(
+        destroyRenderedChildren(
+          rendered.splice(nextNodes.length).reverse(),
+          false,
+          undefined,
+        ),
+      );
+    } catch (error) {
+      reportCleanupError(context, error);
+    }
   }
 
   for (let index = rendered.length; index < nextNodes.length; index += 1) {

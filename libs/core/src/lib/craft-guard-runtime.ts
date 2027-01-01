@@ -1,5 +1,7 @@
+import { ɵhandleCraftError } from './craft-report-error';
 import {
   computed,
+  CraftErrorHandler,
   CraftInjector,
   runInCraftContext,
   untracked,
@@ -383,19 +385,24 @@ export function ɵwatchCraftLiveGuard(
       if (injector.destroyed) return;
       try {
         giveUp();
-      } finally {
-        // A cleanup that fails does not spare the guard its new judgement.
-        current = {
-          scope: CraftInjector.create({
-            providers: [],
-            parent: injector,
-            name: 'CraftLiveGuardRun',
-          }),
-          waits: [],
-          deciding: false,
-        };
-        advance(current, start());
+      } catch (error) {
+        // Whoever wrote the signal has nothing to do with it, and the guard
+        // is judged again all the same.
+        ɵhandleCraftError(
+          injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler(),
+          error,
+        );
       }
+      current = {
+        scope: CraftInjector.create({
+          providers: [],
+          parent: injector,
+          name: 'CraftLiveGuardRun',
+        }),
+        waits: [],
+        deciding: false,
+      };
+      advance(current, start());
     }),
   );
   return {

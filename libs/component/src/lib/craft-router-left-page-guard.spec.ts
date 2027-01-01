@@ -85,6 +85,8 @@ interface Setup {
   readonly failingEnds?: readonly number[];
   /** A parent with no component guards the page too, on the same outlet. */
   readonly twoGuards?: boolean;
+  /** The guarded route has an error component of its own. */
+  readonly errorComponent?: boolean;
 }
 
 async function mount({
@@ -101,6 +103,7 @@ async function mount({
   guardEndThrows = false,
   failingEnds,
   twoGuards = false,
+  errorComponent = false,
 }: Setup = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -143,6 +146,7 @@ async function mount({
 
   const guarded = {
     component: Secret,
+    ...(errorComponent ? { errorComponent: { component: Failed } } : {}),
     canActivate: function* () {
       const run = ++runs;
       live.add(run);
@@ -1100,6 +1104,50 @@ describe('a guard of the page left that fails to end', () => {
   );
 });
 
+describe('a guard of a child outlet that fails to end as its parent leaves', () => {
+  it.each([
+    ['in a child outlet', {}],
+    ['in a grandchild outlet', { deep: true }],
+    ['with View Transitions', { transitions: true }],
+  ] as const)('answers, and shows the next page, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      nested: true,
+      guardEndThrows: true,
+      failingEnds: [1],
+    });
+    await app.leave('/other');
+
+    expect(app.answered).toEqual(['/other true']);
+    expect(app.screen()).toEqual(['/other', 'OTHER']);
+    const reported = vi
+      .mocked(console.error)
+      .mock.calls.map(([error]) => String(error));
+    expect(reported).toEqual(['Error: guard end failed']);
+  });
+});
+
+describe('a live guard that fails to end as it is judged again', () => {
+  it.each([
+    ['its page shown', undefined, '/login', 'LOGIN'],
+    ['its page being left', '/held', '/held', ''],
+  ] as const)(
+    'reports it, and refuses all the same, %s',
+    async (_, departure, url, shown) => {
+      const app = await mount({ failingEnds: [2] });
+      if (departure) await app.leave(departure);
+
+      expect(() => app.allowed.set(false)).not.toThrow();
+      await app.settle();
+
+      expect(app.screen()).toEqual([url, shown]);
+      expect(
+        vi.mocked(console.error).mock.calls.map(([error]) => String(error)),
+      ).toEqual(['Error: guard end failed']);
+    },
+  );
+});
+
 describe('a refused page its guard allows again', () => {
   it.each([
     ['at the top, towards a guard still waiting', {}, '/held', 'SECRET'],
@@ -1166,6 +1214,54 @@ describe('a refused page its guard allows again', () => {
   });
 });
 
+describe('a page refused, allowed again, then refused once more', () => {
+  const places = [
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+    ['with its layout guarded too', { nested: true, guardedLayout: true }],
+  ] as const;
+  const reopened = async (options: Setup) => {
+    const app = await mount({ ...options, redirection: '/held' });
+    app.allowed.set(false);
+    await app.settle();
+    app.allowed.set(true);
+    await app.settle();
+    return app;
+  };
+
+  it.each(places)(
+    'goes, after a departure that led nowhere, %s',
+    async (_, options) => {
+      const app = await reopened(options);
+      await app.leave('/gone');
+      app.allowed.set(false);
+      await app.settle();
+      // A child outlet never left: its handler redirects, and the page stays
+      // until the target is there, as at the first refusal.
+      if ('nested' in options && !('guardedLayout' in options)) {
+        app.departure.open();
+        await app.settle();
+      }
+
+      expect(app.screen()[1]).not.toContain('SECRET');
+    },
+  );
+
+  it.each(places)(
+    'goes, during the departure that follows, %s',
+    async (_, options) => {
+      const app = await reopened(options);
+      await app.leave('/gone');
+      void app.router.navigateByUrl('/held?next');
+      await app.settle();
+      app.allowed.set(false);
+      await app.settle();
+
+      expect(app.screen()[1]).not.toContain('SECRET');
+    },
+  );
+});
+
 describe('a refused page whose redirection is refused too', () => {
   it('goes back to the page before it', async () => {
     const app = await mount({ redirection: '/closed' });
@@ -1202,5 +1298,88 @@ describe('a refused page asked again once allowed, its guard failing to end', ()
     await attempt(() => app.go('/n'));
 
     expect(app.screen()[1]).toBe(shown);
+  });
+});
+
+describe.each([
+  ['with no error component', false, ''],
+  ['with an error component', true, 'FAILED'],
+] as const)('a guard that throws an Error, %s', (_, errorComponent, shown) => {
+  const reported = () =>
+    vi
+      .mocked(console.error)
+      .mock.calls.map(([error]) => String(error))
+      .filter((error) => error.includes('guard boom'));
+
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+    ['with View Transitions', { transitions: true }],
+  ])('is reported once as its page is asked, %s', async (_, options) => {
+    const app = await mount({ ...options, errorComponent, refusal: 'throw' });
+    await app.leave('/other');
+
+    app.allowed.set(false);
+    await app.go('/n');
+
+    const layout = app.base ? 'LAYOUT ' : '';
+    expect(app.screen()).toEqual([`${app.base}/n`, `${layout}${shown}`]);
+    expect(reported()).toEqual(['Error: guard boom']);
+  });
+
+  it.each([
+    ['its page shown', undefined],
+    ['its page being left', '/p'],
+  ])('is reported once as it is judged again, %s', async (_, departure) => {
+    const app = await mount({ errorComponent, refusal: 'throw' });
+    if (departure) await app.go(departure);
+
+    app.allowed.set(false);
+    await app.settle();
+    app.departure.open();
+    await app.settle();
+
+    expect(reported()).toEqual(['Error: guard boom']);
+  });
+});
+
+describe('a guard that fails to end as its refused page is replaced', () => {
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+  ])('answers, and shows the page asked again, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      redirection: '/gone',
+      failingEnds: [2, 4],
+    });
+    app.allowed.set(false);
+    await app.settle();
+    app.allowed.set(true);
+    await app.settle();
+
+    await app.go('/n');
+
+    const layout = app.base ? 'LAYOUT ' : '';
+    expect(app.answered).toEqual(['/n true']);
+    expect(app.screen()).toEqual([`${app.base}/n`, `${layout}SECRET`]);
+  });
+
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+  ])('answers, and shows the next page, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      redirection: '/gone',
+      failingEnds: [2, 3],
+    });
+    app.allowed.set(false);
+    await app.settle();
+
+    await app.leave('/other');
+
+    expect(app.answered).toEqual(['/other true']);
+    expect(app.screen()).toEqual(['/other', 'OTHER']);
   });
 });

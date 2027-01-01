@@ -10,6 +10,29 @@
 
 ### 🩹 Fixes
 
+- **core: refusals that send to one another now end.** A guard redirecting to a
+  page that refused with `false` or `stay()` was gone back to, refused and
+  redirected again, without end, from a nested outlet or when the first address
+  loaded was the refused one. Two guarded pages of different outlets redirecting
+  to each other did the same. While refusals follow one another, an outlet goes
+  back to a refused address once, then to the last other page admitted, or stays
+  empty; a refusal once the router rests, or after a browser navigation, goes
+  back to the page before. The 20-redirection limit counts across outlets, and
+  a layout admitted on the way no longer restarts it: three pages of two
+  branches redirecting to one another went round without end.
+- **core: a page allowed again is refused anew.** A page refused, allowed again
+  and kept while a navigation led nowhere stayed on screen when its live guard
+  refused a second time.
+- **core: a guard that throws is heard.** A plain `Error` thrown by
+  `canActivate` or a live guard left the outlet empty, or on its error component,
+  with nothing reported. It now goes to `CraftErrorHandler`.
+- **core, component: a cleanup that throws no longer leaves a navigation
+  unanswered.** The guard of a child outlet failing in `onDestroy` as its parent
+  page left stopped the render halfway. A re-render now reports such a failure
+  to `CraftErrorHandler` and completes, and so does an outlet going on to another
+  page and a live guard judged again: writing the signal it reads no longer
+  throws. A `CraftErrorHandler` that throws there, or on a redirect loop or a
+  guard error, changes nothing either: what it threw goes to `reportError`.
 - **core: a page being left no longer shows anything new.** A nested guard
   accepting late showed its page and its title under the next address, and so
   did a pending component. A nested guard that threw or rendered a component,

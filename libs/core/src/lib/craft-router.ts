@@ -1477,6 +1477,8 @@ function createNativeCraftRouter(
     if (source !== 'browser') return;
     // The visitor goes elsewhere in the history: what was waited for is given up.
     if (address !== left) settle?.close(false);
+    // A refusal there is not one of those before it, even before the router rests.
+    settle?.newRow();
     const id = ++navigationId;
     for (const listener of listeners) {
       listener({

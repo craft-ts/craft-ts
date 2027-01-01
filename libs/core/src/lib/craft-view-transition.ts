@@ -1,3 +1,4 @@
+import { reportUncaughtError } from './craft-report-error';
 import { signal, type Provider, type Signal } from './host/craft-compat';
 import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
 import { craftLoadingFeature, type CraftLoadingFeature } from './craft-pending';
@@ -195,17 +196,6 @@ interface PendingViewTransition {
 
 const pendingViewTransitions = new WeakMap<object, PendingViewTransition>();
 
-/** A swap that throws stops no other one: its error reaches the page like any uncaught one. */
-function reportSwapError(error: unknown): void {
-  if (typeof globalThis.reportError === 'function') {
-    globalThis.reportError(error);
-    return;
-  }
-  queueMicrotask(() => {
-    throw error;
-  });
-}
-
 function defaultStartViewTransition(cb: () => void): void {
   const doc =
     typeof document !== 'undefined'
@@ -257,7 +247,7 @@ function defaultStartViewTransition(cb: () => void): void {
           swap();
         } catch (error) {
           failure ??= { error };
-          reportSwapError(error);
+          reportUncaughtError(error);
         }
       }
     } finally {
@@ -289,7 +279,7 @@ function defaultStartViewTransition(cb: () => void): void {
     // that would join them. One that ran the callback at once and threw the
     // error of a swap has it reported already.
     if (!pending.committing) {
-      reportSwapError(error);
+      reportUncaughtError(error);
       commit();
     }
     return;

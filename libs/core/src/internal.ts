@@ -98,6 +98,7 @@ export {
   ɵprepareChildInjectorProviders,
   ɵinjectorInstance,
   HostElementRef as ɵHostElementRef,
+  CraftErrorHandler as ɵCraftErrorHandler,
   computed as ɵcomputed,
   ɵEffectScheduler,
   ɵCRAFT_INJECTOR_SCOPE,
