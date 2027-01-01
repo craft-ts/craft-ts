@@ -1935,11 +1935,13 @@ export class CraftRouterOutletController {
       return;
     }
     // Asked for once: refused again, or dropped on the way, it is not due.
+    // Not asked for at all, it still is.
     this._takenOff = null;
     // A navigation a blocker holds is the visitor's: it stays held.
     void this.router.navigateByUrl(takenOff.url, {
       ...GUARD_ANSWER,
       ɵignoreBlockers: 'keeps-held',
+      ɵonHeld: () => (this._takenOff = takenOff),
     });
   };
 

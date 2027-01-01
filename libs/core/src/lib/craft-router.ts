@@ -1609,6 +1609,8 @@ function createNativeCraftRouter(
       let fallback: Promise<boolean> | undefined;
       const landed = replay(
         () => {
+          // Arrived: what comes next is judged as after any navigation.
+          moving = null;
           replaying = true;
           answer = settle?.begin(
             url,
@@ -1621,10 +1623,16 @@ function createNativeCraftRouter(
         () => (fallback = (async () => commitNow(url, extras))()),
       );
       if (landed) {
-        moving = landed;
+        // Unless the move was given up before it even started.
+        if (!fallback) moving = landed;
         return (async () => {
-          const arrived = await landed;
-          if (moving === landed) moving = null;
+          let arrived: boolean;
+          try {
+            arrived = await landed;
+          } finally {
+            // An arrival may throw: nothing is on the way all the same.
+            if (moving === landed) moving = null;
+          }
           if (fallback) return fallback;
           return arrived && (answer?.() ?? true);
         })();
@@ -1668,7 +1676,10 @@ function createNativeCraftRouter(
       // Not so for a page coming back: the visitor has yet to answer.
       if (extras.ɵignoreBlockers !== 'keeps-held') gate.release();
       // Nor may it take over from where the visitor is going.
-      else if (moving) return Promise.resolve(false);
+      else if (moving) {
+        extras.ɵonHeld?.();
+        return Promise.resolve(false);
+      }
     } else if (
       url !== serializeLocation(location()) &&
       gate.hold(url, extras)
@@ -1683,6 +1694,8 @@ function createNativeCraftRouter(
     url: string,
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
+    // The application goes elsewhere: it wins over the move under way.
+    moving = null;
     const withVt = extras
       ? {
           ...extras,

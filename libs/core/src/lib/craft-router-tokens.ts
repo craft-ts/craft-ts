@@ -60,7 +60,10 @@ export type CraftNavigationExtras = {
    * for. It does not open a wait of its own.
    */
   ɵanswers?: ɵCraftNavigationWait | null;
-  /** Internal: called when a navigation blocker holds this navigation. */
+  /**
+   * Internal: called when this navigation is not made for now: a blocker holds
+   * it, or, for a page coming back, a move of `proceed()` is on its way.
+   */
   ɵonHeld?: () => void;
 };
 

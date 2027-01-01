@@ -91,8 +91,14 @@ async function mount({
     craftComponent(`Leaves${text}${count++}`, () => p(text));
   const ErrorScreen = page('ERROR');
   let block: CraftRouter['block'] | undefined;
+  // Makes the next drawing of `/start` throw.
+  let breaks = false;
   const Start = craftComponent(`LeavesStart${count++}`, function* () {
     ({ block } = yield* CraftRouter());
+    if (breaks) {
+      breaks = false;
+      throw new Error('broken arrival');
+    }
     return p('START');
   });
   const name = `leaves${count++}`;
@@ -262,6 +268,7 @@ async function mount({
     live: () => live,
     liveAtHandler: () => liveAtHandler,
     runs: () => runs,
+    breakStart: () => (breaks = true),
     block: (...args: Parameters<CraftRouter['block']>) => {
       if (!block) throw new Error('The start page was never shown.');
       return block(...args);
@@ -914,6 +921,91 @@ describe('a page refused leaves the screen', () => {
           entries,
         });
       });
+
+      // A view transition draws the page later: its error is not `proceed()`'s.
+      it.each(
+        transitions
+          ? (['a listener'] as const)
+          : (['a listener', 'the page'] as const),
+      )(
+        'still comes back once %s has thrown on a Back made again',
+        async (thrower) => {
+          const app = await mount({
+            target: '/login',
+            screen: 'fails',
+            nested,
+            transitions,
+          });
+          const blocker = app.block({ when: ({ url }) => url === '/start' });
+          window.history.back();
+          await app.settle();
+          if (thrower === 'the page') app.breakStart();
+          else {
+            const stop = app.router.events!.subscribe(() => {
+              stop.unsubscribe();
+              throw new Error('broken arrival');
+            });
+          }
+          void blocker.proceed().catch(() => undefined);
+          await app.settle();
+          blocker.dispose();
+          await app.go(nested ? '/s/n' : '/n');
+          app.allowed.set(false);
+          await app.settle();
+          await app.openScreen();
+
+          app.allowed.set(true);
+          await app.settle();
+
+          expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
+        },
+      );
+
+      it.each(['leads nowhere', 'is missed', 'is overtaken'] as const)(
+        'still comes back when the Back made again %s',
+        async (outcome) => {
+          const app = await mount({
+            target: '/login',
+            screen: 'fails',
+            nested,
+            transitions,
+          });
+          const secret = nested ? '/s/n' : '/n';
+          // `/gone` leads nowhere.
+          const behind = outcome === 'is overtaken' ? '/start' : '/gone';
+          if (behind === '/gone') {
+            await app.go('/gone');
+            await app.go(secret);
+          }
+          const blocker = app.block({ when: ({ url }) => url === behind });
+          window.history.back();
+          await app.settle();
+          app.allowed.set(false);
+          await app.settle();
+          await app.openScreen();
+          expect(blocker.status()).toBe('blocked');
+          // The browser does not move.
+          const stuck =
+            outcome === 'is missed'
+              ? vi
+                  .spyOn(window.history, 'go')
+                  .mockImplementation(() => undefined)
+              : undefined;
+
+          void blocker.proceed();
+          app.allowed.set(true);
+          if (outcome === 'is overtaken') {
+            await Promise.resolve();
+            await app.router.navigateByUrl('/gone');
+          }
+          if (stuck) {
+            await new Promise((resolve) => setTimeout(resolve, 1100));
+          }
+          await app.settle();
+
+          expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
+        },
+      );
 
       it('stays there once the navigation held is dropped', async () => {
         const { app, blocker } = await held();
