@@ -28,6 +28,11 @@
   page. And a live guard of a page being left that fails in `onDestroy` no longer
   throws out of the signal write or stops that return: the error goes to
   `CraftErrorHandler`.
+- **component: a `forNode` row that fails to end no longer leaves a stale row.**
+  A cleanup throwing as rows were removed, replaced, reordered or cleared went up
+  through the signal write and stopped the update. The list now finishes it, as
+  the other re-renders do: each error goes to `CraftErrorHandler`, the write does
+  not throw, and what a handler throws reaches `reportError`.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.

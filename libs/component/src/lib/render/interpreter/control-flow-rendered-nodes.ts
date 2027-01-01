@@ -70,6 +70,7 @@ import {
   type RenderedNode,
   keepCleanupError,
   throwCleanupErrors,
+  reportCleanupError,
   abandonMount,
 } from './rendered-children';
 import {
@@ -325,14 +326,12 @@ export class ForRenderedNode implements RenderedNode {
           );
         }
       } else {
-        this.emptyView?.destroy();
-        this.emptyView = undefined;
+        this.dropEmptyView();
       }
       return;
     }
 
-    this.emptyView?.destroy();
-    this.emptyView = undefined;
+    this.dropEmptyView();
 
     const previous = this.entries;
     const next = new Map<unknown, ForRenderedEntry>();
@@ -468,9 +467,7 @@ export class ForRenderedNode implements RenderedNode {
       leaving.push(entry);
       return;
     }
-    entry.renderEffect?.destroy();
-    entry.view.destroy();
-    entry.kept?.dispose();
+    this.dropEntry(entry, false);
   }
 
   /** Holds the rows that left, within the cap: the oldest are evicted. */
@@ -483,12 +480,12 @@ export class ForRenderedNode implements RenderedNode {
       excess -= 1;
       reserved.delete(key);
       // Already out of the document: only what it owns is released.
-      this.destroyEntry(entry, true);
+      this.dropEntry(entry, true);
     }
     for (const entry of leaving) {
       if (excess > 0 || !entry.kept) {
         excess -= 1;
-        this.destroyEntry(entry, false);
+        this.dropEntry(entry, false);
         continue;
       }
       entry.kept.park(entry.view.firstNode(), entry.view.lastNode());
@@ -496,6 +493,36 @@ export class ForRenderedNode implements RenderedNode {
     }
   }
 
+  /**
+   * Releases a row that a re-render takes away. What fails to end is reported:
+   * the list finishes its update, and whoever wrote the signal goes on.
+   */
+  private dropEntry(entry: ForRenderedEntry, detached: boolean): void {
+    // Written out: a long list drops its rows without a closure for each.
+    try {
+      entry.renderEffect?.destroy();
+    } catch (error) {
+      reportCleanupError(this.context, error);
+    }
+    try {
+      entry.view.destroy(detached);
+    } catch (error) {
+      reportCleanupError(this.context, error);
+    }
+    entry.kept?.dispose();
+  }
+
+  private dropEmptyView(): void {
+    const view = this.emptyView;
+    this.emptyView = undefined;
+    try {
+      view?.destroy();
+    } catch (error) {
+      reportCleanupError(this.context, error);
+    }
+  }
+
+  /** As `dropEntry`, for the teardown of the list: what fails is thrown. */
   private destroyEntry(entry: ForRenderedEntry, detached: boolean): void {
     ɵrunCraftCleanups([
       () => entry.renderEffect?.destroy(),
