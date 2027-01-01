@@ -20,6 +20,14 @@
   back to the page before. The 20-redirection limit counts across outlets, and
   a layout admitted on the way no longer restarts it: three pages of two
   branches redirecting to one another went round without end.
+- **core: a refused page of a child outlet no longer leaves the page empty.**
+  Refused while its page was left for an address that led nowhere, before or
+  after the navigation was given up, it was never asked for again: the screen
+  stayed empty at that address instead of following the redirection or the error
+  component of its refusal. The router now goes back to it, as for a first-level
+  page. And a live guard of a page being left that fails in `onDestroy` no longer
+  throws out of the signal write or stops that return: the error goes to
+  `CraftErrorHandler`.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
