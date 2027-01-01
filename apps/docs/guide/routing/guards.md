@@ -273,6 +273,9 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   page is then created with its own.
 - An answer about an address that has been left is ignored. A nested page refused while the page
   around it is being left is taken off the screen, and nothing redirects.
+- A page being left shows nothing new in its nested outlets: not a page whose guard accepts late,
+  not a pending component, not an error screen. The error is still reported. If the visitor comes
+  back to that page, its nested routes are checked again.
 - A page left before it appeared never appears under the next address, also while that address is
   still loading its children (`loadChildren`) or computing its `redirectTo`, or when that loading
   fails. The screen keeps the page it showed; once the pending component or a blank screen has

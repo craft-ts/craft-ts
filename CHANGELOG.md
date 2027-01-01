@@ -2,6 +2,11 @@
 
 ### 🩹 Fixes
 
+- **core: a page being left no longer shows anything new.** A nested guard
+  accepting late showed its page and its title under the next address, and so
+  did a pending component. A nested guard that threw or rendered a component,
+  or a failed `loadComponent`, put an error screen there. None of them appears
+  now. The error is still reported, and a refused page still leaves the screen.
 - **core: a late refusal inside a page being left no longer moves the
   address.** The guard of a nested outlet, answering after a navigation had gone
   elsewhere, brought the address back and made that navigation answer `false`.
