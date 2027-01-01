@@ -183,8 +183,6 @@ it('counts again from zero at each navigation of the visitor', async () => {
 it.each([
   ['/f/a%20b', '/f/a%20b', 'a b'],
   ['/f/é', '/f/%C3%A9', 'é'],
-  ['//a', '/a', undefined],
-  ['///f/1', '/f/1', '1'],
 ])('follows %s to %s', async (answer, url, x) => {
   const { router, match } = start([{ path: 'go', redirectTo: () => answer }]);
 
@@ -194,6 +192,19 @@ it.each([
   expect(router.url).toBe(url);
   expect(match?.()?.params['x']).toBe(x);
   expect(reported).toEqual([]);
+});
+
+// A browser reads a host after two slashes, whatever their number.
+it.each(['//a', '///f/1'])('does not follow %s', async (answer) => {
+  const { router } = start([{ path: 'go', redirectTo: () => answer }]);
+
+  await router.navigateByUrl('/go');
+  await after(30);
+
+  expect(router.url).toBe('/go');
+  expect(reported).toHaveLength(1);
+  expect(String(reported[0])).toContain(`"/go" to "${answer}"`);
+  expect(router.getCurrentNavigation()).toBeNull();
 });
 
 it('reports once an address the history refuses', async () => {

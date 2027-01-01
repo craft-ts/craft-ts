@@ -859,9 +859,26 @@ export function ɵmatchCraftRoutes(
   location: CraftLocation,
   /** Told the addresses of `redirectTo` strings that lead back to one of them. */
   onCycle?: (chain: readonly string[]) => void,
+  /** Reads where a `redirectTo` string leads. */
+  follow?: CraftRedirectFollow,
 ): CraftMatch | null {
-  return matchFollowing(routes, location, stringRedirectTarget, onCycle);
+  return matchFollowing(
+    routes,
+    location,
+    stringRedirectTarget,
+    onCycle,
+    follow,
+  );
 }
+
+/**
+ * The path a `redirectTo` string stands for, told the address it leaves, or
+ * `null` when it leads out of the application: then there is no match.
+ */
+export type CraftRedirectFollow = (
+  target: string,
+  from: string,
+) => string | null;
 
 function stringRedirectTarget(match: CraftMatch): string | null {
   const redirectTo = match.route.redirectTo;
@@ -875,6 +892,7 @@ function matchFollowing(
   location: CraftLocation,
   redirectTargetOf: (match: CraftMatch) => string | null,
   onCycle?: (chain: readonly string[]) => void,
+  follow?: CraftRedirectFollow,
 ): CraftMatch | null {
   if (!Array.isArray(routes)) {
     return null;
@@ -907,7 +925,9 @@ function matchFollowing(
     if (!redirectUrl) {
       return match;
     }
-    current = parseUrl(resolveRedirectUrl(redirectUrl, match));
+    const path = follow ? follow(redirectUrl, key) : redirectUrl;
+    if (path === null) return null;
+    current = parseUrl(resolveRedirectUrl(path, match));
   }
 }
 
@@ -1127,8 +1147,11 @@ export function ɵmatchCraftRoutesAsync(
   routes: unknown,
   location: CraftLocation,
   runInContext: <T>(load: () => T) => T,
+  follow?: CraftRedirectFollow,
 ): Promise<CraftMatch | null> {
-  return matchLoading(routes, location, runInContext, ɵmatchCraftRoutes);
+  return matchLoading(routes, location, runInContext, (loaded, address) =>
+    ɵmatchCraftRoutes(loaded, address, undefined, follow),
+  );
 }
 
 async function matchLoading(

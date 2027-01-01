@@ -59,6 +59,27 @@
 
 ### 🩹 Fixes
 
+- **core: a guard that throws once its navigation has been replaced is no longer
+  silent.** Its answer is still ignored: the screen and the address do not move.
+  Its error now reaches `CraftErrorHandler`, once. A cancelled wait, and what
+  ends after the application is destroyed, report nothing.
+- **core: a `redirectTo` that leaves the application is reported.** For a string
+  the outlet stayed empty without a word; a function's answer was written as a
+  path (`/https://…`). The router now reads the address itself, behind a hash
+  too, and empties the outlet: `CraftErrorHandler` gets an error naming the
+  address left, the target, and asking for a path, and a server render rejects.
+  Such a target no longer matches another route, a catch-all included, nor the
+  path after `//host`. Without `//`, a target such as `data:5` stays the path of
+  a route declared under that name; a route with a parameter or `**` no longer
+  takes an `http:`, `https:`, `mailto:`, `tel:`, `data:`, `javascript:` or
+  `blob:` target. `preload()` reads a `redirectTo` string the same way, and
+  reports nothing.
+- **core: an absolute `redirectTo` of the application is followed**, string or
+  function. Its path, query and fragment are now followed, as for a guard that
+  redirects there; behind a hash, `<origin>/#/path` names the route after `#`.
+  `preload()` prepares it for a string. A server needs
+  `provideCraftPublicOrigin()` for it.
+
 - **core: one Back at a time.** Two `back()` calls before the browser had moved
   went back two pages. A `historyBack` link now also ignores every later click of
   a multi-click, when the page it reaches shows it again under the pointer.

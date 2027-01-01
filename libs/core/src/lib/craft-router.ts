@@ -79,6 +79,9 @@ import {
   ɵCRAFT_HEAD_STORE,
   type ɵCraftHeadStore,
 } from './craft-route-head-host';
+import { ɵhandleCraftError } from './craft-report-error';
+import { ɵinjectCraftPublicOrigin } from './craft-route-head';
+import { redirectFollower, redirectReader } from './craft-router-address';
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -133,6 +136,7 @@ import {
   splitPath,
   ɵnormalizePathname,
   toCraftRouterUrl,
+  type CraftRedirectFollow,
   toExternalCraftRouterUrl,
   type CraftCompiledRoute,
   type CraftLocation as RuntimeCraftLocation,
@@ -1068,6 +1072,14 @@ function provideRouterActivatedRoute(): CraftServiceProvider {
 /** The addresses published a second time, for those drawn before. */
 const PUBLISHED_AGAIN = new WeakSet<object>();
 
+/** The address a `redirectTo` is read against, from an injection context. */
+function redirectBase(): () => string | null {
+  const server = ɵinjectCraftSsrRuntime();
+  const publicOrigin = ɵinjectCraftPublicOrigin();
+  // The address, not its origin: a file or a sandbox has none.
+  return () => (server ? publicOrigin : window.location.href);
+}
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
@@ -1186,6 +1198,17 @@ function provideCraftRouterRuntime(
         leaveNavigation = release;
         return release;
       };
+      // A `redirectTo`, string or function, is read by the router before anything
+      // is matched or written.
+      const readRedirect = redirectReader(compiled, redirectBase());
+      const followRedirect = redirectFollower(readRedirect, useHashLocation);
+      // Tells why a `redirectTo` leads out of the application, and no more.
+      const reportLeft = (target: string, from: string) => {
+        const refused = readRedirect(target, from);
+        if (!(refused instanceof Error)) return;
+        ɵfailCraftRender(ssrRuntime, refused);
+        ɵhandleCraftError(errorHandler, refused);
+      };
       // The addresses a `redirectTo` function sent away from since the last one
       // that ended somewhere: a page, `''`, or a reported error. Nothing else
       // tells a redirection from a visit: a history given by the application
@@ -1216,6 +1239,7 @@ function provideCraftRouterRuntime(
         const redirected = holdNavigation(redirection);
         // After the hold above, so that the wait never looks over in between.
         leaveAddress();
+        // Whether it reached an address, or emptied the outlet.
         let moved = false;
         // A server has no page to answer with: its render fails too.
         const fail = (error: unknown) => {
@@ -1243,7 +1267,26 @@ function provideCraftRouterRuntime(
               ɵfailCraftRender(ssrRuntime, redirectUrl);
               return;
             }
-            const target = fillRedirectParams(redirectUrl, matched.params);
+            const path = followRedirect(redirectUrl, url);
+            if (path === null) {
+              redirections = [];
+              reportLeft(redirectUrl, url);
+              // As for a string: no route answers, the outlet is emptied.
+              moved = true;
+              state.navigation.current = null;
+              settle.fail();
+              commitCraftMatch(
+                match,
+                history,
+                from,
+                null,
+                titleStrategy,
+                headStore,
+              );
+              clearChildrenLoadError(environmentInjector);
+              return;
+            }
+            const target = fillRedirectParams(path, matched.params);
             if (asRead(target) === asRead(url)) {
               // `matched` differs when a `redirectTo` string led to it.
               const through =
@@ -1284,15 +1327,24 @@ function provideCraftRouterRuntime(
         hydrationRuntime?.track('route redirection', followed);
         return true;
       };
-      // No match because `redirectTo` strings loop is no unknown address: a
-      // server says so, and fails.
-      const failOnStringLoop = (address: CraftLocation) => {
-        if (!ssrRuntime) return;
-        ɵmatchCraftRoutes(compiled, address, (chain) => {
-          const loop = ɵredirectLoopError(chain);
-          ɵfailCraftRender(ssrRuntime, loop);
-          errorHandler.handleError(loop);
-        });
+      // No match because `redirectTo` strings loop, or lead out of the
+      // application, is no unknown address.
+      const failOnStringRedirect = (address: CraftLocation) => {
+        ɵmatchCraftRoutes(
+          compiled,
+          address,
+          // A server says a loop, and fails.
+          (chain) => {
+            if (!ssrRuntime) return;
+            const loop = ɵredirectLoopError(chain);
+            ɵfailCraftRender(ssrRuntime, loop);
+            errorHandler.handleError(loop);
+          },
+          (target, from) => {
+            reportLeft(target, from);
+            return followRedirect(target, from);
+          },
+        );
       };
       // The address as the match watch itself rewrote it: already matched.
       let rewritten: CraftLocation | undefined;
@@ -1309,7 +1361,12 @@ function provideCraftRouterRuntime(
         const current = ++generation;
         leaveNavigation?.();
         redirecting?.abort();
-        const syncMatch = ɵmatchCraftRoutes(compiled, nextLocation);
+        const syncMatch = ɵmatchCraftRoutes(
+          compiled,
+          nextLocation,
+          undefined,
+          followRedirect,
+        );
         const pending = findUnresolvedLoadChildrenRoute(
           compiled,
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
@@ -1321,6 +1378,7 @@ function provideCraftRouterRuntime(
               compiled,
               { ...nextLocation, pathname: nextLocation.pathname || '/' },
               (load) => runInCraftContext(environmentInjector, load),
+              followRedirect,
             ),
           ).then(
             (resolved) => {
@@ -1331,7 +1389,7 @@ function provideCraftRouterRuntime(
               }
               if (!resolved) {
                 settle.fail();
-                failOnStringLoop(nextLocation);
+                failOnStringRedirect(nextLocation);
               }
               commitCraftMatch(
                 match,
@@ -1386,7 +1444,7 @@ function provideCraftRouterRuntime(
         if (redirect(syncMatch, nextLocation, current)) return;
         if (!syncMatch) {
           settle.fail();
-          failOnStringLoop(nextLocation);
+          failOnStringRedirect(nextLocation);
         }
         const replaced = commitCraftMatch(
           match,
@@ -1453,6 +1511,11 @@ function provideCraftRouterRuntime(
         ɵinjectCraftTemporalRuntime(),
         allows,
         ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
+        // As a navigation reads a `redirectTo`, without a word when it refuses.
+        redirectFollower(
+          redirectReader(injectCraftCompiledRoutes(), redirectBase()),
+          useHashLocation,
+        ),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
@@ -1486,6 +1549,7 @@ function createNativeCraftRouter(
   temporal?: CraftTemporalRuntime,
   allows: CraftNavigationAllowed = () => true,
   settle?: ɵCraftNavigationSettle,
+  follow?: CraftRedirectFollow,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1764,8 +1828,11 @@ function createNativeCraftRouter(
           ? toUrl(input as CraftRouterInputWithOptionalQueryParams)
           : String(input);
       const next = parseUrl(toCraftRouterUrl(target, useHashLocation));
-      const match = await ɵmatchCraftRoutesAsync(compiledRoutes, next, (load) =>
-        runInCraftContext(rootInjector, load),
+      const match = await ɵmatchCraftRoutesAsync(
+        compiledRoutes,
+        next,
+        (load) => runInCraftContext(rootInjector, load),
+        follow,
       );
       // Where a `redirectTo` function leads is known by running it, which only
       // a navigation may do.
