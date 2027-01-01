@@ -3,7 +3,7 @@ import {
   CraftInjector,
   runInCraftContext,
 } from './host/craft-compat';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   CRAFT_REGISTRATION_TARGET,
   createRegisterForRegistry,
@@ -12,6 +12,10 @@ import {
   type RegisterForSignal,
 } from './craft-register-for-runtime';
 import { craftRegisterFor } from './craft-register-for';
+import { craftMethod } from './craft-method';
+import { craftService } from './craft-service';
+import { craftUse } from './craft-use';
+import { state } from './state';
 import {
   provideServiceYieldWrapper,
   runCraftGenerator,
@@ -362,5 +366,62 @@ describe('craft target registration without wrappers', () => {
     expect(onDestroy).not.toHaveBeenCalled();
     expect(() => first()).not.toThrow();
     expect(() => injector.destroy()).not.toThrow();
+  });
+});
+
+describe('craftRegisterFor with services used by state methods', () => {
+  it('keeps a service a living state still uses when another user of it is destroyed', () => {
+    const { Cart, provideCart } = craftService(
+      { name: 'Cart', providedIn: 'toProvide' },
+      function* () {
+        yield* state('total', 0, function* ({ update }) {
+          yield* craftMethod('add', () => update((value) => value + 1));
+        });
+      },
+    );
+    const { RegisterForCart, provideRegisterForCart } = craftRegisterFor(
+      'Cart',
+      Cart,
+    );
+    const page = CraftInjector.create({
+      providers: [...provideRegisterForCart(), provideCart()],
+    });
+    onTestFinished(() => page.destroy());
+    const cart = runInCraftContext(page, () => craftUse(RegisterForCart()));
+
+    // Two states, each in a scope of its own, with a method that uses the cart.
+    // The method names differ on purpose: the group tells the users of a service
+    // apart by that name.
+    const listView = CraftInjector.create({ providers: [], parent: page });
+    const list = runInCraftContext(listView, () =>
+      craftUse(
+        state('list', 0, function* () {
+          yield* craftMethod('buy', function* () {
+            const { total } = yield* Cart();
+            yield* total.add();
+          });
+        }),
+      ),
+    );
+    const detailsView = CraftInjector.create({ providers: [], parent: page });
+    const details = runInCraftContext(detailsView, () =>
+      craftUse(
+        state('details', 0, function* () {
+          yield* craftMethod('buyAgain', function* () {
+            const { total } = yield* Cart();
+            yield* total.add();
+          });
+        }),
+      ),
+    );
+    craftUse(list.buy());
+    craftUse(details.buyAgain());
+
+    listView.destroy();
+
+    // How many entries one service has is not the point: it is still there.
+    const refs = (cart() ?? []).map(({ ref }) => ref);
+    expect(refs).not.toHaveLength(0);
+    expect(craftUse(refs[0]!.total())).toBe(2);
   });
 });

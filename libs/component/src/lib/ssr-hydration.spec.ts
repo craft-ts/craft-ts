@@ -12,14 +12,23 @@ import {
   craftRoutes,
   provideCraftRouter,
   craftSignal,
+  craftStateMachine,
+  initStateMachine,
   markYieldableValue,
+  on$,
+  provideStorageService,
   query,
+  SessionStorageService,
   settled,
+  source$,
   state,
+  transitionStep,
   type CraftServiceInput,
   craftMethod,
   withA11yNavigationFocus,
+  withBackNavigation,
   withProviders,
+  withStateMachineHistory,
   withTransitionTimings,
   runInCraftContext,
 } from '@craft-ts/core';
@@ -1437,5 +1446,108 @@ describe('SSR with navigation focus', () => {
     expect(skeletons).toBe(1);
     expect(rootHtml).toContain('the page');
     expect(failures).toEqual([]);
+  });
+});
+
+describe('a transferred state named by the history of a machine', () => {
+  beforeEach(() => {
+    document.head.replaceChildren();
+    document.body.replaceChildren();
+  });
+
+  it('keeps what the browser wrote in it before the machine was created', async () => {
+    const { FilterView, provideFilterView } = craftService(
+      { name: 'filterView', providedIn: 'toProvide' },
+      function* () {
+        yield* state('filter', 'server', function* ({ set }) {
+          yield* craftMethod('to', (value: string) => set(value));
+        });
+      },
+    );
+    const { PanelView, providePanelView } = craftService(
+      { name: 'panelView', providedIn: 'toProvide' },
+      function* () {
+        const { filter } = yield* FilterView();
+        yield* craftStateMachine(
+          'panel',
+          function* () {
+            const edit$ = yield* source$('edit$');
+            return { edit$ };
+          },
+          function* (context, transit) {
+            return {
+              reading: transitionStep(function* () {
+                yield* initStateMachine(() => transit());
+              }),
+              editing: transitionStep(function* () {
+                yield* on$(context.edit$, () => transit());
+              }),
+            };
+          },
+          function* () {
+            return { reading: {}, editing: {} };
+          },
+          withStateMachineHistory({ include: [filter] }, withBackNavigation()),
+        );
+      },
+    );
+    const open = craftSignal(true);
+    const Panel = craftComponent('HistoryPanel', function* () {
+      yield* PanelView();
+      return span('panel');
+    }).pipe(withProviders(() => [providePanelView()]));
+    const app = craftComponent('HistoryPanelApp', function* () {
+      const { filter } = yield* FilterView();
+      return div([
+        p({ class: 'filter' }, filter),
+        button(
+          'type',
+          {
+            click: function* () {
+              yield* filter.to('typed');
+            },
+          },
+          'type',
+        ),
+        ifNode(
+          'panel',
+          function* () {
+            return open();
+          },
+          () => Panel({}),
+          () => span('closed'),
+        ),
+      ]);
+    }).pipe(withProviders(() => [provideFilterView()]));
+    const config = uncheckedAppConfig({
+      providers: [
+        provideCraftRootComponent(app),
+        provideStorageService(function* () {
+          return yield* SessionStorageService();
+        }),
+      ],
+    });
+
+    // The server sends the page with the panel open, the browser starts with it
+    // closed: there, its machine is created after the user has typed.
+    const rendered = await renderCraft({
+      config,
+      securityPolicy: { transfer: { mode: 'legacy' } },
+    });
+    expect(Object.values(rendered.snapshot.values)).toContain('server');
+    open.set(false);
+    document.body.innerHTML = rendered.html;
+    const host = document.querySelector<HTMLElement>('craft-root')!;
+    const hydrated = hydrateCraft({ config, host });
+    const filter = () => host.querySelector('.filter')?.textContent;
+    await expect.poll(() => host.textContent).toContain('closed');
+
+    host.querySelector('button')!.click();
+    await expect.poll(filter).toBe('typed');
+    open.set(true);
+    await expect.poll(() => host.textContent).toContain('panel');
+
+    expect(filter()).toBe('typed');
+    hydrated.destroy();
   });
 });
