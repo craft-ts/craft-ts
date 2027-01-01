@@ -3,7 +3,7 @@ import { ɵcraftRouteStep } from './craft-route-step';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
-import { ɵCRAFT_DRAWN_WRITES } from './craft-drawing';
+import { ɵCRAFT_DRAWN_WRITES, ɵcraftIsDrawing } from './craft-drawing';
 import {
   CraftErrorHandler,
   DestroyRef,
@@ -1083,7 +1083,17 @@ function provideCraftRouterRuntime(
     provideCraftLocation((() => {
       const history = injectCraftHistory();
       const location = craftSignal(history.get());
-      const stop = history.listen((next) => location.set(next));
+      const stop = history.listen((next) => {
+        // A drawing that writes the address already shown changes nothing:
+        // what reads it would be drawn again, and write it again, for ever.
+        if (
+          ɵcraftIsDrawing() &&
+          serializeLocation(next) === serializeLocation(untracked(location))
+        ) {
+          return;
+        }
+        location.set(next);
+      });
       inject(DestroyRef).onDestroy(stop);
       return location;
     }) as unknown as CraftWritableSignal<RuntimeCraftLocation>) as unknown as Provider,

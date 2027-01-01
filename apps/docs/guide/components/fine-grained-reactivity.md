@@ -284,7 +284,8 @@ draws it is replaced by the target. After 20 pages in a row that navigate while
 being drawn, with none that stays, the navigations of the next one are ignored,
 and reported once to the error handler. All the calls of one page count for one:
 a list whose rows each write their query is not a loop. Going to the address
-already shown does not count either.
+already shown does not count, and draws nothing again. Coming back 20 times to
+one address, with none that stays, is cut like 20 pages.
 
 The typed query params follow the same rule. A page that writes them while it is
 drawn is not written again for the same values, and writes that change them at

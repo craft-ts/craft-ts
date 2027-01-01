@@ -2,6 +2,12 @@
 
 ### 🩹 Fixes
 
+- **core: components that write the address already shown while drawn no longer
+  raise a reactive cycle.** Two components of one page that read `router.url`
+  and write their query key at every drawing woke each other until
+  `CraftReactiveCycleError`. Writing the address already shown while drawing
+  now wakes nothing. Writes that contradict each other are stopped by the drawn
+  navigation bound, which also counts 20 returns to one address.
 - **core: a page that writes its typed query params while drawn no longer
   freezes the tab.** A body calling `patch`, `set`, `update` or `reset` at every
   drawing wrote the address for ever. Called while drawing, a write of the same
