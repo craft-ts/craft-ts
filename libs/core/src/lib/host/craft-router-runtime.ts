@@ -18,6 +18,9 @@ export type ɵCraftRefusedLocation = CraftLocation & {
   readonly ɵreplay?: ɵCraftReplay;
 };
 
+/** The last refused move: gone once another entry is written over it. */
+type RefusedMove = { index: number; url: string; gone: boolean };
+
 export interface CraftHistory {
   get(): CraftLocation;
   getState(): unknown;
@@ -370,45 +373,44 @@ export function createBrowserHistory(
   let waiting: Array<() => void> = [];
   // Set while the Back the application asked for has not landed: the browser
   // counts a second one from there, and would go two pages back.
-  let leaving: ReturnType<typeof setTimeout> | undefined;
+  let leaving: number | undefined;
   const landed = (): void => {
-    clearTimeout(leaving);
+    win.clearTimeout(leaving);
     leaving = undefined;
   };
-  // The last refused move: its entry is gone once another is written over it.
-  let refusedMove: { index: number; url: string; gone: boolean } | undefined;
+  let refusedMove: RefusedMove | undefined;
   let replaying:
     | {
         readonly index: number;
         readonly arriving: () => void;
         readonly done: (arrived: boolean) => void;
-        readonly timer: ReturnType<typeof setTimeout>;
+        readonly timer: number;
       }
     | undefined;
   const endReplay = (arrived: boolean): void => {
     const ended = replaying;
     replaying = undefined;
-    clearTimeout(ended?.timer);
+    win.clearTimeout(ended?.timer);
     ended?.done(arrived);
   };
+  const gaveUp = Promise.resolve(false);
+  const alreadyThere = Promise.resolve(true);
   const replayOf =
-    (move: NonNullable<typeof refusedMove>): ɵCraftReplay =>
+    (move: RefusedMove): ɵCraftReplay =>
     (arriving) => {
-      if (disposed) return Promise.resolve(false);
+      if (disposed) return gaveUp;
       if (move.gone || currentIndex === undefined) return null;
       // The visitor went there in the meantime.
       if (currentIndex === move.index) {
-        return serializeLocation(current) === move.url
-          ? Promise.resolve(true)
-          : null;
+        return serializeLocation(current) === move.url ? alreadyThere : null;
       }
       endReplay(false);
-      return new Promise((done) => {
+      return new Promise<boolean>((done) => {
         const replay = {
           index: move.index,
           arriving,
           done,
-          timer: setTimeout(() => endReplay(false), TRAVERSAL_TIMEOUT_MS),
+          timer: win.setTimeout(() => endReplay(false), TRAVERSAL_TIMEOUT_MS),
         };
         replaying = replay;
         const traverse = (): void => {
@@ -574,8 +576,6 @@ export function createBrowserHistory(
     notify('browser');
   };
   win.addEventListener('popstate', onPopState);
-  // A page taken back from the back/forward cache left while waiting.
-  win.addEventListener('pageshow', landed);
   const onHashChange = (): void => {
     // Fired for the refused move itself while it is being undone.
     if (restoring !== undefined) return;
@@ -620,7 +620,7 @@ export function createBrowserHistory(
       if (leaving !== undefined || restoring !== undefined || replaying) {
         return true;
       }
-      leaving = setTimeout(landed, TRAVERSAL_TIMEOUT_MS);
+      leaving = win.setTimeout(landed, TRAVERSAL_TIMEOUT_MS);
       if (entries === 1) win.history.back();
       else win.history.go(-entries);
       return true;
@@ -638,7 +638,6 @@ export function createBrowserHistory(
       disposed = true;
       interceptors.clear();
       win.removeEventListener('popstate', onPopState);
-      win.removeEventListener('pageshow', landed);
       landed();
       endReplay(false);
       if (useHashLocation) win.removeEventListener('hashchange', onHashChange);

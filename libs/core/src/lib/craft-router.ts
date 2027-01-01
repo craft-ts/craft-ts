@@ -1611,7 +1611,7 @@ function createNativeCraftRouter(
         );
       });
       if (landed) {
-        return landed.then((arrived) => arrived && (answer?.() ?? true));
+        return (async () => (await landed) && (answer?.() ?? true))();
       }
     }
     return commitNow(url, extras);
