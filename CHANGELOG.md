@@ -12,6 +12,11 @@
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
+- **core, component: a cleanup that throws no longer leaves a navigation
+  unanswered.** The guard of a child outlet failing in `onDestroy` as its parent
+  page left stopped the render halfway. A re-render now reports such a failure
+  to `CraftErrorHandler` and completes, and so does a live guard judged again:
+  writing the signal it reads no longer throws.
 - **core: a page being left no longer shows anything new.** A nested guard
   accepting late showed its page and its title under the next address, and so
   did a pending component. A nested guard that threw or rendered a component,

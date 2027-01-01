@@ -1100,6 +1100,50 @@ describe('a guard of the page left that fails to end', () => {
   );
 });
 
+describe('a guard of a child outlet that fails to end as its parent leaves', () => {
+  it.each([
+    ['in a child outlet', {}],
+    ['in a grandchild outlet', { deep: true }],
+    ['with View Transitions', { transitions: true }],
+  ] as const)('answers, and shows the next page, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      nested: true,
+      guardEndThrows: true,
+      failingEnds: [1],
+    });
+    await app.leave('/other');
+
+    expect(app.answered).toEqual(['/other true']);
+    expect(app.screen()).toEqual(['/other', 'OTHER']);
+    const reported = vi
+      .mocked(console.error)
+      .mock.calls.map(([error]) => String(error));
+    expect(reported).toEqual(['Error: guard end failed']);
+  });
+});
+
+describe('a live guard that fails to end as it is judged again', () => {
+  it.each([
+    ['its page shown', undefined, '/login', 'LOGIN'],
+    ['its page being left', '/held', '/held', ''],
+  ] as const)(
+    'reports it, and refuses all the same, %s',
+    async (_, departure, url, shown) => {
+      const app = await mount({ failingEnds: [2] });
+      if (departure) await app.leave(departure);
+
+      expect(() => app.allowed.set(false)).not.toThrow();
+      await app.settle();
+
+      expect(app.screen()).toEqual([url, shown]);
+      expect(
+        vi.mocked(console.error).mock.calls.map(([error]) => String(error)),
+      ).toEqual(['Error: guard end failed']);
+    },
+  );
+});
+
 describe('a refused page its guard allows again', () => {
   it.each([
     ['at the top, towards a guard still waiting', {}, '/held', 'SECRET'],
@@ -1245,8 +1289,11 @@ describe('a refused page asked again once allowed, its guard failing to end', ()
         // The failure of a guard that ends while it is judged again.
       }
     };
-    await attempt(() => app.allowed.set(false));
-    await attempt(() => app.allowed.set(true));
+    // Allowed again while the refusal is still taking the page away.
+    await attempt(() => {
+      app.allowed.set(false);
+      app.allowed.set(true);
+    });
     await attempt(() => app.go('/n'));
 
     expect(app.screen()[1]).toBe(shown);
