@@ -483,7 +483,7 @@ export class CraftRouterOutletController {
     screenAwaited?: number | undefined;
   } | null = null;
   /** The page taken off that has been asked for, until something is shown. */
-  private _returning: CraftRouterOutletController['_takenOff'] = null;
+  private _returning: typeof this._takenOff = null;
   /** The scope of a page hidden before its refusal was handled: its guards still run. */
   private _hiddenScope: CraftRouteScope | null = null;
   /** The live guards whose last answer refuses their page. */
