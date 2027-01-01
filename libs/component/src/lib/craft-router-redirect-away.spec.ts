@@ -3,7 +3,10 @@ import {
   craftException,
   craftExceptionHandler,
   craftRoutes,
+  createBrowserPlatform,
+  provideCraftPlatform,
   provideCraftRouter,
+  withHashLocation,
 } from '@craft-ts/core';
 import {
   ɵCraftErrorHandler,
@@ -17,6 +20,7 @@ import { renderCraftComponent } from './testing';
 const Home = craftComponent('AwayHome', () => p('home'));
 const Next = craftComponent('AwayNext', () => p('next'));
 const Never = craftComponent('AwayNever', () => p('never'));
+const Any = craftComponent('AwayAny', () => p('wildcard'));
 
 let destroy: (() => void) | undefined;
 let unhandled: unknown[] = [];
@@ -34,7 +38,7 @@ afterEach(() => {
 });
 
 let collections = 0;
-async function mount(target: string) {
+async function mount(target: string, { hash = false } = {}) {
   const name = `awayFrom${collections++}`;
   const collection = craftRoutes(name, [
     { path: 'home', component: Home },
@@ -53,12 +57,16 @@ async function mount(target: string) {
         } as never),
       },
     },
+    { path: 'user:42', component: Next },
+    { path: '**', component: Any },
   ] as never) as unknown as Record<string, { toRoutes(): unknown[] }>;
   const reports: unknown[] = [];
   const view = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
+      ...(hash ? [provideCraftPlatform(createBrowserPlatform(window))] : []),
       ...(provideCraftRouter(
         collection[`${name}Routes`]!.toRoutes() as never,
+        ...((hash ? [withHashLocation()] : []) as never[]),
       ) as never as unknown[]),
       {
         provide: ɵCraftErrorHandler,
@@ -84,25 +92,35 @@ async function mount(target: string) {
   return { router, settle, reports };
 }
 
-const says = (target: string, why: string) =>
+const says = (target: string) =>
   expect.objectContaining({
-    message: expect.stringContaining(`"/refused" to "${target}" ${why}`),
+    message: expect.stringContaining(
+      `"/refused" to "${target}" was refused by the browser's history`,
+    ),
+    cause: expect.objectContaining({ name: 'SecurityError' }),
   });
 
+const { host } = window.location;
+
 it.each([
-  ['https://other.example/x', 'goes to another host'],
-  ['//other.example/x', 'goes to another host'],
-  ['http://', 'is not an address the router can read'],
-  ['//', 'is not an address the router can read'],
-  ['https://[', 'is not an address the router can read'],
+  'https://other.example/x',
+  '//other.example/x',
+  'http://',
+  '//',
+  'https://[',
+  `http://user@${host}/next`,
+  `http://u:p@${host}/next`,
+  '/\t/other.example/x',
+  'ht\ntp://other.example/x',
+  '\u0001https://other.example/x',
 ])(
-  'hands CraftErrorHandler, once, a guard redirecting to "%s"',
-  async (target, why) => {
+  'hands CraftErrorHandler, once, a guard redirecting to %j',
+  async (target) => {
     const { router, settle, reports } = await mount(target);
     await expect(router.navigateByUrl('/refused')).resolves.toBe(false);
     expect(await settle()).toBe('');
     expect(window.location.pathname).toBe('/refused');
-    expect(reports).toEqual([says(target, why)]);
+    expect(reports).toEqual([says(target)]);
     expect(unhandled).toEqual([]);
     await router.navigateByUrl('/next');
     expect(await settle()).toBe('next');
@@ -113,11 +131,21 @@ it('does so on the first page too', async () => {
   window.history.replaceState(null, '', '/refused');
   const { settle, reports } = await mount('https://other.example/x');
   expect(await settle()).toBe('');
-  expect(reports).toEqual([
-    says('https://other.example/x', 'goes to another host'),
-  ]);
+  expect(reports).toEqual([says('https://other.example/x')]);
   expect(unhandled).toEqual([]);
 });
+
+it.each(['//next', 'user:42', '/next'])(
+  'writes behind the hash, and follows, a redirection to %j',
+  async (target) => {
+    window.history.replaceState(null, '', '/#/home');
+    const { router, settle, reports } = await mount(target, { hash: true });
+    await expect(router.navigateByUrl('/refused')).resolves.toBe(true);
+    expect(await settle()).toBe('next');
+    expect(reports).toEqual([]);
+    expect(unhandled).toEqual([]);
+  },
+);
 
 it('follows an absolute address of the document as before', async () => {
   const { router, settle, reports } = await mount(

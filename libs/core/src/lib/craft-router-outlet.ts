@@ -248,6 +248,13 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
+/** What `pushState` throws at an address it does not write. */
+const isHistoryRefusal = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'name' in error &&
+  error.name === 'SecurityError';
+
 /**
  * An absolute `target` read against the address the application is served from,
  * `null` for one relative to it, or why the router cannot go there.
@@ -1158,14 +1165,10 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
-    const served = this.ssrRuntime
-      ? this.publicOrigin
-      : (this.document.location?.href ?? null);
-    // A document without an address gives nothing to read the target against.
-    const absolute =
-      served || this.ssrRuntime
-        ? readAbsoluteTarget(target, refused, served)
-        : null;
+    // A browser is not prejudged: its history alone knows what it accepts.
+    const absolute = this.ssrRuntime
+      ? readAbsoluteTarget(target, refused, this.publicOrigin)
+      : null;
     const broken =
       redirections.length > ɵCRAFT_MAX_REDIRECTS
         ? ɵredirectLoopError(redirections)
@@ -1188,20 +1191,31 @@ export class CraftRouterOutletController {
     this._redirectedFrom = refused;
     this._redirecting = true;
     let failed = true;
+    let unwritable: Error | null = null;
+    const from = this.router.url;
     try {
       await this.router.navigateByUrl(address, this.guardAnswer());
       failed = false;
+    } catch (error) {
+      // Only an address the history did not write: the rest is not ours.
+      if (!isHistoryRefusal(error) || this.router.url !== from) throw error;
+      unwritable = new Error(
+        `[craft router] The redirection of "${refused}" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
+        { cause: error },
+      );
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.settle.fail(this._wait);
         this.clearTarget();
         const stayed = `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`;
-        console.warn(stayed);
         // A redirection that threw says so itself.
+        if (!unwritable) console.warn(stayed);
         if (!failed) ɵfailCraftRender(this.ssrRuntime, new Error(stayed));
       }
     }
+    // Last: a handler that navigates finds the outlet free.
+    if (unwritable) ɵhandleCraftError(this.errorHandler, unwritable);
   }
 
   /**
