@@ -1594,6 +1594,9 @@ function createNativeCraftRouter(
     return { toString: () => url, __craftUrlTree: true as const };
   };
 
+  /** The move `proceed()` asked the browser for, until it answers. */
+  let moving: Promise<boolean> | null = null;
+
   // What `proceed()` does: a held Back or Forward is made again, and answers
   // like a navigation would; anything else is navigated to.
   const proceedTo = (
@@ -1618,8 +1621,10 @@ function createNativeCraftRouter(
         () => (fallback = (async () => commitNow(url, extras))()),
       );
       if (landed) {
+        moving = landed;
         return (async () => {
           const arrived = await landed;
+          if (moving === landed) moving = null;
           if (fallback) return fallback;
           return arrived && (answer?.() ?? true);
         })();
@@ -1662,6 +1667,8 @@ function createNativeCraftRouter(
       // Whatever was held was about the page the guard has just answered for.
       // Not so for a page coming back: the visitor has yet to answer.
       if (extras.ɵignoreBlockers !== 'keeps-held') gate.release();
+      // Nor may it take over from where the visitor is going.
+      else if (moving) return Promise.resolve(false);
     } else if (
       url !== serializeLocation(location()) &&
       gate.hold(url, extras)

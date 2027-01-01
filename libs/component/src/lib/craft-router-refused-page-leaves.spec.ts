@@ -879,6 +879,42 @@ describe('a page refused leaves the screen', () => {
         expect(app.view()).toBe('START');
       });
 
+      it('goes where proceed() leads when allowed while the Back is made again', async () => {
+        const app = await mount({
+          target: '/login',
+          screen: 'fails',
+          nested,
+          transitions,
+        });
+        const blocker = app.block({ when: ({ url }) => url === '/start' });
+        const entries = window.history.length;
+        window.history.back();
+        await app.settle();
+        app.allowed.set(false);
+        await app.settle();
+        await app.openScreen();
+        expect(blocker.status()).toBe('blocked');
+
+        let left: boolean | undefined;
+        void blocker.proceed().then((value) => (left = value));
+        app.allowed.set(true);
+        await app.settle();
+
+        expect({
+          left,
+          history: window.location.pathname,
+          url: app.router.url,
+          view: app.view(),
+          entries: window.history.length,
+        }).toEqual({
+          left: true,
+          history: '/start',
+          url: '/start',
+          view: 'START',
+          entries,
+        });
+      });
+
       it('stays there once the navigation held is dropped', async () => {
         const { app, blocker } = await held();
 
