@@ -248,10 +248,24 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
-/** Whether `target` is an absolute address outside `origin`, unknown included. */
-function leavesHost(target: string, origin: string | null): boolean {
-  if (!/^\s*([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(target)) return false;
-  return !origin || new URL(target, origin).origin !== origin;
+/**
+ * An absolute `target` read against the address the application is served from,
+ * `null` for one relative to it, or why the router cannot go there.
+ */
+function readAbsoluteTarget(
+  target: string,
+  refused: string | null,
+  base: string | null,
+): URL | Error | null {
+  if (!/^\s*([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(target)) return null;
+  const url = base ? new URL(target, base) : null;
+  const served = base ? new URL(base) : null;
+  if (url && url.protocol === served?.protocol && url.host === served.host) {
+    return url;
+  }
+  return new Error(
+    `[craft router] The redirection of "${refused}" to "${target}" goes to another host, and the router does not leave the application. Redirect to a path of the application, or declare the address the application is served from with provideCraftPublicOrigin().`,
+  );
 }
 
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
@@ -1132,13 +1146,14 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
+    const absolute = this.ssrRuntime
+      ? readAbsoluteTarget(target, refused, this.publicOrigin)
+      : null;
     const broken =
       redirections.length > ɵCRAFT_MAX_REDIRECTS
         ? ɵredirectLoopError(redirections)
-        : this.ssrRuntime && leavesHost(target, this.publicOrigin)
-          ? new Error(
-              `[craft router] The redirection of "${refused}" to "${target}" goes to another host, and the router does not leave the application. Redirect to a path of the application, or declare the address the application is served from with provideCraftPublicOrigin().`,
-            )
+        : absolute instanceof Error
+          ? absolute
           : null;
     if (broken) {
       ɵfailCraftRender(this.ssrRuntime, broken);
@@ -1148,11 +1163,16 @@ export class CraftRouterOutletController {
       this.clearTarget();
       return;
     }
+    // The history of a server reads a path only: a browser resolves the rest.
+    const address =
+      absolute instanceof URL
+        ? `${absolute.pathname}${absolute.search}${absolute.hash}`
+        : target;
     this._redirectedFrom = refused;
     this._redirecting = true;
     let failed = true;
     try {
-      await this.router.navigateByUrl(target, this.guardAnswer());
+      await this.router.navigateByUrl(address, this.guardAnswer());
       failed = false;
     } finally {
       this._redirecting = false;

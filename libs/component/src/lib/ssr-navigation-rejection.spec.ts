@@ -687,6 +687,11 @@ describe('renderCraft and a lazy error component that fails to load', () => {
   });
 });
 
+const Echo = craftComponent('RejectEcho', function* () {
+  const router = yield* CraftRouter();
+  return p(`at ${router.url}`);
+});
+
 describe('renderCraft and a guard that redirects to another host', () => {
   const away = (target: string) =>
     guarded(denied, {
@@ -718,14 +723,29 @@ describe('renderCraft and a guard that redirects to another host', () => {
     expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
   });
 
-  it('changes nothing for an absolute address of the public host', async () => {
-    const result = await outcome(
-      render(away('https://app.example/target'), [], '/go', {
-        providers: declared,
-      }),
-    );
+  it.each([
+    'https://app.example/echo?a=1#b',
+    '//app.example/echo?a=1#b',
+    'HTTPS://APP.example:443/echo?a=1#b',
+    '/echo?a=1#b',
+  ])(
+    'renders the page of an address of the public host: %s',
+    async (target) => {
+      const result = await outcome(
+        render(
+          [...away(target), { path: 'echo', component: Echo }],
+          [],
+          '/go',
+          {
+            providers: declared,
+          },
+        ),
+      );
 
-    expect(result).toHaveProperty('resolved');
-    expect(reports).toEqual([]);
-  });
+      expect(result).toEqual({
+        resolved: expect.stringContaining('at /echo?a=1#b'),
+      });
+      expect(reports).toEqual([]);
+    },
+  );
 });

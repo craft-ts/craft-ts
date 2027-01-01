@@ -92,9 +92,9 @@ another one that succeeds, or a query the page displays fails on its own.
 A guard cannot send the visitor to another host: the router does not leave the
 application, in the browser either, and the server answers no `302`. The error
 names the refused address and the target. An absolute address of the host
-declared with [`provideCraftPublicOrigin`](/guide/routing/head) is not
-rejected; without that declaration, the server does not know its host and
-rejects every absolute address.
+declared with [`provideCraftPublicOrigin`](/guide/routing/head) renders its
+page, as in the browser; without that declaration, the server does not know its
+host and rejects every absolute address.
 
 The error screen must be an error component. A handler that answers
 `globalError()` without one, or a root component that only reads
