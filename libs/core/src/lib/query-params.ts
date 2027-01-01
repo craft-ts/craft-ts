@@ -796,6 +796,12 @@ function createQueryParamsRef<
     navOptions?: QueryParamsNavigationOptions,
   ) => {
     const serializedParams = serialize(newState);
+    const mergedOptions = { ...defaults, ...options, ...navOptions };
+    const mode =
+      historyMode(navOptions) ??
+      historyMode(options) ??
+      defaults?.history ??
+      'replace';
     let release: (() => void) | null | undefined;
     let asked: string | undefined;
     if (ɵcraftIsDrawing()) {
@@ -805,9 +811,16 @@ function createQueryParamsRef<
       );
       // A page drawn again because of what it wrote would write it for ever.
       // The state goes back to the address until the write lands: one already
-      // on its way is not asked again.
-      if (next === now || next === drawnWrites.coming.get(ownKeys)) return;
-      asked = next;
+      // on its way is not asked again in the same way.
+      if (next === now) return;
+      asked = JSON.stringify([
+        next,
+        mergedOptions.queryParamsHandling ?? 'merge',
+        !!mergedOptions.skipLocationChange,
+        mode,
+        mergedOptions.preserveFragment !== false,
+      ]);
+      if (asked === drawnWrites.coming.get(ownKeys)) return;
       const { pathname } = history.get();
       release = drawnWrites.hold?.(`${pathname}${next}`, `${pathname}${now}`);
       if (release === null) return;
@@ -822,8 +835,6 @@ function createQueryParamsRef<
       release?.();
       throw error;
     }
-
-    const mergedOptions = { ...defaults, ...options, ...navOptions };
 
     clearTimeout(timer);
     // This write replaces what was on its way for these keys.
@@ -857,12 +868,7 @@ function createQueryParamsRef<
         history.skip(url, null);
         return;
       }
-      if (
-        (historyMode(navOptions) ??
-          historyMode(options) ??
-          defaults?.history ??
-          'replace') === 'replace'
-      ) {
+      if (mode === 'replace') {
         history.replace(url);
         return;
       }

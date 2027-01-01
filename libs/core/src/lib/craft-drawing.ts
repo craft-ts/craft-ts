@@ -42,7 +42,7 @@ export const ɵCRAFT_DRAWN_WRITES = ɵcraftAppState(
   'CraftDrawnWrites',
   (): {
     hold?: (url: string, shown: string) => (() => void) | null;
-    /** What was last asked for some keys and is written in a microtask. */
+    /** What was last asked for some keys, value and way, and is written in a microtask. */
     readonly coming: Map<string, string>;
   } => ({ coming: new Map() }),
 );

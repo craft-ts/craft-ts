@@ -6,6 +6,7 @@ import {
   craftUntilSettled,
   provideCraftRouter,
   queryParams,
+  type QueryParamsNavigationOptions,
 } from '@craft-ts/core';
 import { ɵcraftDraw, ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -327,6 +328,115 @@ describe('the wait of a typed write made by a drawing', () => {
       });
     });
     const W = craftComponent(`TypedMany${count++}`, () =>
+      div(kids.map((kid) => kid({}))),
+    );
+    const app = await open(W);
+
+    app.go('/w');
+    await app.settle();
+
+    expect(
+      [...new URL(app.router.url, 'http://craft').searchParams.keys()].length,
+    ).toBe(25);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('two drawings that write the same value in their own way', () => {
+  const ways: Record<string, QueryParamsNavigationOptions> = {
+    plain: {},
+    skip: { skipLocationChange: true },
+    preserve: { queryParamsHandling: 'preserve' },
+    whole: { queryParamsHandling: '' },
+  };
+
+  /** What the address bar shows once both have drawn. */
+  async function bar(first: string, second: string, every: boolean) {
+    const params = keyed('t');
+    const kids = [first, second].map((way) =>
+      craftComponent(`TypedWay${count++}`, function* () {
+        const ref = yield* params();
+        const value = (yield* ref())['t'];
+        if (every || value === '') {
+          yield* ref.patch({ t: 'x' }, ways[way]);
+        }
+        return p('k');
+      }),
+    );
+    const W = craftComponent(`TypedWays${count++}`, () =>
+      div(kids.map((kid) => kid({}))),
+    );
+    const app = await open(W);
+
+    app.go('/w?o=1');
+    await app.settle();
+
+    expect(app.answers['/w?o=1']).toBe(true);
+    return window.location.pathname + window.location.search;
+  }
+
+  describe.each([
+    ['once', false],
+    ['at every drawing', true],
+  ])('%s', (_, every) => {
+    it.each([
+      ['skip', 'plain', '/w?o=1&t=x'],
+      ['plain', 'skip', '/w?o=1&t=x'],
+      ['preserve', 'plain', '/w?o=1&t=x'],
+      ['plain', 'preserve', '/w?o=1&t=x'],
+      ['whole', 'plain', '/w?t=x'],
+      ['plain', 'whole', '/w?t=x'],
+    ])('writes both, %s then %s', async (first, second, address) => {
+      expect(await bar(first, second, every)).toBe(address);
+      expect(console.error).not.toHaveBeenCalled();
+    });
+  });
+
+  it('is stopped when the way changes at each drawing', async () => {
+    const params = keyed('t');
+    // Stops the test instead of freezing it if nothing bounds the writes.
+    let calls = 0;
+    const W = craftComponent(`TypedTurns${count++}`, function* () {
+      const ref = yield* params();
+      yield* ref();
+      if (calls < 300) {
+        calls++;
+        yield* ref.patch(
+          { t: 'x' },
+          {
+            queryParamsHandling: 'preserve',
+            preserveFragment: calls % 2 === 0,
+          },
+        );
+      }
+      return p('W');
+    });
+    const app = await open(W);
+
+    app.go('/w');
+    await app.settle();
+
+    expect(calls).toBeLessThan(50);
+    expect(app.answers['/w']).toBe(true);
+    expect(console.error).toHaveBeenCalledOnce();
+    expect(String(vi.mocked(console.error).mock.calls[0])).toContain(
+      'while being drawn',
+    );
+  });
+
+  it('takes one write for each of 25 keys written in their own ways', async () => {
+    const kids = Array.from({ length: 25 }, (_, index) => {
+      const params = keyed(`k${index}`);
+      return craftComponent(`TypedMixed${count++}`, function* () {
+        const ref = yield* params();
+        yield* ref.patch(
+          { [`k${index}`]: '1' },
+          index % 2 ? { history: 'push' } : {},
+        );
+        return p('k');
+      });
+    });
+    const W = craftComponent(`TypedMixedMany${count++}`, () =>
       div(kids.map((kid) => kid({}))),
     );
     const app = await open(W);
