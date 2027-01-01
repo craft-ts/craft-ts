@@ -406,12 +406,16 @@ export class CraftRouterOutletController {
    * the refusal or as the navigation that ended nowhere.
    */
   private _deadEnd: 'refused' | number | null = null;
-  /** The page on screen is refused, and awaits where its refusal sends. */
-  private _refusedOnScreen = false;
+  /**
+   * A refused page taken off the screen while its redirection is on its way:
+   * its guards and its scope stay, and may allow it again.
+   */
+  private _takenOff: {
+    readonly url: string;
+    readonly scope: CraftRouteScope | null;
+  } | null = null;
   /** The live guards whose last answer refuses their page. */
   private readonly _refusing = new Set<object>();
-  /** The page being left is refused: its guards only update `_refusing`. */
-  private _leftRefused = false;
 
   get isActivated(): boolean {
     return this._match !== null;
@@ -614,9 +618,16 @@ export class CraftRouterOutletController {
       this.returnToRefusedPage();
       return;
     }
+    const takenOff = this._takenOff;
+    if (takenOff !== null) {
+      // Still refused, the redirection that ends here is its answer.
+      if (this._refusing.size) return this.clearTarget();
+      // Allowed again since: the page is gone back to.
+      this._takenOff = null;
+      void this.router.navigateByUrl(takenOff.url, GUARD_ANSWER);
+      return;
+    }
     this._deadEnd = this._routeNavigationId ?? null;
-    // Where a refusal sends may be this dead end: the page it refused goes.
-    if (this._refusedOnScreen && this._refusing.size) return this.clearTarget();
     const displayed = this.displayedInjector();
     this._returnedTo = null;
     for (const scope of this._heldScopes) {
@@ -668,17 +679,21 @@ export class CraftRouterOutletController {
       return;
     }
 
-    const admitted = this._admission === 'admitted';
-    if (
-      this._match &&
-      (admitted || (this._refusedOnScreen && this._appeared))
-    ) {
+    if (this._match && this._admission === 'admitted') {
       // Where a refusal goes back to is a page that was admitted.
-      if (admitted) this._previousUrl = serializeLocation(this._match);
-      // The page stays on screen until the next one replaces it: still guarded,
-      // and so is a refused one, which its guards may allow again.
+      this._previousUrl = serializeLocation(this._match);
+      if (this._refusalsUnderWay && this._refusing.size) {
+        // Refused, its handler yet to answer: nothing will judge it again.
+        this.removeLeftPage();
+        this.returnOnDeadEnd();
+      } else {
+        // The page stays on screen until the next one replaces it, still
+        // guarded.
+        this._leftGuards = this._liveGuards;
+        this._liveGuards = [];
+      }
+    } else if (this._takenOff !== null) {
       this._leftGuards = this._liveGuards;
-      this._leftRefused = !admitted && this._refusing.size > 0;
       this._liveGuards = [];
     }
     this.replacePage();
@@ -1021,9 +1036,20 @@ export class CraftRouterOutletController {
       this._displayVersion++;
     }
 
+    // A live guard refuses a page on screen: it leaves now, not once what
+    // answers in its place is ready.
+    if (this._appeared && outcome.kind !== 'stay') {
+      this.clearTarget();
+      if (outcome.kind === 'redirect' && this._match) {
+        this._takenOff = {
+          url: serializeLocation(this._match),
+          scope: this._scope,
+        };
+      }
+    }
+
     switch (outcome.kind) {
       case 'redirect':
-        this._refusedOnScreen = this._appeared;
         this.publishRouteActivation(
           'failed',
           `Route redirected to ${String(outcome.target)}.`,
@@ -1041,6 +1067,7 @@ export class CraftRouterOutletController {
             ? undefined
             : this.settle.backTo(this.rank, this._previousUrl);
         if (back !== undefined && back !== this.router.url) {
+          if (this._appeared) this.clearTarget();
           void this.router.navigateByUrl(back, this.guardAnswer());
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
@@ -1256,7 +1283,7 @@ export class CraftRouterOutletController {
       this.releaseLeftScopes();
       // Before the page they guard goes: what a guard created ends first.
       this.dropLeftGuards();
-      this._refusedOnScreen = false;
+      this._takenOff = null;
       // Before rendering: a page may navigate while it is being drawn.
       if (onCommit) {
         this._appeared = true;
@@ -1633,13 +1660,12 @@ export class CraftRouterOutletController {
             this._refusing.add(self);
           } else {
             this._refusing.delete(self);
-            // Allowed again: the next refusal is a new one.
-            if (!this._refusing.size) this._leftRefused = false;
           }
           // The outlet has gone on to another page, and this one is still on
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {
-            if (this._leftRefused) return;
+            // Off the screen already: only `_refusing` follows what it says.
+            if (this._takenOff !== null) return;
             if (result.kind === 'refused' || result.kind === 'exception') {
               untracked(() => {
                 this.removeLeftPage(result);
@@ -1672,7 +1698,7 @@ export class CraftRouterOutletController {
 
   /** A live guard of the page being left refuses it: nothing else moves. */
   private removeLeftPage(
-    result:
+    result?:
       | { readonly kind: 'refused'; readonly outcome: RouteChainOutcome }
       | { readonly kind: 'exception' },
   ): void {
@@ -1686,7 +1712,7 @@ export class CraftRouterOutletController {
       this.targetComponent.set(null);
     });
     this.releaseLeftScopes();
-    if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
+    if (result?.kind === 'refused' && result.outcome.kind === 'thrownError') {
       this.publishThrownError(result.outcome.error);
     }
   }
@@ -1786,7 +1812,7 @@ export class CraftRouterOutletController {
   /** Takes off what is on screen, and leaves a swap asked for to come. */
   private clearDisplay(): void {
     this.dropLeftGuards();
-    this._refusedOnScreen = false;
+    this._takenOff = null;
     // Nothing of a page returned to is on screen any more.
     this._returnedTo = null;
     this.displayedComponent.set(null);
@@ -1812,7 +1838,11 @@ export class CraftRouterOutletController {
       this._releaseScheduled = false;
       const displayed = this.displayedInjector();
       for (const scope of [...this._heldScopes]) {
-        if (this.isShowing(scope) || this.isShownFrom(scope, displayed)) {
+        if (
+          this.isShowing(scope) ||
+          this.isShownFrom(scope, displayed) ||
+          this._takenOff?.scope === scope
+        ) {
           continue;
         }
         this._heldScopes.delete(scope);

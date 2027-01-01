@@ -63,6 +63,12 @@
   the other re-renders do: the errors go to `CraftErrorHandler`, grouped in an
   `AggregateError` when a removed row holds several, the write does not throw,
   and what a handler throws reaches `reportError`.
+- **core: a page refused by a live guard leaves the screen at once.** At the
+  first level it stayed readable while the page its refusal redirects to was
+  waited for, and, left while its handler had yet to answer, it could stay under
+  the next address, most of all with View Transitions. The outlet is now empty
+  until the redirection lands. A page its guards allow again in the meantime is
+  gone back to if a navigation then leads nowhere.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
