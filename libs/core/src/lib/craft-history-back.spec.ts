@@ -4,7 +4,11 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { ɵinjectCraftHistory } from './craft-router-tokens';
-import { createBrowserHistory } from './host/craft-router-runtime';
+import {
+  createBrowserHistory,
+  type ɵCraftRefusedLocation,
+  type ɵCraftReplay,
+} from './host/craft-router-runtime';
 import { craftSignal } from './host/craft-signal';
 
 class Page {}
@@ -106,6 +110,138 @@ describe('one Back at a time', () => {
   });
 });
 
+describe('proceed() after a held Back or Forward', () => {
+  /** On /c, between /b and /d. */
+  const between = async () => {
+    const app = setup();
+    await app.visit('/b', '/c', '/d');
+    await app.browser(-1);
+    app.dirty.set(true);
+    return { ...app, length: window.history.length };
+  };
+
+  it.each([
+    ['one Back', -1, '/b', 1],
+    ['one Forward', 1, '/d', 3],
+    ['two Back', -2, '/a', 0],
+  ])('replays %s without writing an entry', async (_, delta, reached, index) => {
+    const { router, blocker, dirty, browser, length } = await between();
+    await browser(delta);
+    expect(router.url).toBe('/c');
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+
+    expect(router.url).toBe(reached);
+    expect(window.location.pathname).toBe(reached);
+    expect(window.history.length).toBe(length);
+    expect(window.history.state).toEqual({ ɵcraftIndex: index });
+    dirty.set(false);
+    await browser(-delta);
+    expect(router.url).toBe('/c');
+  });
+
+  it('replays the Back of the application', async () => {
+    const { router, blocker, back, length } = await between();
+    back();
+    await settled();
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/b');
+    expect(window.history.length).toBe(length);
+    expect(window.history.state).toEqual({ ɵcraftIndex: 1 });
+  });
+
+  it('answers when called before the refused move is undone', async () => {
+    const { router, blocker, length } = await between();
+    const answer = new Promise<boolean>((resolve) => {
+      window.addEventListener(
+        'popstate',
+        () => resolve(blocker.proceed()),
+        { once: true },
+      );
+    });
+    window.history.back();
+
+    await expect(answer).resolves.toBe(true);
+    await settled();
+    expect(router.url).toBe('/b');
+    expect(window.location.pathname).toBe('/b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('is held again after reset()', async () => {
+    const { router, blocker, browser, length } = await between();
+    await browser(-1);
+    blocker.reset();
+    await browser(-1);
+    expect(blocker.status()).toBe('blocked');
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('waits for every blocker', async () => {
+    const { router, blocker, browser, length } = await between();
+    const other = router.block({ when: () => true });
+    await browser(-1);
+
+    await expect(blocker.proceed()).resolves.toBe(false);
+    expect(router.url).toBe('/c');
+    await expect(other.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('still reaches the held entry after the visitor moved in the history', async () => {
+    const { router, blocker, dirty, browser, length } = await between();
+    await browser(-1);
+    dirty.set(false);
+    await browser(1);
+    expect(router.url).toBe('/d');
+    dirty.set(true);
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/b');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('navigates to the held address when a new page replaced that entry', async () => {
+    const { router, blocker, dirty, browser } = await between();
+    await browser(1);
+    dirty.set(false);
+    await router.navigateByUrl('/a');
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/d');
+    expect(window.location.pathname).toBe('/d');
+  });
+
+  it('keeps a held replace a replacement, and a held navigation a new entry', async () => {
+    const { router, blocker, length } = await between();
+    await router.navigateByUrl('/a', { replaceUrl: true });
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(window.history.length).toBe(length);
+    expect(window.history.state).toEqual({ ɵcraftIndex: 2 });
+
+    await router.navigateByUrl('/b');
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(window.history.state).toEqual({ ɵcraftIndex: 3 });
+  });
+
+  it('answers false when the move never lands', async () => {
+    const { blocker, browser } = await between();
+    await browser(-1);
+    vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+
+    const answer = blocker.proceed();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(answer).resolves.toBe(false);
+  });
+});
+
 describe('an address the history refuses', () => {
   it('does not count the entry it did not write', async () => {
     const history = createBrowserHistory(window);
@@ -119,6 +255,33 @@ describe('an address the history refuses', () => {
 
     expect(history.back!()).toBe(false);
     expect(history.getState()).toBeNull();
+    history.dispose();
+  });
+});
+
+describe('hash strategy', () => {
+  it('replays a held Back without writing an entry', async () => {
+    window.history.replaceState(null, '', '/#/a');
+    const history = createBrowserHistory(window, { useHashLocation: true });
+    history.push('/b');
+    history.push('/c');
+    const length = window.history.length;
+    let replay: ɵCraftReplay | undefined;
+    const stop = history.intercept!((next: ɵCraftRefusedLocation) => {
+      replay = next.ɵreplay;
+      return false;
+    });
+
+    window.history.back();
+    await settled();
+    expect(history.get().pathname).toBe('/c');
+    await expect(replay!(() => undefined)).resolves.toBe(true);
+    await settled();
+
+    expect(history.get().pathname).toBe('/b');
+    expect(window.location.hash).toBe('#/b');
+    expect(window.history.length).toBe(length);
+    stop();
     history.dispose();
   });
 });

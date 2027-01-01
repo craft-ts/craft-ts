@@ -11,6 +11,7 @@ import {
   type YieldableReactiveValue,
 } from './reactive-read';
 import type { CraftNavigationExtras } from './craft-router-tokens';
+import type { ɵCraftReplay } from './host/craft-router-runtime';
 
 /** The attempt to leave that {@link CraftNavigationBlockerOptions.when} is asked about. */
 export interface CraftNavigationAttempt {
@@ -68,6 +69,8 @@ type Held = {
   readonly url: string;
   readonly extras: CraftNavigationExtras | undefined;
   readonly by: ReadonlySet<Entry>;
+  /** Set for a held Back or Forward: the move to make again. */
+  readonly replay: ɵCraftReplay | undefined;
 };
 
 type Entry = {
@@ -78,7 +81,11 @@ type Entry = {
 export interface CraftNavigationGate {
   block(options: CraftNavigationBlockerOptions): CraftNavigationBlocker;
   /** Whether a navigation to `url` is held (and recorded) rather than allowed. */
-  hold(url: string, extras?: CraftNavigationExtras): boolean;
+  hold(
+    url: string,
+    extras?: CraftNavigationExtras,
+    replay?: ɵCraftReplay,
+  ): boolean;
   /** Drops the held navigation, whoever holds it. */
   release(): void;
   dispose(): void;
@@ -90,7 +97,11 @@ export interface CraftNavigationGate {
  * listener (none on the server).
  */
 export function createCraftNavigationGate(
-  go: (url: string, extras?: CraftNavigationExtras) => Promise<boolean>,
+  go: (
+    url: string,
+    extras?: CraftNavigationExtras,
+    replay?: ɵCraftReplay,
+  ) => Promise<boolean>,
   win: Window | undefined,
 ): CraftNavigationGate {
   const entries = new Set<Entry>();
@@ -116,12 +127,12 @@ export function createCraftNavigationGate(
     release() {
       held.set(null);
     },
-    hold(url, extras) {
+    hold(url, extras, replay) {
       const by = new Set(
         [...entries].filter(({ options }) => asks(options, { url })),
       );
       if (by.size === 0) return false;
-      held.set({ url, extras, by });
+      held.set({ url, extras, by, replay });
       return true;
     },
     block(options) {
@@ -143,7 +154,7 @@ export function createCraftNavigationGate(
             return Promise.resolve(false);
           }
           held.set(null);
-          return go(current.url, current.extras);
+          return go(current.url, current.extras, current.replay);
         },
         reset() {
           if (mine()) held.set(null);
