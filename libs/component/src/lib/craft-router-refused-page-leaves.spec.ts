@@ -43,6 +43,7 @@ async function mount({
   target,
   screen,
   stays = false,
+  closes = false,
   transitions = false,
 }: {
   target: '/login' | '/held' | '/nowhere';
@@ -50,6 +51,8 @@ async function mount({
   screen?: 'loads' | 'fails';
   /** The handler answers `stay()`. */
   stays?: boolean;
+  /** The guard answers `false`: no handler runs. */
+  closes?: boolean;
   transitions?: boolean;
 }) {
   const allowed = signal(true);
@@ -57,6 +60,14 @@ async function mount({
   let live = 0;
   let liveAtHandler: number | undefined;
   const held = gate();
+  // The children of `/lazy` load, or fail to, when the test says so.
+  let arrive!: () => void;
+  let failToArrive!: () => void;
+  const children = new Promise<void>((resolve, reject) => {
+    arrive = resolve;
+    failToArrive = () => reject(new Error('no children'));
+  });
+  children.catch(() => undefined);
   // `/back` lets its first visit through, and makes the next one wait.
   const back = gate();
   let visits = 0;
@@ -70,6 +81,18 @@ async function mount({
     { path: 'start', component: page('START') },
     { path: 'login', component: page('LOGIN') },
     { path: 'x', component: page('PLAIN') },
+    {
+      path: 'lazy',
+      loadChildren: () =>
+        children.then(
+          () =>
+            (
+              craftRoutes(`${name}lazy`, [
+                { path: 'child', component: page('LAZY') },
+              ]) as unknown as Record<string, never>
+            )[`${name}lazyRoutes`]!,
+        ),
+    },
     // A redirection that reaches no address: the navigation leads nowhere.
     { path: 'gone', redirectTo: () => '' },
     {
@@ -94,7 +117,8 @@ async function mount({
       canActivate: function* () {
         live++;
         inject(DestroyRef).onDestroy(() => live--);
-        return allowed() ? true : craftException({ _tag: 'Denied' as const });
+        if (allowed()) return true;
+        return closes ? false : craftException({ _tag: 'Denied' as const });
       },
       handleExceptions: {
         Denied: craftExceptionHandler(function* ({
@@ -163,6 +187,15 @@ async function mount({
   return {
     allowed,
     held,
+    back,
+    arrive: async () => {
+      arrive();
+      await settle();
+    },
+    failToArrive: async () => {
+      failToArrive();
+      await settle();
+    },
     openScreen,
     router,
     settle,
@@ -358,6 +391,191 @@ describe('a page refused leaves the screen', () => {
 
           expect(app.view()).not.toContain('SECRET');
           if (screen === 'loads') expect(app.view()).toBe('ERROR');
+        },
+      );
+    },
+  );
+
+  const answers = {
+    false: { target: '/login', closes: true },
+    'stay()': { target: '/login', stays: true },
+    'a redirection': { target: '/held' },
+    'an error screen': { target: '/login', screen: 'fails' },
+  } as const;
+
+  // The answer of the refusal is still awaited when the visitor navigates:
+  // the page before for `false` and `stay()`, the target of the redirection,
+  // or the error screen.
+  const refusedThenAsked = async (answer: keyof typeof answers) => {
+    const app = await mount(answers[answer]);
+    app.allowed.set(true);
+    await app.go('/back');
+    await app.go('/n');
+    app.allowed.set(false);
+    await app.settle();
+    expect(app.view()).toBe('');
+    return app;
+  };
+
+  describe.each(Object.keys(answers) as (keyof typeof answers)[])(
+    'refused with %s, the visitor asking for another page',
+    (answer) => {
+      it.each(['before', 'during', 'after'] as const)(
+        'goes there when allowed %s the navigation, which succeeds',
+        async (when) => {
+          const app = await refusedThenAsked(answer);
+          if (when === 'before') app.allowed.set(true);
+          let answered: boolean | undefined;
+          void app.router
+            .navigateByUrl('/lazy/child')
+            .then((value) => (answered = value));
+          await app.settle();
+          if (when === 'during') app.allowed.set(true);
+          await app.settle();
+          await app.arrive();
+          if (when === 'after') app.allowed.set(true);
+          await app.openScreen();
+
+          expect(app.router.url).toBe('/lazy/child');
+          expect(app.view()).toBe('LAZY');
+          expect(answered).toBe(true);
+        },
+      );
+
+      it.each(['before', 'during', 'after'] as const)(
+        'waits for it when allowed %s the answer of the refusal',
+        async (when) => {
+          const app = await refusedThenAsked(answer);
+          if (when === 'before') app.allowed.set(true);
+          await app.go('/lazy/child');
+          if (when === 'during') app.allowed.set(true);
+          await app.settle();
+          await app.openScreen();
+          app.held.open();
+          app.back.open();
+          await app.settle();
+          if (when === 'after') app.allowed.set(true);
+          await app.settle();
+
+          expect(app.router.url).toBe('/lazy/child');
+          expect(app.view()).not.toContain('SECRET');
+        },
+      );
+
+      it.each(['before', 'during', 'after'] as const)(
+        'comes back when allowed %s the navigation, which leads nowhere',
+        async (when) => {
+          const app = await refusedThenAsked(answer);
+          if (when === 'before') app.allowed.set(true);
+          await app.go('/lazy/child');
+          if (when === 'during') app.allowed.set(true);
+          await app.settle();
+          await app.failToArrive();
+          if (when === 'after') app.allowed.set(true);
+          await app.openScreen();
+
+          expect(app.router.url).toBe('/n');
+          expect(app.view()).toBe('SECRET');
+        },
+      );
+    },
+  );
+
+  describe.each([false, true])(
+    'for a screen that fails while the visitor is on the way (view transitions: %s)',
+    (transitions) => {
+      // A page whose guard waits, and one whose routes are still loading.
+      describe.each([
+        ['/held', 'HELD'],
+        ['/lazy/child', 'LAZY'],
+      ])('to %s', (destination, text) => {
+        it.each(['screen first', 'guard first'] as const)(
+          'leaves the visitor where they go (%s)',
+          async (order) => {
+            const app = await mount({
+              target: '/login',
+              screen: 'fails',
+              transitions,
+            });
+            app.allowed.set(false);
+            await app.settle();
+            let answered: boolean | undefined;
+            void app.router
+              .navigateByUrl(destination)
+              .then((value) => (answered = value));
+            await app.settle();
+            if (order === 'screen first') await app.openScreen();
+            app.allowed.set(true);
+            await app.settle();
+            if (order === 'guard first') await app.openScreen();
+            app.held.open();
+            await app.arrive();
+
+            expect(app.router.url).toBe(destination);
+            expect(app.view()).toBe(text);
+            expect(answered).toBe(true);
+          },
+        );
+      });
+    },
+  );
+
+  describe.each([false, true])(
+    'refused, the page before still awaited (view transitions: %s)',
+    (transitions) => {
+      it.each(['false', 'stay()'] as const)(
+        'comes back after %s when allowed and then led nowhere',
+        async (answer) => {
+          const app = await mount({ ...answers[answer], transitions });
+          app.allowed.set(true);
+          await app.go('/back');
+          await app.go('/n');
+
+          app.allowed.set(false);
+          await app.settle();
+          app.allowed.set(true);
+          await app.settle();
+          await app.go('/gone');
+          app.back.open();
+          await app.settle();
+
+          expect(app.router.url).toBe('/n');
+          expect(app.view()).toBe('SECRET');
+        },
+      );
+
+      it.each(['false', 'stay()'] as const)(
+        'comes back after %s when a dead end is asked before the page is there',
+        async (answer) => {
+          const app = await mount({ ...answers[answer], transitions });
+          app.allowed.set(true);
+          await app.go('/x');
+          await app.go('/n');
+
+          app.allowed.set(false);
+          app.allowed.set(true);
+          void app.router.navigateByUrl('/gone');
+          await app.settle();
+
+          expect(app.view()).not.toBe('');
+        },
+      );
+
+      it.each(['false', 'stay()'] as const)(
+        'stays off after %s, still refused, led nowhere',
+        async (answer) => {
+          const app = await mount({ ...answers[answer], transitions });
+          app.allowed.set(true);
+          await app.go('/back');
+          await app.go('/n');
+
+          app.allowed.set(false);
+          await app.settle();
+          await app.go('/gone');
+          app.back.open();
+          await app.settle();
+
+          expect(app.view()).not.toContain('SECRET');
         },
       );
     },

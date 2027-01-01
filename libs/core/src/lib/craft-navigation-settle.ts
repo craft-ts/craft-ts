@@ -72,13 +72,15 @@ function createCraftNavigationSettle() {
     wait?.resolve(value);
   };
   const idle = () => !waiting && handled === location?.();
+  /** What is to be done once nothing is on the way any more. */
+  const atRest = new Set<() => void>();
   /**
    * A microtask later: a redirection, or a refusal that goes back, holds nothing
    * for an instant between two addresses.
    */
   const check = () => {
     const row = redirected.size + redirections.length + returns.length;
-    if ((!pending && !inARow && !row) || scheduled) return;
+    if ((!pending && !inARow && !row && !atRest.size) || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
@@ -86,6 +88,12 @@ function createCraftNavigationSettle() {
       inARow = 0;
       newRow();
       if (pending) close(pending.value && !pending.abandoned);
+      for (const then of atRest) {
+        // One that navigates leaves the others to the next rest.
+        if (!idle()) break;
+        atRest.delete(then);
+        then();
+      }
     });
   };
 
@@ -96,6 +104,11 @@ function createCraftNavigationSettle() {
     redirections,
     returns: returns as readonly string[],
     newRow,
+    /** Calls `then`, once, when nothing is on the way any more. */
+    atRest(then: () => void): void {
+      atRest.add(then);
+      check();
+    },
     admit(url: string): void {
       admitted = [...admitted.filter((other) => other !== url), url].slice(
         -ɵCRAFT_MAX_REDIRECTS,

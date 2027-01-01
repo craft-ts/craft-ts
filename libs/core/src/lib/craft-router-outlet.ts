@@ -476,8 +476,11 @@ export class CraftRouterOutletController {
     readonly url: string;
     readonly scope: CraftRouteScope | null;
     readonly redirected: boolean;
-    /** The error screen did not load: nothing else is coming. */
-    screenFailed?: true;
+    /**
+     * The navigation during which its error screen was asked for, until it is
+     * there or has failed. A later navigation leaves the screen behind.
+     */
+    screenAwaited?: number | undefined;
   } | null = null;
   /** The scope of a page hidden before its refusal was handled: its guards still run. */
   private _hiddenScope: CraftRouteScope | null = null;
@@ -586,6 +589,9 @@ export class CraftRouterOutletController {
       },
       () => this.dropLeftGuards(),
       () => {
+        this._takenOff = null;
+      },
+      () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
         watch?.destroy();
@@ -686,7 +692,7 @@ export class CraftRouterOutletController {
     }
     // Allowed again since it was taken off: the page is gone back to.
     if (this._takenOff !== null && !this._refusing.size) {
-      this.returnToTakenOffPage();
+      this.judgeTakenOffPage();
       return;
     }
     if (this._deadEnd === 'refused') {
@@ -694,8 +700,11 @@ export class CraftRouterOutletController {
       return;
     }
     this._deadEnd = this._routeNavigationId ?? null;
-    // Still refused, the redirection that ends here is its answer.
-    if (this._takenOff?.redirected) return this.clearTarget();
+    // Still refused, the redirection that ends here is its answer: not a
+    // navigation asked for since.
+    if (this._takenOff?.redirected && this._redirectedFrom !== null) {
+      return this.clearTarget();
+    }
     const displayed = this.displayedInjector();
     this._returnedTo = null;
     for (const scope of this._heldScopes) {
@@ -1106,14 +1115,7 @@ export class CraftRouterOutletController {
     // A live guard refuses a page on screen: it leaves now, not once what
     // answers in its place is ready.
     if (this._appeared && outcome.kind !== 'stay') {
-      this.clearTarget();
-      if (this._match) {
-        this._takenOff = {
-          url: serializeLocation(this._match),
-          scope: this._scope,
-          redirected: outcome.kind === 'redirect',
-        };
-      }
+      this.takeOff(outcome.kind === 'redirect');
     }
 
     switch (outcome.kind) {
@@ -1135,11 +1137,11 @@ export class CraftRouterOutletController {
             ? undefined
             : this.settle.backTo(this.rank, this._previousUrl);
         if (back !== undefined && back !== this.router.url) {
-          if (this._appeared) this.clearTarget();
+          if (this._appeared) this.takeOff();
           void this.router.navigateByUrl(back, this.guardAnswer());
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
-          this.clearTarget();
+          this.takeOff();
         }
         return;
       }
@@ -1177,6 +1179,16 @@ export class CraftRouterOutletController {
           { cause: outcome.error },
         );
         return;
+    }
+  }
+
+  /** Empties the outlet of a page refused. One that was on screen may come back. */
+  private takeOff(redirected = false): void {
+    const url =
+      this._appeared && this._match ? serializeLocation(this._match) : null;
+    this.clearTarget();
+    if (url !== null) {
+      this._takenOff = { url, scope: this._scope, redirected };
     }
   }
 
@@ -1626,6 +1638,8 @@ export class CraftRouterOutletController {
     };
     if (reportedOnly()) return;
     const navId = this._navId;
+    const takenOff = this._takenOff;
+    if (takenOff) takenOff.screenAwaited = this._routeNavigationId;
     let resolved: CraftRouteTargetInput | null;
     try {
       const resolving = resolveComponentInput(input);
@@ -1644,6 +1658,9 @@ export class CraftRouterOutletController {
     } catch (error) {
       // A screen that does not load is said even when no longer wanted.
       ɵhandleCraftError(this.errorHandler, error);
+      // No screen is coming: the page it was to replace may be due back.
+      if (takenOff) takenOff.screenAwaited = undefined;
+      this.judgeTakenOffPage();
       if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
@@ -1652,11 +1669,6 @@ export class CraftRouterOutletController {
         'failed',
         error instanceof Error ? error.message : String(error),
       );
-      // The page it was to replace comes back if allowed, now or later.
-      if (this._takenOff !== null) {
-        if (this._refusing.size) this._takenOff.screenFailed = true;
-        else this.returnToTakenOffPage();
-      }
       return;
     }
     // Left while the component was loading.
@@ -1798,6 +1810,11 @@ export class CraftRouterOutletController {
           } else {
             this._refusing.delete(self);
           }
+          // Allowed again since it was taken off: the page may be due back.
+          if (this._takenOff !== null && !this._refusing.size) {
+            this.judgeTakenOffPage();
+            return undefined;
+          }
           // The outlet has gone on to another page, and this one is still on
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {
@@ -1813,10 +1830,6 @@ export class CraftRouterOutletController {
                 this.returnOnDeadEnd();
               });
             }
-            return undefined;
-          }
-          if (this._takenOff?.screenFailed && !this._refusing.size) {
-            untracked(() => this.returnToTakenOffPage());
             return undefined;
           }
           if (this._frozen) return undefined;
@@ -1891,13 +1904,34 @@ export class CraftRouterOutletController {
     this._leftGuards = [...this._leftGuards, ...this._liveGuards.splice(0)];
   }
 
-  /** The page taken off is allowed again: it is asked for anew. */
-  private returnToTakenOffPage(): void {
+  /**
+   * To call when what keeps a page taken off from coming back may be over. It
+   * is judged once nothing is on the way: where the visitor goes comes first.
+   */
+  private judgeTakenOffPage(): void {
+    this.settle.atRest(this.returnToTakenOffPage);
+  }
+
+  /**
+   * Asks anew for the page taken off, if its guards allow it, nothing has taken
+   * its place and nothing is on the way. Only `judgeTakenOffPage` calls it.
+   */
+  private readonly returnToTakenOffPage = (): void => {
     const takenOff = this._takenOff;
-    if (takenOff === null) return;
+    if (
+      takenOff === null ||
+      this._refusing.size ||
+      (takenOff.screenAwaited !== undefined &&
+        takenOff.screenAwaited === this._routeNavigationId) ||
+      // The outlet, or the page that holds it, is on its way out.
+      this._pendingDeactivation ||
+      this.isInLeftPage()
+    ) {
+      return;
+    }
     this._takenOff = null;
     void this.router.navigateByUrl(takenOff.url, GUARD_ANSWER);
-  }
+  };
 
   /** Ends the live guards of the page being left: it goes off the screen. */
   private dropLeftGuards(): void {
