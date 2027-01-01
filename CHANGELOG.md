@@ -2,6 +2,25 @@
 
 ### ⚠️ Breaking Changes
 
+- **core: `proceed()` after a held Back or Forward moves in the history.** It
+  pushed the held page as a new entry, so that Back then returned to the page
+  just left. It now makes the refused move again: same direction, same distance,
+  no new entry, and the router address changes once the browser is there, so
+  await the promise before reading it. A held link or `navigate` is unchanged.
+
+  ```ts
+  // Before: the address had changed as soon as proceed() returned.
+  leave.proceed();
+  router.url;
+
+  // After
+  await leave.proceed();
+  router.url;
+  ```
+
+- **core: the first history entry is numbered.** `history.state` is
+  `{ ɵcraftIndex: 0 }` once the router has started, where it was `null`.
+
 - **core, component: `renderCraft` rejects when a navigation breaks.** A
   `redirectTo`, a guard, a `holdUntil` or a `loadComponent` that failed, a
   redirection loop and a craft exception nothing handles resolved with an empty
@@ -38,6 +57,14 @@
   the navigation without waiting for it: `void router.navigateByUrl(url)`.
 
 ### 🩹 Fixes
+
+- **core: one Back at a time.** A double click on a `historyBack` link, or two
+  calls before the browser had moved, went back two pages.
+- **core: `historyBack` after an anchor** took its fallback although a page was
+  behind. It returns to the previous page, over the anchors.
+- **core: an address the history refuses** (another origin, a state that cannot
+  be cloned, too many writes) no longer counts as an entry: `historyBack` could
+  then leave the application.
 
 - **core: refusals that send to one another now end.** A guard redirecting to a
   page that refused with `false` or `stay()` was gone back to, refused and

@@ -120,21 +120,24 @@ describe('proceed() after a held Back or Forward', () => {
     ['one Back', -1, '/b', 1],
     ['one Forward', 1, '/d', 3],
     ['two Back', -2, '/a', 0],
-  ])('replays %s without writing an entry', async (_, delta, reached, index) => {
-    const { router, blocker, dirty, browser, length } = await between();
-    await browser(delta);
-    expect(router.url).toBe('/c');
+  ])(
+    'replays %s without writing an entry',
+    async (_, delta, reached, index) => {
+      const { router, blocker, dirty, browser, length } = await between();
+      await browser(delta);
+      expect(router.url).toBe('/c');
 
-    await expect(blocker.proceed()).resolves.toBe(true);
+      await expect(blocker.proceed()).resolves.toBe(true);
 
-    expect(router.url).toBe(reached);
-    expect(window.location.pathname).toBe(reached);
-    expect(window.history.length).toBe(length);
-    expect(window.history.state).toEqual({ ɵcraftIndex: index });
-    dirty.set(false);
-    await browser(-delta);
-    expect(router.url).toBe('/c');
-  });
+      expect(router.url).toBe(reached);
+      expect(window.location.pathname).toBe(reached);
+      expect(window.history.length).toBe(length);
+      expect(window.history.state).toEqual({ ɵcraftIndex: index });
+      dirty.set(false);
+      await browser(-delta);
+      expect(router.url).toBe('/c');
+    },
+  );
 
   it('replays the Back of the application', async () => {
     const { router, blocker, back, length } = await between();
@@ -150,11 +153,9 @@ describe('proceed() after a held Back or Forward', () => {
   it('answers when called before the refused move is undone', async () => {
     const { router, blocker, length } = await between();
     const answer = new Promise<boolean>((resolve) => {
-      window.addEventListener(
-        'popstate',
-        () => resolve(blocker.proceed()),
-        { once: true },
-      );
+      window.addEventListener('popstate', () => resolve(blocker.proceed()), {
+        once: true,
+      });
     });
     window.history.back();
 
@@ -319,7 +320,9 @@ describe('hash strategy', () => {
     const stop = history.intercept!((next) => {
       replay = () =>
         (
-          next as { ɵreplay?: (arriving: () => void) => Promise<boolean> | null }
+          next as {
+            ɵreplay?: (arriving: () => void) => Promise<boolean> | null;
+          }
         ).ɵreplay!(() => undefined);
       return false;
     });

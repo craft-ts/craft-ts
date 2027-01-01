@@ -94,6 +94,12 @@ have links too: the table of the route answers them with those of the page.
 link carries the address of `fallback`, for a middle click or a crawler, and goes
 there when the page was opened directly.
 
+- **One page at a time.** Until the browser has moved, a second click or call
+  goes no further. The Back button of the browser is not concerned: pressed
+  twice, it goes back two entries.
+- **Anchors are crossed.** After following `#anchor` links on a page, it returns
+  to the page before, not to the same page at another anchor.
+
 ### Read a service
 
 An answer may be a generator and read any service available to its route: a
