@@ -549,7 +549,9 @@ describe('a CraftErrorHandler that throws during a server render', () => {
       broken,
     ],
   ])('rejects with the original error: %s', async (_, routes, thrown) => {
-    const written = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const written = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
 
     const result = await outcome(
       render(routes(), [], '/go', { handlerThrows: true }),
