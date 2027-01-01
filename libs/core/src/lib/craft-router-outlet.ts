@@ -1214,6 +1214,8 @@ export class CraftRouterOutletController {
     this._redirecting = true;
     let failed = true;
     let unwritable: Error | null = null;
+    // What a server fails with, its address having stayed: a browser only warns.
+    let stuck: Error | null = null;
     const from = this.router.url;
     try {
       await this.router.navigateByUrl(address, this.guardAnswer());
@@ -1233,11 +1235,15 @@ export class CraftRouterOutletController {
         const stayed = `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`;
         // A redirection that threw says so itself.
         if (!unwritable) console.warn(stayed);
-        if (!failed) ɵfailCraftRender(this.ssrRuntime, new Error(stayed));
+        if (!failed && this.ssrRuntime) {
+          stuck = new Error(stayed);
+          ɵfailCraftRender(this.ssrRuntime, stuck);
+        }
       }
     }
     // Last: a handler that navigates finds the outlet free.
-    if (unwritable) ɵhandleCraftError(this.errorHandler, unwritable);
+    const said = unwritable ?? stuck;
+    if (said) ɵhandleCraftError(this.errorHandler, said);
   }
 
   /**

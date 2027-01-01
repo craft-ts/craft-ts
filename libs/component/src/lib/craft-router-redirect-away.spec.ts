@@ -13,7 +13,7 @@ import {
   ɵCraftErrorHandler,
   ɵinjectCraftRouterRuntime,
 } from '@craft-ts/core/internal';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { craftComponent, CraftRouterOutlet, p } from '../index';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
@@ -195,4 +195,14 @@ it('follows an absolute address of the document as before', async () => {
   expect(await settle()).toBe('next');
   expect(window.location.href).toBe(`${window.location.origin}/next?a=1#b`);
   expect(reports).toEqual([]);
+});
+
+it('only warns of a guard redirecting to its own address', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const { router, settle, reports } = await mount('/refused');
+  await expect(router.navigateByUrl('/refused')).resolves.toBe(false);
+  expect(await settle()).toBe('');
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not leave'));
+  expect(reports).toEqual([]);
+  warn.mockRestore();
 });

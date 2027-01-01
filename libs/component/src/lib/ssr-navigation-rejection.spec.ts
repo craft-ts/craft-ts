@@ -222,7 +222,7 @@ const REJECTS: [string, () => unknown[], unknown, number][] = [
         handleExceptions: answers(({ redirectUrl }) => redirectUrl('/go')),
       }),
     expect.any(Error),
-    0,
+    1,
   ],
   [
     'craft exception nothing handles',
