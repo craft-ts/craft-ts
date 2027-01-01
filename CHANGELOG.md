@@ -66,6 +66,10 @@
   address of the host declared with `provideCraftPublicOrigin()` now renders its
   page, as in the browser; without that declaration, every absolute address is
   rejected.
+- **core: a guard that redirects to another host is heard in the browser.** It
+  was an unhandled promise rejection, as was an address nothing reads. The
+  browser now hands `CraftErrorHandler`, once, the error the server rejects
+  with; the address and the outlet stay as before.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.

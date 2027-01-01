@@ -1158,9 +1158,14 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
-    const absolute = this.ssrRuntime
-      ? readAbsoluteTarget(target, refused, this.publicOrigin)
-      : null;
+    const served = this.ssrRuntime
+      ? this.publicOrigin
+      : (this.document.location?.href ?? null);
+    // A document without an address gives nothing to read the target against.
+    const absolute =
+      served || this.ssrRuntime
+        ? readAbsoluteTarget(target, refused, served)
+        : null;
     const broken =
       redirections.length > ɵCRAFT_MAX_REDIRECTS
         ? ɵredirectLoopError(redirections)
@@ -1177,7 +1182,7 @@ export class CraftRouterOutletController {
     }
     // The history of a server reads a path only: a browser resolves the rest.
     const address =
-      absolute instanceof URL
+      this.ssrRuntime && absolute instanceof URL
         ? `${absolute.pathname}${absolute.search}${absolute.hash}`
         : target;
     this._redirectedFrom = refused;

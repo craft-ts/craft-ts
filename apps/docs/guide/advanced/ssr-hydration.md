@@ -90,8 +90,9 @@ redirects to a page, no route matches the address, a navigation is replaced by
 another one that succeeds, or a query the page displays fails on its own.
 
 A guard cannot send the visitor to another host: the router does not leave the
-application, in the browser either, and the server answers no `302`. The error
-names the refused address and the target. An absolute address of the host
+application, and the server answers no `302`. The browser hands the same error
+to `CraftErrorHandler` and leaves the outlet empty. The error names the refused
+address and the target. An absolute address of the host
 declared with [`provideCraftPublicOrigin`](/guide/routing/head) renders its
 page, as in the browser; without that declaration, the server does not know its
 host and rejects every absolute address. An address nothing reads, such as
