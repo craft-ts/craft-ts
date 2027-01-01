@@ -747,8 +747,7 @@ export class CraftRouterOutletController {
       this._previousUrl = serializeLocation(this._match);
       // The page stays on screen until the next one replaces it, still
       // guarded.
-      this._leftGuards = this._liveGuards;
-      this._liveGuards = [];
+      this.setGuardsAside();
       if (this._refusalsUnderWay && this._refusing.size) {
         // Refused, its handler yet to answer: nothing will judge it again. It
         // goes now; its guards end as usual, once that handler has run.
@@ -757,8 +756,7 @@ export class CraftRouterOutletController {
         this.returnOnDeadEnd();
       }
     } else if (this._takenOff !== null) {
-      this._leftGuards = this._liveGuards;
-      this._liveGuards = [];
+      this.setGuardsAside();
     }
     this.replacePage();
     // The page left stays on screen for now: its head stays as it is.
@@ -1858,6 +1856,14 @@ export class CraftRouterOutletController {
   private returnToRefusedPage(): void {
     this._deadEnd = null;
     void this.router.navigateByUrl(this._previousUrl, GUARD_ANSWER);
+  }
+
+  /**
+   * The live guards of a page left stay until the screen is taken over. They
+   * pile up: several activations can come before that, and each set must end.
+   */
+  private setGuardsAside(): void {
+    this._leftGuards.push(...this._liveGuards.splice(0));
   }
 
   /** Ends the live guards of the page being left: it goes off the screen. */

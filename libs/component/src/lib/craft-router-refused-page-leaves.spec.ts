@@ -150,4 +150,25 @@ describe('a page refused leaves the screen', () => {
       expect(app.view()).not.toContain('SECRET');
     },
   );
+
+  it.each([false, true])(
+    'and comes back once allowed, after a navigation made while the redirection waited (view transitions: %s)',
+    async (transitions) => {
+      const app = await mount({ target: '/held', transitions });
+
+      app.allowed.set(false);
+      await app.settle();
+      await app.go('/x');
+      app.allowed.set(true);
+      await app.go('/n');
+      expect(app.view()).toBe('SECRET');
+      app.allowed.set(false);
+      await app.settle();
+      app.allowed.set(true);
+      await app.settle();
+      await app.go('/gone');
+
+      expect(app.view()).toBe('SECRET');
+    },
+  );
 });
