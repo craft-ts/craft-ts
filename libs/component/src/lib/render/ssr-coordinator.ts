@@ -13,7 +13,8 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     { readonly source: string; readonly timer?: ReturnType<typeof setTimeout> }
   >();
   private readonly listeners = new Set<() => void>();
-  private failure: unknown;
+  /** Boxed: `undefined` may be what was thrown. */
+  private failure: { readonly error: unknown } | undefined;
   private readonly decideResource:
     | ((source: string, mode: SsrMode) => void)
     | undefined;
@@ -42,7 +43,9 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     const timer =
       timeoutMs !== undefined
         ? setTimeout(() => {
-            this.failure ??= new CraftSsrTimeoutError(timeoutMs, [source]);
+            this.failure ??= {
+              error: new CraftSsrTimeoutError(timeoutMs, [source]),
+            };
             this.resume(token);
           }, timeoutMs)
         : undefined;
@@ -63,7 +66,7 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     Promise.resolve(work).then(
       () => this.resume(token),
       (error) => {
-        this.failure ??= error;
+        this.failure ??= { error };
         this.resume(token);
       },
     );
@@ -102,10 +105,10 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
   }
 
   private throwFailure(): void {
-    if (this.failure === undefined) return;
-    const failure = this.failure;
+    if (!this.failure) return;
+    const { error } = this.failure;
     this.failure = undefined;
-    throw failure;
+    throw error;
   }
 
   private nextChange(timeoutMs: number, signal?: AbortSignal): Promise<void> {

@@ -85,7 +85,7 @@ describe('SSR route redirection', () => {
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
 
-    await renderCraft({ config, url: '/go' });
+    await expect(renderCraft({ config, url: '/go' })).rejects.toBe(down);
 
     expect(logged.mock.calls).toEqual([[down]]);
     logged.mockRestore();

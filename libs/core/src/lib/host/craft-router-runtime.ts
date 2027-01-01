@@ -638,8 +638,10 @@ export function matchCraftRoutes(
 export function ɵmatchCraftRoutes(
   routes: unknown,
   location: CraftLocation,
+  /** Told the addresses of `redirectTo` strings that lead back to one of them. */
+  onCycle?: (chain: readonly string[]) => void,
 ): CraftMatch | null {
-  return matchFollowing(routes, location, stringRedirectTarget);
+  return matchFollowing(routes, location, stringRedirectTarget, onCycle);
 }
 
 function stringRedirectTarget(match: CraftMatch): string | null {
@@ -653,6 +655,7 @@ function matchFollowing(
   routes: unknown,
   location: CraftLocation,
   redirectTargetOf: (match: CraftMatch) => string | null,
+  onCycle?: (chain: readonly string[]) => void,
 ): CraftMatch | null {
   if (!Array.isArray(routes)) {
     return null;
@@ -667,6 +670,7 @@ function matchFollowing(
   for (;;) {
     const key = serializeLocation(current);
     if (seen.has(key)) {
+      onCycle?.([...seen, key]);
       return null;
     }
     seen.add(key);

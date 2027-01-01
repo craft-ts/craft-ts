@@ -1,5 +1,30 @@
 ## Unreleased
 
+### ⚠️ Breaking Changes
+
+- **core, component: `renderCraft` rejects when a navigation breaks.** A
+  `redirectTo`, a guard, a `holdUntil` or a `loadComponent` that failed, a
+  redirection loop and a craft exception nothing handles resolved with an empty
+  page, so a server answered 200 with nothing. The render now rejects with the
+  original error. An application that displays an error component, redirects to
+  a page or refuses with `false` or `stay()` is not concerned, and neither is the
+  browser.
+
+  ```ts
+  // Before: `html` holds an empty outlet.
+  const { html } = await renderCraft({ config, url });
+
+  // After: the render rejects.
+  try {
+    const { html } = await renderCraft({ config, url });
+  } catch (error) {
+    // Answer 500.
+  }
+  ```
+
+  A failed source read by a guard is also reported once to `CraftErrorHandler`
+  during a server render, instead of twice.
+
 ### 🩹 Fixes
 
 - **core: refusals that send to one another now end.** A guard redirecting to a

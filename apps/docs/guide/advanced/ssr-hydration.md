@@ -53,6 +53,47 @@ The title, description, canonical link and JSON-LD of the matched routes are not
 part of `html`: write `rendered.headHtml` inside `<head>`, and
 `rendered.htmlLang` on `<html>`. See [Head per route](/guide/routing/head).
 
+## When the render fails
+
+`renderCraft` rejects when the navigation to `url` breaks, with the error that
+broke it. Answer with a 500:
+
+```ts
+try {
+  const rendered = await renderCraft({ config: appConfig, url });
+  return new Response(documentOf(rendered), {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+} catch (error) {
+  console.error(error);
+  return new Response('Internal Server Error', { status: 500 });
+}
+```
+
+It rejects when:
+
+- a `redirectTo` throws, raises a craft exception, loops, returns to its own
+  address or reads a failed source;
+- a `canMatch`, `canActivate` or `holdUntil` throws or reads a failed source, or
+  the redirection it asks for fails, loops or stays on the refused address;
+- a craft exception reaches no handler, or its handler throws;
+- `loadComponent`, `loadChildren` or the page throws.
+
+It resolves when the application answers: an error component is displayed (the
+route's `errorComponent`, the one given to `withErrorComponent()`, or the one a
+handler renders), a guard answers `false`, a handler answers `stay()` or
+redirects to a page, no route matches the address, a navigation is replaced by
+another one that succeeds, or a query the page displays fails on its own.
+
+The error screen must be an error component. A handler that answers
+`globalError()` without one, or a root component that only reads
+`CraftGlobalError`, leaves the render with no page, and it rejects.
+
+Failures are still reported to `CraftErrorHandler` as before. The result is
+returned whole, so nothing has been sent when the render fails. This also holds
+for a refused [form without JavaScript](/guide/app/forms-without-javascript),
+rendered again with `renderCraft`: its server function did not run.
+
 ## Per-request state
 
 One Node process renders many requests, often at the same time. Everything a
