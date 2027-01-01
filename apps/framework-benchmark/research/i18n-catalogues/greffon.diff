@@ -1,0 +1,1097 @@
+diff --git a/libs/i18n/README.md b/libs/i18n/README.md
+index 253dea9d4..c507c89ca 100644
+--- a/libs/i18n/README.md
++++ b/libs/i18n/README.md
+@@ -11,7 +11,39 @@ npm install @craft-ts/core @craft-ts/i18n
+ 
+ - `@craft-ts/i18n` — catalogues, tokens and the runtime;
+ - `@craft-ts/i18n/testing` — catalogue validation, pseudo-locales and edge
+-  values to test layouts with the longest text each locale produces.
++  values to test layouts with the longest text each locale produces;
++- `@craft-ts/i18n/vite` — the build plugin for large catalogues.
++
++## Large catalogues
++
++In V8, the time to evaluate tagged templates grows with the square of their
++number in one bundled script, whatever the number of modules or locales the
++script holds. The plugin rewrites `` msg`Hello ${name}!` `` into
++`msg(["Hello ", "!"], name)` at build time, which gives the same message.
++
++```ts
++// vite.config.ts
++import { craftI18n } from '@craft-ts/i18n/vite';
++import { defineConfig } from 'vite';
++
++export default defineConfig({
++  plugins: [craftI18n()],
++});
++```
++
++Catalogues and types do not change. The dev server and the tests keep the source
++as it is written. A web worker needs the plugin in `worker.plugins` too.
++
++Only a plain name bound by `import { msg } from '@craft-ts/i18n'` (renamed or
++not) is rewritten. Anything else stays as written, without a warning:
++
++- `msg` re-exported by a module of the application;
++- `import * as i18n`, then `` i18n.msg`…` ``;
++- every template of a name which the module also declares elsewhere (a
++  parameter, a variable…);
++- a template with an escape sequence only a tag may receive, such as `\u` alone;
++- a whole module which holds a backslash right before a literal U+FFFD
++  character: the parser of Vite gets it wrong.
+ 
+ Documentation: [Internationalisation](https://craft-ts.github.io/craft/guide/i18n/).
+ 
+diff --git a/libs/i18n/package.json b/libs/i18n/package.json
+index 0461d80b5..1ed42c91a 100644
+--- a/libs/i18n/package.json
++++ b/libs/i18n/package.json
+@@ -32,6 +32,10 @@
+     "./testing": {
+       "types": "./src/testing.d.ts",
+       "default": "./src/testing.js"
++    },
++    "./vite": {
++      "types": "./src/plugin/vite.d.ts",
++      "default": "./src/plugin/vite.js"
+     }
+   },
+   "engines": {
+@@ -41,7 +45,13 @@
+     "access": "public"
+   },
+   "peerDependencies": {
+-    "@craft-ts/core": "^0.26.0"
++    "@craft-ts/core": "^0.26.0",
++    "vite": "^8.2.2"
++  },
++  "peerDependenciesMeta": {
++    "vite": {
++      "optional": true
++    }
+   },
+   "sideEffects": false
+ }
+diff --git a/libs/i18n/tsconfig.lib.json b/libs/i18n/tsconfig.lib.json
+index f8dc74186..f2e9cbe91 100644
+--- a/libs/i18n/tsconfig.lib.json
++++ b/libs/i18n/tsconfig.lib.json
+@@ -5,7 +5,7 @@
+     "declaration": true,
+     "declarationMap": true,
+     "inlineSources": true,
+-    "types": []
++    "types": ["node"]
+   },
+   "include": ["src/**/*.ts"],
+   "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts", "vitest.config.ts"],
+diff --git a/libs/i18n/vitest.config.ts b/libs/i18n/vitest.config.ts
+index d61c45508..37b3979b7 100644
+--- a/libs/i18n/vitest.config.ts
++++ b/libs/i18n/vitest.config.ts
+@@ -1,6 +1,11 @@
+ /// <reference types="vitest" />
+ import { fileURLToPath } from 'node:url';
+ import { defineConfig } from 'vitest/config';
++import { rewriteMessages } from './src/plugin/rewrite.ts';
++
++/** Inside this package, `msg` is imported by path. */
++const isI18n = (specifier: string): boolean =>
++  /^\.{1,2}\/(?:lib\/)?(?:i18n|index)(?:\.ts)?$/.test(specifier);
+ 
+ export default defineConfig({
+   root: import.meta.dirname,
+@@ -13,9 +18,26 @@ export default defineConfig({
+     },
+   },
+   test: {
+-    name: 'craft-ts-i18n',
+     globals: true,
+     environment: 'node',
+     include: ['src/**/*.spec.ts'],
++    projects: [
++      { extends: true, test: { name: 'craft-ts-i18n' } },
++      {
++        // The same specs, their catalogues written the way the build writes them.
++        extends: true,
++        plugins: [
++          {
++            name: 'rewrite-messages',
++            enforce: 'pre',
++            transform: (code, id) =>
++              id.endsWith('.ts')
++                ? rewriteMessages(code, id, isI18n)
++                : undefined,
++          },
++        ],
++        test: { name: 'craft-ts-i18n-rewritten' },
++      },
++    ],
+   },
+ });
+diff --git a/libs/i18n/src/plugin/rewrite.spec.ts b/libs/i18n/src/plugin/rewrite.spec.ts
+new file mode 100644
+index 000000000..98842a9d9
+--- /dev/null
++++ b/libs/i18n/src/plugin/rewrite.spec.ts
+@@ -0,0 +1,447 @@
++/*
++ * Every source below is a quoted string: the specs of this package are also run
++ * through the rewrite itself, which must not touch them.
++ */
++import * as nodeModule from 'node:module';
++import { SourceMap } from 'node:module';
++import { isDeepStrictEqual } from 'node:util';
++import { describe, expect, it } from 'vitest';
++import { msg } from '../lib/i18n';
++import { rewriteMessages } from './rewrite.ts';
++
++const IMPORT = "import { msg } from '@craft-ts/i18n';\n";
++
++/** The module below the import, as rewritten; `undefined` when left alone. */
++const rewritten = (
++  body: string,
++  { head = IMPORT, file = '/app/catalog.ts' } = {},
++): string | undefined =>
++  rewriteMessages(head + body, file)?.code.slice(head.length);
++
++describe('rewriteMessages: what it writes', () => {
++  it.each([
++    ['a text alone', 'msg`Hello`', 'msg(["Hello"])'],
++    ['an empty template', 'msg``', 'msg([""])'],
++    ['tokens', 'msg`a ${t} b ${u}`', 'msg(["a ", " b ", ""], t, u)'],
++    ['a sequence, as one token', 'msg`${a, b}`', 'msg(["", ""], (a, b))'],
++    [
++      'comments around a token',
++      'msg`${/* } */ t /* ` */}`',
++      'msg(["", ""], /* } */ t /* ` */)',
++    ],
++    [
++      'a line comment and its line feed',
++      'msg`${t // }\n}`',
++      'msg(["", ""], t // }\n)',
++    ],
++    [
++      'nested templates',
++      'msg`a ${f(msg`b ${msg`c`}`)} d`',
++      'msg(["a ", " d"], f(msg(["b ", ""], msg(["c"]))))',
++    ],
++    ['type arguments', 'msg<[A]>`x ${a}`', 'msg<[A]>(["x ", ""], a)'],
++    ['a cast inside a token', 'msg`${t as any}!`', 'msg(["", "!"], t as any)'],
++    ['a member of the message', 'msg`a`.parts', 'msg(["a"]).parts'],
++    ['a line feed before the template', 'msg\n`a`', 'msg\n(["a"])'],
++    [
++      'a heritage clause',
++      'class A extends msg`a` {}',
++      'class A extends msg(["a"]) {}',
++    ],
++  ])('%s', (_, source, expected) => {
++    expect(rewritten(source)).toBe(expected);
++  });
++
++  it('writes the line separators as escapes', () => {
++    expect(rewritten('msg`a\u2028b\u2029c`')).toBe(
++      'msg(["a\\u2028b\\u2029c"])',
++    );
++  });
++
++  it('tells a constructed template from its neighbours', () => {
++    expect(
++      rewritten(
++        'new msg`a`; msg`b`; new (f(msg`c`).K)(msg`d`); new K(new msg`e`, msg`f`); msg`g`',
++      ),
++    ).toBe(
++      'new msg`a`; msg(["b"]); new (f(msg`c`).K)(msg(["d"])); new K(new msg`e`, msg(["f"])); msg(["g"])',
++    );
++  });
++
++  it('follows a renamed import', () => {
++    const head = "import { msg as $m } from '@craft-ts/i18n';\n";
++
++    expect(rewritten('$m`a`; msg`b`', { head })).toBe('$m(["a"]); msg`b`');
++  });
++
++  it.each([
++    [
++      '/app/catalog.tsx',
++      'const a = <p>{msg`a`}</p>;',
++      'const a = <p>{msg(["a"])}</p>;',
++    ],
++    [
++      '/app/catalog.jsx',
++      'const a = <p>{msg`a ${1}`}</p>;',
++      'const a = <p>{msg(["a ", ""], 1)}</p>;',
++    ],
++    [
++      '/app/catalog.js',
++      'const a = msg`a ${1} b`;',
++      'const a = msg(["a ", " b"], 1);',
++    ],
++    [
++      '/app/catalog.mts',
++      'const a: unknown = msg`a`;',
++      'const a: unknown = msg(["a"]);',
++    ],
++  ])('rewrites %s', (file, source, expected) => {
++    expect(rewritten(source, { file })).toBe(expected);
++  });
++});
++
++describe('rewriteMessages: what it leaves as written', () => {
++  it.each([
++    ['a type import', "import type { msg } from '@craft-ts/i18n';\nmsg`a`"],
++    ['a type specifier', "import { type msg } from '@craft-ts/i18n';\nmsg`a`"],
++    ['another package', "import { msg } from 'elsewhere';\nmsg`a`"],
++    ['a re-export of the application', "import { msg } from './msg';\nmsg`a`"],
++    ['a local msg without import', 'const msg = String.raw;\nmsg`a`'],
++    ['another tag', IMPORT + 'css`a`'],
++    [
++      'a namespace import',
++      "import * as i18n from '@craft-ts/i18n';\ni18n.msg`a`",
++    ],
++    ['a parenthesised tag', IMPORT + '(msg)`a`'],
++    ['a non-null tag', IMPORT + 'msg!`a`'],
++    ['a constructed template', IMPORT + 'new msg`a`'],
++    ['an invalid escape', IMPORT + 'msg`\\u`'],
++    ['a syntax error', IMPORT + 'msg`a` const'],
++    // The parser of Vite gets these wrong: it does not see the module.
++    [
++      'a backslash before U+FFFD, which changes a text',
++      IMPORT + 'msg`\\ud8ca\\\uFFFD0041`',
++    ],
++    [
++      'a backslash before U+FFFD, which crashes the parser',
++      IMPORT + 'msg`\\ud8ca\\\uFFFD`',
++    ],
++    [
++      'a backslash before U+FFFD in another string',
++      IMPORT + "const s = '\\ud8ca\\\uFFFD';\nmsg`a`",
++    ],
++  ])('%s', (_, source) => {
++    expect(rewriteMessages(source, '/app/catalog.ts')).toBeUndefined();
++  });
++
++  it('keeps an invalid escape, and rewrites the valid template inside it', () => {
++    expect(rewritten('msg`\\x4 ${msg`ok`} \\1`')).toBe(
++      'msg`\\x4 ${msg(["ok"])} \\1`',
++    );
++  });
++
++  // The same name declared anywhere in the module: no scope is resolved.
++  it.each([
++    'const msg = 1;',
++    'let { msg } = o;',
++    'let { a: msg } = o;',
++    'let [, msg = 1] = o;',
++    'let [...msg] = o;',
++    'let { ...msg } = o;',
++    'for (const msg of o);',
++    'function msg() {}',
++    'const f = function msg() {};',
++    'function f(msg) {}',
++    'function f(msg = 1) {}',
++    'function f(...msg) {}',
++    'const f = (msg) => 1;',
++    'const o = { f(msg) {} };',
++    'class A { constructor(private msg: string) {} }',
++    'class msg {}',
++    'const A = class msg {};',
++    'class A { static { const msg = 1; } }',
++    'try {} catch (msg) {}',
++    'try {} catch ({ msg }) {}',
++    'enum msg {}',
++    'enum E { msg = 1 }',
++    "enum E { 'msg' = 1 }",
++    'enum E { [`msg`] = 1 }',
++    'namespace msg {}',
++    'namespace msg.inner {}',
++    'namespace outer.msg {}',
++    'import msg = require("x");',
++  ])('a module which also has %s', (declaration) => {
++    expect(
++      rewriteMessages(
++        IMPORT + declaration + '\nexport const a = msg`a`;',
++        '/app/catalog.ts',
++      ),
++    ).toBeUndefined();
++  });
++
++  it('still rewrites the other name it was imported under', () => {
++    const head = "import { msg, msg as m } from '@craft-ts/i18n';\n";
++
++    expect(rewritten('function f(msg) {}\nmsg`a`; m`b`', { head })).toBe(
++      'function f(msg) {}\nmsg`a`; m(["b"])',
++    );
++  });
++
++  it('is not disturbed by a name in a function type', () => {
++    expect(rewritten('let f: (msg: string) => void; msg`a`')).toBe(
++      'let f: (msg: string) => void; msg(["a"])',
++    );
++  });
++});
++
++// In Node since 22.13, not yet in the types this workspace installs.
++const { stripTypeScriptTypes } = nodeModule as unknown as {
++  stripTypeScriptTypes(code: string): string;
++};
++
++/**
++ * Evaluates a module whose only import is `msg`, under any local name, and
++ * gives what it exports as `r`.
++ */
++function evaluate(code: string): unknown {
++  const body = stripTypeScriptTypes(code)
++    .replace(
++      /^import \{ msg(?: as (\S+))? \} from '@craft-ts\/i18n';/,
++      (_, local = 'msg') => `const ${local} = __msg;`,
++    )
++    .replace('\nexport const r = ', '\nreturn ');
++  return new Function('__msg', body)(msg);
++}
++
++describe('rewriteMessages: the text of a template', () => {
++  it.each([
++    ['CRLF', 'a\r\nb'],
++    ['a carriage return', 'a\rb'],
++    ['a line continuation', 'a\\\nb\\\r\nc'],
++    ['a null escape', 'a\\0b'],
++    ['a raw null', 'a\0b'],
++    ['hexadecimal escapes', '\\x41\\u0041\\u{1F600}'],
++    ['lone surrogates', '\\uD800 \\uDE00'],
++    ['a replacement character', '\uFFFD \\uFFFD \uFFFDd800 \\uD800'],
++    ['line separators', 'a\u2028b\u2029c'],
++    [
++      'an escaped replacement character after a backslash',
++      '\\ud8ca\\\\\\uFFFD0041 \\x5c\\uFFFD',
++    ],
++    ['a byte order mark', 'a\uFEFFb'],
++    ['quotes and delimiters', '"\' \\` \\${ $ $$ { } </script>'],
++  ])('is the one the tag receives: %s', (_, text) => {
++    const source =
++      IMPORT + 'export const r = [msg`' + text + '`, msg`${1}' + text + '`];';
++    const result = rewriteMessages(source, '/t.ts');
++
++    expect(result).toBeDefined();
++    expect(evaluate(result?.code ?? '')).toStrictEqual(evaluate(source));
++  });
++});
++
++describe('rewriteMessages: source map', () => {
++  /** Where the word at `needle` in the output comes from, as the text there. */
++  function originOf(source: string, needle: string, length = needle.length) {
++    const result = rewriteMessages(source, '/app/catalog.ts');
++    if (!result) throw new Error('nothing rewritten');
++    const map = new SourceMap({ ...result.map, file: '', sourceRoot: '' });
++    const lines = result.code.split('\n');
++    const line = lines.findIndex((text) => text.includes(needle));
++    const entry = map.findEntry(line, lines[line].indexOf(needle));
++    if (!('originalLine' in entry)) throw new Error('not mapped');
++    return source
++      .split('\n')
++      [
++        entry.originalLine
++      ].slice(entry.originalColumn, entry.originalColumn + length);
++  }
++
++  const SOURCE =
++    IMPORT +
++    'const before = 1;\nconst a = msg`one\ntwo ${token} three`, after = 2;\nlast();';
++
++  it.each(['before', 'token', 'after', 'last'])('maps %s', (word) => {
++    expect(originOf(SOURCE, word)).toBe(word);
++  });
++
++  it('maps several templates written on one line', () => {
++    const source = IMPORT + 'f(msg`a`, one, msg`b ${two} c`, msg`d`, three);';
++
++    for (const word of ['one', 'two', 'three'])
++      expect(originOf(source, word)).toBe(word);
++  });
++
++  it('maps a file written with CRLF', () => {
++    const source = SOURCE.replaceAll('\n', '\r\n');
++
++    expect(originOf(source, 'token')).toBe('token');
++    expect(originOf(source, 'last')).toBe('last');
++  });
++
++  it('maps a file which starts with a byte order mark', () => {
++    expect(originOf('\uFEFF' + SOURCE, 'before')).toBe('before');
++    expect(originOf('\uFEFF' + SOURCE, 'token')).toBe('token');
++  });
++
++  it('keeps the source it comes from', () => {
++    expect(rewriteMessages(SOURCE, '/app/catalog.ts')?.map).toMatchObject({
++      sources: ['/app/catalog.ts'],
++      sourcesContent: [SOURCE],
++    });
++  });
++});
++
++/** A seeded generator (mulberry32): the same modules at every run. */
++function generator(seed: number) {
++  let state = seed;
++  const random = (): number => {
++    state = (state + 0x6d2b79f5) | 0;
++    let t = Math.imul(state ^ (state >>> 15), 1 | state);
++    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++  };
++  const pick = <T>(list: readonly T[]): T =>
++    list[Math.floor(random() * list.length)];
++  const some = <T>(max: number, make: () => T): T[] =>
++    Array.from({ length: Math.floor(random() * (max + 1)) }, make);
++
++  const PIECES = [
++    'a',
++    'é',
++    '😀',
++    ' ',
++    '\n',
++    '\r\n',
++    '\r',
++    '\\\n',
++    '\\\r\n',
++    '\u2028',
++    '\u2029',
++    '\\n',
++    '\\t',
++    '\\\\',
++    '\\`',
++    '\\${',
++    '$',
++    '$$',
++    '{',
++    '}',
++    '\\0',
++    '\\x41',
++    '\\u0041',
++    '\\u{1F600}',
++    '\\uD83D',
++    '\\uDE00',
++    '\\uD800',
++    '\uFFFD',
++    '\\uFFFD',
++    '\\x5c',
++    '\\u005c',
++    '"',
++    "'",
++    '\\"',
++    '//',
++    '/*',
++    '*/',
++    '</script>',
++    '<!--',
++    'msg',
++    '\\a',
++    '\0',
++    '\t',
++    '[',
++    '])',
++    '\uFEFF',
++    '\\v',
++  ];
++  // Only a tag may receive these: the template is left as written.
++  const INVALID = ['\\u', '\\x4', '\\u{110000}', '\\1', '\\08'];
++
++  // The parser gets this wrong after a lone surrogate: the module is left whole.
++  const MISLEADING = '\\\uFFFD';
++
++  let name = 'msg';
++  const text = (valid = false): string => {
++    const pieces = some(5, () => {
++      if (random() < 0.001) return MISLEADING;
++      return !valid && random() < 0.02 ? pick(INVALID) : pick(PIECES);
++    });
++    // A `$` before a `{` would open a token.
++    return pieces
++      .map((piece, index) =>
++        /^\$+$/.test(piece) &&
++        (index + 1 === pieces.length || /^[{$]/.test(pieces[index + 1]))
++          ? piece + '.'
++          : piece,
++      )
++      .join('');
++  };
++  const template = (depth: number): string =>
++    `${name}${pick(['', '', '', ' ', '/*c*/', '\n', '<any>'])}\`${text()}` +
++    some(
++      3,
++      () =>
++        `\${${pick(['', ' ', '\n', '/* } */', ' // `\n'])}${token(depth + 1)}` +
++        `${pick(['', ' ', ' // }\n'])}}${text()}`,
++    ).join('') +
++    '`';
++  const token = (depth: number): string => {
++    const simple = (): string =>
++      pick(['t1', 't2', 'undefined', 'null', '0', "'s'"]);
++    if (depth > 3) return simple();
++    return pick([
++      simple,
++      simple,
++      simple,
++      () => `${simple()}, ${simple()}`,
++      () => `id(${template(depth)})`,
++      () => `(() => ${template(depth)})()`,
++      () => 't1 as any',
++      () => 't1!',
++      () => `\`x\${${simple()}}\``,
++      () => `{ k: ${template(depth)} }.k`,
++      () => `t1 ? ${template(depth)} : t2`,
++      () => `id([${template(depth)}, ...[${simple()}]])`,
++      () => `trace(${simple()})`,
++      () => `tag\`${text(true)}\``,
++    ])();
++  };
++
++  return (): string => {
++    name = pick(['msg', 'msg', 'm', '$msg', 'мsg']);
++    const local = name === 'msg' ? '' : ` as ${name}`;
++    const templates = Array.from({ length: 20 }, () => template(0));
++    return (
++      `import { msg${local} } from '@craft-ts/i18n';${pick(['\n', '\r\n'])}` +
++      "const journal = []; const t1 = { name: 't1' }, t2 = { name: 't2' };\n" +
++      'const id = (x) => x; const trace = (x) => (journal.push(x), x);\n' +
++      'const tag = (s, ...v) => [...s, ...s.raw, ...v];\n' +
++      `export const r = [${templates.join(',\n')}, journal];\n`
++    );
++  };
++}
++
++describe('rewriteMessages: random modules', () => {
++  it('gives the same messages, in the same order of evaluation', () => {
++    const next = generator(1);
++    const differences: string[] = [];
++    let rewrittenModules = 0;
++    let misleadingModules = 0;
++
++    for (let index = 0; index < 200; index += 1) {
++      const source = next();
++      const result = rewriteMessages(source, '/t.ts');
++      if (result) rewrittenModules += 1;
++      if (source.includes('\\\uFFFD')) misleadingModules += 1;
++      if (
++        !isDeepStrictEqual(evaluate(result?.code ?? source), evaluate(source))
++      )
++        differences.push(source);
++    }
++
++    expect(differences).toEqual([]);
++    expect(misleadingModules).toBeGreaterThan(0);
++    expect(rewrittenModules).toBe(200 - misleadingModules);
++  });
++});
+diff --git a/libs/i18n/src/plugin/rewrite.ts b/libs/i18n/src/plugin/rewrite.ts
+new file mode 100644
+index 000000000..5a8550ca8
+--- /dev/null
++++ b/libs/i18n/src/plugin/rewrite.ts
+@@ -0,0 +1,308 @@
++/**
++ * Rewrites the catalogue templates of a module, `` msg`Hello ${name}!` ``, into
++ * the plain call `msg(["Hello ", "!"], name)`.
++ *
++ * V8 looks a tagged template up in a list kept per script, so a bundle pays the
++ * square of the number of templates it evaluates. An array literal is built in
++ * place. `msg` only reads the strings by index, so both forms give the same
++ * message.
++ *
++ * Whatever is not plainly a `msg` template of this package stays untouched.
++ */
++import { type ESTree, parseSync, Visitor } from 'vite';
++
++/** Replaces `[start, end)` of the source. Edits never overlap. */
++interface Edit {
++  readonly start: number;
++  readonly end: number;
++  readonly text: string;
++}
++
++export interface RewriteMap {
++  readonly version: 3;
++  readonly sources: string[];
++  readonly sourcesContent: string[];
++  readonly names: string[];
++  readonly mappings: string;
++}
++
++export interface RewriteResult {
++  readonly code: string;
++  readonly map: RewriteMap;
++}
++
++/** The names a declaration introduces. */
++function* namesOf(pattern: ESTree.Node | null): Generator<string> {
++  switch (pattern?.type) {
++    case 'Identifier':
++      yield pattern.name;
++      return;
++    case 'AssignmentPattern':
++      yield* namesOf(pattern.left);
++      return;
++    case 'RestElement':
++      yield* namesOf(pattern.argument);
++      return;
++    case 'TSParameterProperty':
++      yield* namesOf(pattern.parameter);
++      return;
++    case 'ArrayPattern':
++      for (const element of pattern.elements) yield* namesOf(element);
++      return;
++    case 'ObjectPattern':
++      for (const property of pattern.properties)
++        yield* namesOf(
++          property.type === 'RestElement' ? property : property.value,
++        );
++  }
++}
++
++/**
++ * @param file path of the module, without a query: its extension tells the syntax.
++ * @param isI18n whether an import specifier designates this package.
++ */
++export function rewriteMessages(
++  code: string,
++  file: string,
++  isI18n: (specifier: string) => boolean = (specifier) =>
++    specifier === '@craft-ts/i18n',
++): RewriteResult | undefined {
++  // A backslash before a literal U+FFFD misleads the parser of Vite once a lone
++  // surrogate precedes it: wrong cooked text, an exception, or a crash of the
++  // process. It must not see it.
++  if (code.includes('\\\uFFFD')) return undefined;
++  // The same tree for every syntax: where a template element starts and ends
++  // depends on it.
++  const { program, errors } = parseSync(file, code, { astType: 'ts' });
++  // The build reports the syntax error itself.
++  if (errors.length) return undefined;
++
++  const tags = new Set<string>();
++  for (const statement of program.body) {
++    if (
++      statement.type !== 'ImportDeclaration' ||
++      statement.importKind === 'type' ||
++      !isI18n(statement.source.value)
++    )
++      continue;
++    for (const specifier of statement.specifiers) {
++      if (
++        specifier.type === 'ImportSpecifier' &&
++        specifier.importKind !== 'type' &&
++        (specifier.imported.type === 'Literal'
++          ? specifier.imported.value
++          : specifier.imported.name) === 'msg'
++      )
++        tags.add(specifier.local.name);
++    }
++  }
++  if (!tags.size) return undefined;
++
++  const templates: ESTree.TaggedTemplateExpression[] = [];
++  const constructed: { readonly start: number; readonly end: number }[] = [];
++  const declare = (pattern: ESTree.Node | null): void => {
++    // Declared again somewhere in the module: which one a template reads is a
++    // question of scope, so none of them is rewritten.
++    for (const name of namesOf(pattern)) tags.delete(name);
++  };
++  const callable = (
++    node: ESTree.Function | ESTree.ArrowFunctionExpression,
++  ): void => {
++    declare(node.id);
++    for (const parameter of node.params) declare(parameter);
++  };
++  new Visitor({
++    TaggedTemplateExpression: (node) => void templates.push(node),
++    // `` new msg`…` `` constructs what the tag returns, `new msg([…])` does not.
++    NewExpression: (node) => void constructed.push(node.callee),
++    VariableDeclarator: (node) => declare(node.id),
++    FunctionDeclaration: callable,
++    FunctionExpression: callable,
++    ArrowFunctionExpression: callable,
++    ClassDeclaration: (node) => declare(node.id),
++    ClassExpression: (node) => declare(node.id),
++    CatchClause: (node) => declare(node.param),
++    TSEnumDeclaration: (node) => declare(node.id),
++    // A member is in scope in the initializers that follow it, quoted or not.
++    TSEnumMember: ({ id }) => {
++      if (id.type === 'Identifier') declare(id);
++      else if (id.type === 'Literal') tags.delete(id.value);
++      // `` [`msg`] `` names the member too.
++      else if (!id.expressions.length)
++        tags.delete(id.quasis[0].value.cooked ?? '');
++    },
++    // `namespace msg.a`, `namespace a.msg`: every part of the name is declared.
++    TSModuleDeclaration: ({ id }) => {
++      let name: ESTree.Node = id;
++      while (name.type === 'TSQualifiedName') {
++        declare(name.right);
++        name = name.left;
++      }
++      declare(name);
++    },
++    TSImportEqualsDeclaration: (node) => declare(node.id),
++  }).visit(program);
++
++  // One pass over both, in source order: a template lies in a callee when one
++  // which starts before it ends after it.
++  constructed.sort((left, right) => left.start - right.start);
++  let next = 0;
++  let calleeEnd = 0;
++  const edits = templates
++    .sort((left, right) => left.start - right.start)
++    .flatMap(({ tag, quasi, start, end }) => {
++      for (; constructed[next]?.start <= start; next += 1)
++        calleeEnd = Math.max(calleeEnd, constructed[next].end);
++      if (tag.type !== 'Identifier' || !tags.has(tag.name) || end <= calleeEnd)
++        return [];
++      return callEdits(quasi, code);
++    });
++  if (!edits.length) return undefined;
++  return apply(
++    code,
++    file,
++    edits.sort((left, right) => left.start - right.start),
++  );
++}
++
++/**
++ * A string literal which holds no line break: `JSON.stringify` writes U+2028 and
++ * U+2029 as they are, and they would move every line after them.
++ */
++function literal(text: string): string {
++  return JSON.stringify(text).replace(
++    /[\u2028\u2029]/g,
++    (separator) => `\\u${separator.charCodeAt(0).toString(16)}`,
++  );
++}
++
++/** The edits that turn one template into the arguments of a call. */
++function callEdits(
++  { quasis, expressions, start, end }: ESTree.TemplateLiteral,
++  code: string,
++): Edit[] {
++  const strings: string[] = [];
++  for (const { value } of quasis) {
++    // An escape only a tag may receive (`\u` alone): it has no cooked text.
++    if (typeof value.cooked !== 'string') return [];
++    strings.push(value.cooked);
++  }
++  const edits: Edit[] = [];
++  let from = start;
++  let text = `([${strings.map(literal).join(', ')}]`;
++  for (const [index, expression] of expressions.entries()) {
++    // An element spans its delimiters: `` `…${ `` or `}…${`. What lies between
++    // `${` and `}` is copied whole, comments included.
++    const inner = quasis[index].end;
++    const close = quasis[index + 1].start;
++    if (!code.endsWith('${', inner) || code[close] !== '}') return [];
++    // `${a, b}` is one expression, but would be two arguments.
++    const sequence = expression.type === 'SequenceExpression';
++    edits.push({
++      start: from,
++      end: inner,
++      text: `${text}, ${sequence ? '(' : ''}`,
++    });
++    from = close;
++    text = sequence ? ')' : '';
++  }
++  edits.push({ start: from, end, text: `${text})` });
++  return edits;
++}
++
++const DIGITS =
++  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
++
++/** One field of a source map: base 64, variable length, sign in the low bit. */
++function encode(value: number): string {
++  let rest = value < 0 ? (-value << 1) | 1 : value << 1;
++  let digits = '';
++  do {
++    const digit = rest & 31;
++    rest >>>= 5;
++    digits += DIGITS[rest ? digit | 32 : digit];
++  } while (rest);
++  return digits;
++}
++
++/**
++ * What ends a line for the bundler, which gives the positions: more than LF.
++ */
++const LINE_BREAK = /\r\n?|[\n\u2028\u2029]/g;
++
++/** A word, a line break, or what lies between them. */
++const PIECE = /[\w$]+|\r\n?|[\n\u2028\u2029]|[^\w$\r\n\u2028\u2029]+/g;
++
++/** Applies sorted edits, and maps every word of the source to where it went. */
++function apply(
++  code: string,
++  file: string,
++  edits: readonly Edit[],
++): RewriteResult {
++  let output = '';
++  let mappings = '';
++  // The generated column, the source line and column, and the last ones mapped.
++  let column = 0;
++  let line = 0;
++  let lineStart = 0;
++  let mapped = [0, 0, 0];
++  let first = true;
++  const map = (offset: number): void => {
++    const next = [column, line, offset - lineStart];
++    const fields = [
++      next[0] - mapped[0],
++      0,
++      next[1] - mapped[1],
++      next[2] - mapped[2],
++    ];
++    mappings += (first ? '' : ',') + fields.map(encode).join('');
++    mapped = next;
++    first = false;
++  };
++  // Where each line of the source starts, read once and in order.
++  const lineStarts = Array.from(
++    code.matchAll(LINE_BREAK),
++    (match) => match.index + match[0].length,
++  );
++  /** Moves the source position past the lines which start at or before `end`. */
++  const passLines = (end: number): void => {
++    for (; lineStarts[line] <= end; line += 1) lineStart = lineStarts[line];
++  };
++  const copy = (start: number, end: number): void => {
++    const text = code.slice(start, end);
++    for (const { 0: piece, index } of text.matchAll(PIECE)) {
++      const offset = start + index;
++      if (/^[\r\n\u2028\u2029]/.test(piece)) {
++        passLines(offset + piece.length);
++        mappings += ';';
++        column = 0;
++        mapped[0] = 0;
++        first = true;
++        continue;
++      }
++      map(offset);
++      column += piece.length;
++    }
++    output += text;
++  };
++  let position = 0;
++  for (const edit of edits) {
++    copy(position, edit.start);
++    map(edit.start);
++    output += edit.text;
++    column += edit.text.length;
++    passLines(edit.end);
++    position = edit.end;
++  }
++  copy(position, code.length);
++  return {
++    code: output,
++    map: {
++      version: 3,
++      sources: [file],
++      sourcesContent: [code],
++      names: [],
++      mappings,
++    },
++  };
++}
+diff --git a/libs/i18n/src/plugin/vite.spec.ts b/libs/i18n/src/plugin/vite.spec.ts
+new file mode 100644
+index 000000000..e901e4d02
+--- /dev/null
++++ b/libs/i18n/src/plugin/vite.spec.ts
+@@ -0,0 +1,153 @@
++/*
++ * Every source below is a quoted string: the specs of this package are also run
++ * through the rewrite itself, which must not touch them.
++ */
++import { SourceMap } from 'node:module';
++import { build, parseSync, resolveConfig, Visitor } from 'vite';
++import { describe, expect, it } from 'vitest';
++import { craftI18n } from './vite.ts';
++
++const SOURCE =
++  "import { msg } from '@craft-ts/i18n';\nexport const a: unknown = msg`x ${1} ${msg`y`}`;\n";
++
++/** How many tagged templates the code still holds. */
++function taggedTemplates(code: string): number {
++  let count = 0;
++  new Visitor({ TaggedTemplateExpression: () => void (count += 1) }).visit(
++    parseSync('out.js', code).program,
++  );
++  return count;
++}
++
++/** Builds one module held in memory, `@craft-ts/i18n` left outside. */
++async function bundle(
++  id: string,
++  ssr: boolean,
++  { source = SOURCE, plugin = true } = {},
++) {
++  const output = await build({
++    configFile: false,
++    logLevel: 'silent',
++    plugins: [
++      {
++        name: 'virtual-entry',
++        resolveId: (asked) => (asked === id ? id : undefined),
++        load: (asked) => (asked === id ? source : undefined),
++      },
++      ...(plugin ? [craftI18n()] : []),
++    ],
++    build: {
++      write: false,
++      minify: false,
++      sourcemap: true,
++      ssr,
++      rolldownOptions: {
++        input: id,
++        external: ['@craft-ts/i18n'],
++        preserveEntrySignatures: 'strict',
++      },
++    },
++  });
++  const [result] = [output].flat();
++  if (!('output' in result)) throw new Error('no output');
++  return result.output[0];
++}
++
++/** The line and column of the source that `marker` of the bundle comes from. */
++function originOf(
++  { code, map }: Awaited<ReturnType<typeof bundle>>,
++  marker: string,
++): string {
++  if (!map) throw new Error('no source map');
++  // Every line break a bundler counts, not only LF.
++  const before = code
++    .slice(0, code.indexOf(marker))
++    .split(/\r\n?|[\n\u2028\u2029]/);
++  const entry = new SourceMap({
++    ...map,
++    file: '',
++    sourceRoot: '',
++    sourcesContent: map.sourcesContent.map((content) => content ?? ''),
++  }).findEntry(before.length - 1, before[before.length - 1].length);
++  if (!('originalLine' in entry)) return 'not mapped';
++  return `${entry.originalLine + 1}:${entry.originalColumn + 1}`;
++}
++
++/** A catalogue with markers after its first text. */
++const marked = (head: string, text: string): string =>
++  "import { msg } from '@craft-ts/i18n';\n" +
++  head +
++  'export const a = {\n  x: msg`' +
++  text +
++  '`,\n  y: msg`second ${(globalThis as any).FIRST}`,\n' +
++  '  z: (globalThis as any).SECOND,\n};\n' +
++  'export const b = (globalThis as any).THIRD;\n';
++
++describe('craftI18n', () => {
++  it('is part of a build, not of the dev server', async () => {
++    const names = async (command: 'build' | 'serve') =>
++      (
++        await resolveConfig(
++          { configFile: false, plugins: [craftI18n()] },
++          command,
++        )
++      ).plugins.map((plugin) => plugin.name);
++
++    expect(await names('build')).toContain('craft-i18n');
++    expect(await names('serve')).not.toContain('craft-i18n');
++  });
++
++  it.each([
++    ['a client build', '/virtual/catalog.ts', false],
++    ['a server build', '/virtual/catalog.ts', true],
++    ['a module with a query', '/virtual/catalog.ts?part=1', false],
++  ])('leaves no tagged template in %s', async (_, id, ssr) => {
++    const { code } = await bundle(id, ssr);
++
++    expect(taggedTemplates(code)).toBe(0);
++    // The bundler lays the call out in its own way.
++    expect(code.replace(/\s/g, '')).toContain('msg(["x","",""],1,msg(["y"]))');
++  });
++
++  it.each([
++    ['a text alone', marked('', 'a')],
++    ['an escaped U+2028', marked('', 'a\\u2028b')],
++    ['a raw U+2028 in a text', marked('', 'a\u2028b')],
++    ['a raw U+2029 in a text', marked('', 'a\u2029b')],
++    ['a raw U+2028 in a comment', marked('// a \u2028 /* b */\n', 'a')],
++    ['a carriage return in a text', marked('', 'a\rb')],
++    ['a lone carriage return between lines', marked('// a\r// b\n', 'a')],
++    ['carriage returns only', marked('', 'a\nb').replaceAll('\n', '\r')],
++    ['CRLF', marked('', 'a\nb').replaceAll('\n', '\r\n')],
++  ])('gives the positions of a build without it: %s', async (_, source) => {
++    const id = '/virtual/catalog.ts';
++    const without = await bundle(id, false, { source, plugin: false });
++    const withIt = await bundle(id, false, { source });
++
++    for (const marker of ['FIRST', 'SECOND', 'THIRD']) {
++      expect(originOf(without, marker)).not.toBe('not mapped');
++      expect(originOf(withIt, marker)).toBe(originOf(without, marker));
++    }
++  });
++
++  it.each([
++    ['a text would change', '\\ud8ca\\\uFFFD0041 x'],
++    ['the parser would crash', '\\ud8ca\\\uFFFD'],
++  ])('builds a module as written when %s', async (_, text) => {
++    const source = marked('', text);
++    const id = '/virtual/catalog.ts';
++    const without = await bundle(id, false, { source, plugin: false });
++
++    // Compared as text: this bundle must not be given to the parser either.
++    expect((await bundle(id, false, { source })).code).toBe(without.code);
++  });
++
++  it('ignores a file which is not a script, or does not name the package', () => {
++    const { transform } = craftI18n();
++
++    expect(transform(SOURCE, '/app/a.ts')).toBeDefined();
++    expect(transform(SOURCE, '/app/a.css')).toBeUndefined();
++    expect(transform(SOURCE, '/app/a.vue')).toBeUndefined();
++    expect(transform('export const a = 1;', '/app/a.ts')).toBeUndefined();
++  });
++});
+diff --git a/libs/i18n/src/plugin/vite.ts b/libs/i18n/src/plugin/vite.ts
+new file mode 100644
+index 000000000..ca704171c
+--- /dev/null
++++ b/libs/i18n/src/plugin/vite.ts
+@@ -0,0 +1,33 @@
++/**
++ * The Vite plugin: the catalogues keep `` msg`…` ``, the production bundle gets
++ * plain calls (see `rewrite.ts` for why).
++ */
++import { rewriteMessages, type RewriteResult } from './rewrite.ts';
++
++const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
++
++/** Minimal shape of the Vite plugin object, as in `@craft-ts/style/vite`. */
++export interface CraftI18nPlugin {
++  readonly name: string;
++  readonly enforce: 'pre';
++  readonly apply: 'build';
++  transform(code: string, id: string): RewriteResult | undefined;
++}
++
++/**
++ * Builds only: the dev server and the tests keep the source as it is written.
++ * It runs first, so that the positions of its source map are those of the file.
++ */
++export function craftI18n(): CraftI18nPlugin {
++  return {
++    name: 'craft-i18n',
++    enforce: 'pre',
++    apply: 'build',
++    transform(code, id) {
++      const file = id.split('?', 1)[0];
++      return SCRIPT_FILE.test(file) && code.includes('@craft-ts/i18n')
++        ? rewriteMessages(code, file)
++        : undefined;
++    },
++  };
++}
