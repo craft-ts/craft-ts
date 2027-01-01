@@ -55,6 +55,8 @@ async function mount({
     { path: 'start', component: page('START') },
     { path: 'login', component: page('LOGIN') },
     { path: 'x', component: page('PLAIN') },
+    // A redirection that reaches no address: the navigation leads nowhere.
+    { path: 'gone', redirectTo: () => '' },
     {
       path: 'held',
       component: page('HELD'),
@@ -63,7 +65,6 @@ async function mount({
         return true;
       },
     },
-    { path: 'gone', redirectTo: () => null },
     {
       path: 'n',
       component: page('SECRET'),

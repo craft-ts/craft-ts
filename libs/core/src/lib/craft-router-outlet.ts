@@ -475,6 +475,8 @@ export class CraftRouterOutletController {
     readonly url: string;
     readonly scope: CraftRouteScope | null;
   } | null = null;
+  /** The scope of a page hidden before its refusal was handled: its guards still run. */
+  private _hiddenScope: CraftRouteScope | null = null;
   /** The live guards whose last answer refuses their page. */
   private readonly _refusing = new Set<object>();
 
@@ -743,15 +745,16 @@ export class CraftRouterOutletController {
     if (this._match && this._admission === 'admitted') {
       // Where a refusal goes back to is a page that was admitted.
       this._previousUrl = serializeLocation(this._match);
+      // The page stays on screen until the next one replaces it, still
+      // guarded.
+      this._leftGuards = this._liveGuards;
+      this._liveGuards = [];
       if (this._refusalsUnderWay && this._refusing.size) {
-        // Refused, its handler yet to answer: nothing will judge it again.
-        this.removeLeftPage();
+        // Refused, its handler yet to answer: nothing will judge it again. It
+        // goes now; its guards end as usual, once that handler has run.
+        this._hiddenScope = this._scope;
+        this.hideLeftPage();
         this.returnOnDeadEnd();
-      } else {
-        // The page stays on screen until the next one replaces it, still
-        // guarded.
-        this._leftGuards = this._liveGuards;
-        this._liveGuards = [];
       }
     } else if (this._takenOff !== null) {
       this._leftGuards = this._liveGuards;
@@ -1817,23 +1820,28 @@ export class CraftRouterOutletController {
 
   /** A live guard of the page being left refuses it: nothing else moves. */
   private removeLeftPage(
-    result?:
+    result:
       | { readonly kind: 'refused'; readonly outcome: RouteChainOutcome }
       | { readonly kind: 'exception' },
   ): void {
+    this.hideLeftPage(() => this.clearDisplay());
+    this.releaseLeftScopes();
+    if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
+      this.publishThrownError(result.outcome.error);
+    }
+  }
+
+  /** Takes the page being left off the screen, its guards still running. */
+  private hideLeftPage(empty = () => this.eraseDisplay()): void {
     this.headStore.remove(this);
     craftBatch(() => {
       // As once `stayMs` is over: the next page is waited for on an empty outlet.
       const state = this.state();
       if (state === 'stay') this.state.set('blank');
       else if (state === 'loaded') this.state.set('idle');
-      this.clearDisplay();
+      empty();
       this.targetComponent.set(null);
     });
-    this.releaseLeftScopes();
-    if (result?.kind === 'refused' && result.outcome.kind === 'thrownError') {
-      this.publishThrownError(result.outcome.error);
-    }
   }
 
   /** A page refused once left: gone back to if the departure ends nowhere. */
@@ -1854,6 +1862,7 @@ export class CraftRouterOutletController {
 
   /** Ends the live guards of the page being left: it goes off the screen. */
   private dropLeftGuards(): void {
+    this._hiddenScope = null;
     const guards = this._leftGuards;
     if (guards.length === 0) return;
     this._leftGuards = [];
@@ -1931,6 +1940,10 @@ export class CraftRouterOutletController {
   /** Takes off what is on screen, and leaves a swap asked for to come. */
   private clearDisplay(): void {
     this.dropLeftGuards();
+    this.eraseDisplay();
+  }
+
+  private eraseDisplay(): void {
     this._takenOff = null;
     // Nothing of a page returned to is on screen any more.
     this._returnedTo = null;
@@ -1960,7 +1973,8 @@ export class CraftRouterOutletController {
         if (
           this.isShowing(scope) ||
           this.isShownFrom(scope, displayed) ||
-          this._takenOff?.scope === scope
+          this._takenOff?.scope === scope ||
+          this._hiddenScope === scope
         ) {
           continue;
         }
