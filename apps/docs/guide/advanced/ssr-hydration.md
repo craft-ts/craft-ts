@@ -76,7 +76,7 @@ It rejects when:
   address or reads a failed source;
 - a `canMatch`, `canActivate` or `holdUntil` throws or reads a failed source, or
   the redirection it asks for fails, loops, stays on the refused address or
-  goes to another host;
+  leaves the application;
 - a craft exception reaches no handler, or its handler throws;
 - `loadComponent`, `loadChildren` or the page throws, with no error component
   to show;
@@ -90,13 +90,22 @@ redirects to a page, no route matches the address, a navigation is replaced by
 another one that succeeds, or a query the page displays fails on its own.
 
 A guard cannot send the visitor to another host: the router does not leave the
-application, and the server answers no `302`. The browser hands the same error
-to `CraftErrorHandler` and leaves the outlet empty. The error names the refused
-address and the target. An absolute address of the host
-declared with [`provideCraftPublicOrigin`](/guide/routing/head) renders its
-page, as in the browser; without that declaration, the server does not know its
-host and rejects every absolute address. An address nothing reads, such as
-`https://[`, rejects it too.
+application, and the server answers no `302`. The server reads the target as
+`new URL` does. It renders the page of an absolute address of the origin
+declared with [`provideCraftPublicOrigin`](/guide/routing/head), and rejects
+the others: another host, another scheme or port, an address with a user name,
+`mailto:`, an address nothing reads such as `https://[`. Without that
+declaration, it does not know its own address and rejects every absolute one.
+A redirection to the refused address itself rejects the render too. In each
+case `CraftErrorHandler` receives the error, once, with the refused address and
+the target.
+
+In the browser, the history decides: when it refuses to write the address,
+`CraftErrorHandler` receives an error whose `cause` is that refusal, and the
+outlet stays empty. A redirection to the refused address only warns in the
+console. With `withHashLocation()`, the browser writes the target behind `#`:
+an absolute address is then read as a path, even one of the same host, and shows
+what the routes have for it, the `**` page for instance. Redirect to a path.
 
 The error screen must be an error component. A handler that answers
 `globalError()` without one, or a root component that only reads
@@ -106,7 +115,8 @@ The server waits for a lazy error component. One that has not answered after
 `timeoutMs` makes the render reject with the timeout, even when another
 navigation has replaced the one that failed. One that fails to load is
 reported to `CraftErrorHandler`, and the render rejects with the failure
-it was to show. The client loads it again
+it was to show, unless another navigation has replaced the one that failed.
+The client loads it again
 while it takes over the HTML, so the error screen is drawn a second time.
 
 Failures are still reported to `CraftErrorHandler` as before. A handler that

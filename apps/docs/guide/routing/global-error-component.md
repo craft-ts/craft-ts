@@ -119,7 +119,8 @@ with `renderComponent()`. `CraftErrorHandler` receives what the screen threw, on
 `CraftErrorHandler` receives the loading error, once, in the browser and in a server render, even
 when another navigation has replaced the one that failed. Nothing is drawn in place of the screen:
 the browser keeps what the outlet displayed, and `renderCraft` rejects with the failure the screen
-was to show, not with the loading error.
+was to show, not with the loading error. A render whose failed navigation was replaced by another
+does not reject for it.
 
 ## Default behaviour
 

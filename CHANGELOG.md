@@ -63,13 +63,15 @@
 - **core: a server render rejects a guard that redirects to another host.** It
   resolved with an empty page and reported nothing. The error names the refused
   address and the target, and goes to `CraftErrorHandler` once. An absolute
-  address of the host declared with `provideCraftPublicOrigin()` now renders its
-  page, as in the browser; without that declaration, every absolute address is
-  rejected.
-- **core: a guard that redirects to another host is heard in the browser.** It
-  was an unhandled promise rejection, as was an address nothing reads. The
-  browser now hands `CraftErrorHandler`, once, the error the server rejects
-  with; the address and the outlet stay as before.
+  address of the origin declared with `provideCraftPublicOrigin()` now renders
+  its page; without that declaration, every absolute address is rejected.
+- **core: a guard redirecting to a refused address is heard in the browser.**
+  What the history does not write, such as another host, was an unhandled
+  promise rejection. `CraftErrorHandler` now receives it once, with the
+  refusal as `cause`; the address and the outlet stay as before. With
+  `withHashLocation()`, the target is written behind `#` as before.
+- **core: a server render tells `CraftErrorHandler` of a guard redirecting to
+  its own address.** The render rejected and the handler received nothing.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.
