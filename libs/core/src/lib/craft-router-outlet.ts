@@ -363,6 +363,11 @@ export class CraftRouterOutletController {
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
+  /** The live guards of the page of the activation under way. */
+  private _liveGuards: { destroy(): void }[] = [];
+  /** Those of the page being left, active for as long as it stays on screen. */
+  private _leftGuards: { destroy(): void }[] = [];
+  /** The `navigateWhen` watches of the page of the activation under way. */
   private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
   private _loadErrorWatch: { destroy(): void } | null = null;
@@ -465,6 +470,7 @@ export class CraftRouterOutletController {
           this.settle.abandon(this._wait);
         }
       },
+      () => this.dropLeftGuards(),
       () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
@@ -580,6 +586,9 @@ export class CraftRouterOutletController {
 
     if (this._match && this._admission === 'admitted') {
       this._previousUrl = serializeLocation(this._match);
+      // The page stays on screen until the next one replaces it: still guarded.
+      this._leftGuards = this._liveGuards;
+      this._liveGuards = [];
     }
     this.teardown();
     // The page left stays on screen for now: its head stays as it is.
@@ -1067,6 +1076,8 @@ export class CraftRouterOutletController {
       if (isTooLate()) return false;
       // Scheduled first: a page that fails to render throws from here.
       this.releaseLeftScopes();
+      // Before the page they guard goes: what a guard created ends first.
+      this.dropLeftGuards();
       // Before rendering: a page may navigate while it is being drawn.
       if (onCommit) this._appeared = true;
       // A pending component is shown through its target alone.
@@ -1387,6 +1398,7 @@ export class CraftRouterOutletController {
 
   private installReactiveGuards(scope: CraftRouteScope): void {
     this._frozen = false;
+    const navId = this._navId;
     for (const level of levelsToRun(scope.levels)) {
       const { guard, reactiveGuards } = level.meta;
       if (reactiveGuards === false || !guard) continue;
@@ -1401,6 +1413,14 @@ export class CraftRouterOutletController {
         level.injector,
         level.awaited,
         (result) => {
+          // The outlet has gone on to another page, and this one is still on
+          // screen: a refusal only takes it off. No handler runs.
+          if (this._navId !== navId) {
+            if (result.kind === 'refused' || result.kind === 'exception') {
+              untracked(() => this.removeLeftPage(result));
+            }
+            return undefined;
+          }
           if (this._frozen) return undefined;
           if (result.kind === 'refused') {
             const { outcome } = result;
@@ -1416,8 +1436,38 @@ export class CraftRouterOutletController {
           );
         },
       );
-      this._reactiveWatches.push(watch);
+      this._liveGuards.push(watch);
     }
+  }
+
+  /** A live guard of the page being left refuses it: nothing else moves. */
+  private removeLeftPage(
+    result:
+      | { readonly kind: 'refused'; readonly outcome: RouteChainOutcome }
+      | { readonly kind: 'exception' },
+  ): void {
+    this.headStore.remove(this);
+    craftBatch(() => {
+      // As once `stayMs` is over: the next page is waited for on an empty outlet.
+      const state = this.state();
+      if (state === 'stay') this.state.set('blank');
+      else if (state === 'loaded') this.state.set('idle');
+      this.clearDisplay();
+      this.targetComponent.set(null);
+    });
+    this.releaseLeftScopes();
+    if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
+      const { error } = result.outcome;
+      this.publishGlobalError(isCraftException(error) ? error : null);
+    }
+  }
+
+  /** Ends the live guards of the page being left: it goes off the screen. */
+  private dropLeftGuards(): void {
+    const watches = this._leftGuards;
+    if (watches.length === 0) return;
+    this._leftGuards = [];
+    runCraftCleanups(watches.map((watch) => () => watch.destroy()));
   }
 
   /** The page is there: follows the reasons its routes give to leave it. */
@@ -1469,6 +1519,12 @@ export class CraftRouterOutletController {
     // A swap that a View Transition has not run yet must not fill the display
     // again: what emptied it came after.
     this._displayVersion++;
+    this.clearDisplay();
+  }
+
+  /** Takes off what is on screen, and leaves a swap asked for to come. */
+  private clearDisplay(): void {
+    this.dropLeftGuards();
     this.displayedComponent.set(null);
     this.displayedTarget.set(null);
     this.displayedInjector.set(undefined);
@@ -1636,7 +1692,8 @@ export class CraftRouterOutletController {
     this._showsChildrenLoadError = false;
     this._admission = 'checking';
     this._redirectedFrom = null;
-    const watches = this._reactiveWatches;
+    const watches = [...this._liveGuards, ...this._reactiveWatches];
+    this._liveGuards = [];
     this._reactiveWatches = [];
     this._frozen = false;
     runCraftCleanups([

@@ -1,0 +1,477 @@
+// @vitest-environment jsdom
+import {
+  craftException,
+  craftExceptionHandler,
+  CraftRouter,
+  craftRoutes,
+  craftRouteTarget,
+  craftUntilSettled,
+  injectCraftGlobalError,
+  provideCraftRouter,
+  provideCraftViewTransitionsEnabled,
+} from '@craft-ts/core';
+import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { craftComponent, CraftRouterOutlet, div, p } from '../index';
+import { DestroyRef, inject, runInCraftContext, signal } from './host-runtime';
+import { renderCraftComponent } from './testing';
+
+/**
+ * The live guards of a page stay active until the page is replaced: a refusal
+ * takes the page off the screen, and moves nothing else.
+ */
+
+const sleep = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((resolve) => (open = resolve));
+  function* wait() {
+    yield* craftUntilSettled(
+      (function* () {
+        return promise;
+      })(),
+    );
+  }
+  return { open: () => open(), wait, promise };
+}
+
+let count = 0;
+function compile(...routes: object[]) {
+  const name = `left${count++}`;
+  const compiled = craftRoutes(name, routes as never) as unknown as Record<
+    string,
+    { toRoutes(): object[] }
+  >;
+  return compiled[`${name}Routes`]!.toRoutes();
+}
+
+let destroy: (() => void) | undefined;
+afterEach(() => {
+  destroy?.();
+  destroy = undefined;
+  vi.restoreAllMocks();
+});
+
+type Refusal = 'false' | 'redirect' | 'render' | 'stay' | 'throw';
+
+interface Setup {
+  /** How the live guard of the page being left refuses. */
+  readonly refusal?: Refusal;
+  /** What the next page's guard answers. */
+  readonly next?: boolean;
+  readonly transitions?: boolean;
+  /** The next page has a pending component, due at once. */
+  readonly pending?: boolean;
+  /** The guarded page and the next one are sibling children of one layout. */
+  readonly nested?: boolean;
+}
+
+async function mount({
+  refusal = 'redirect',
+  next = true,
+  transitions = false,
+  pending = false,
+  nested = false,
+}: Setup = {}) {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const allowed = signal(true);
+  const departure = gate();
+  const second = gate();
+  /** What ends, in order. */
+  const log: string[] = [];
+  /** The judgements of the guard whose resources are still alive. */
+  const live = new Set<number>();
+  let runs = 0;
+  let handled = 0;
+  const Secret = craftComponent(`LeftSecret${count++}`, function* () {
+    inject(DestroyRef).onDestroy(() => log.push('-page'));
+    return p('SECRET');
+  });
+  const Other = craftComponent(`LeftOther${count++}`, () => p('OTHER'));
+  const Login = craftComponent(`LeftLogin${count++}`, () => p('LOGIN'));
+  const Page = craftComponent(`LeftPage${count++}`, () => p('PAGE'));
+  const Second = craftComponent(`LeftSecond${count++}`, () => p('SECOND'));
+  const Failed = craftComponent(`LeftFailed${count++}`, () => p('FAILED'));
+  const Waiting = craftComponent(`LeftWaiting${count++}`, () => p('WAITING'));
+  const Layout = craftComponent(`LeftLayout${count++}`, () =>
+    div([p('LAYOUT '), CraftRouterOutlet({})]),
+  );
+  let block: CraftRouter['block'] | undefined;
+  const Start = craftComponent(`LeftStart${count++}`, function* () {
+    ({ block } = yield* CraftRouter());
+    return p('START');
+  });
+
+  const guarded = {
+    component: Secret,
+    canActivate: function* () {
+      const run = ++runs;
+      live.add(run);
+      inject(DestroyRef).onDestroy(() => {
+        live.delete(run);
+        // The first judgement is the entry: what it creates goes with the route.
+        // The next ones belong to the live guard.
+        log.push(run === 1 ? '-route' : '-judgement');
+      });
+      if (allowed()) return true;
+      if (refusal === 'throw') throw new Error('guard boom');
+      return refusal === 'false'
+        ? false
+        : craftException({ _tag: 'Denied' as const });
+    },
+    ...(refusal === 'false' || refusal === 'throw'
+      ? {}
+      : {
+          handleExceptions: {
+            Denied: craftExceptionHandler(function* ({
+              redirectUrl,
+              renderComponent,
+              stay,
+            }) {
+              handled++;
+              return refusal === 'redirect'
+                ? redirectUrl('/login')
+                : refusal === 'render'
+                  ? renderComponent({ component: Failed })
+                  : stay();
+            }),
+          },
+        }),
+  };
+  const held = (
+    path: string,
+    component: object,
+    opening: ReturnType<typeof gate>,
+    extra: object = {},
+  ) => ({
+    path,
+    component,
+    canActivate: function* () {
+      yield* opening.wait();
+      return next;
+    },
+    ...extra,
+  });
+  const pages = [
+    { path: 'n', ...guarded },
+    held(
+      'p',
+      Page,
+      departure,
+      pending
+        ? {
+            pendingComponent: craftRouteTarget(Waiting),
+            blankMs: 0,
+            stayMs: 0,
+            pendingMinMs: 0,
+          }
+        : {},
+    ),
+    held('q', Second, second),
+  ];
+  const swaps: (() => void)[] = [];
+  let holding = false;
+  window.history.replaceState(null, '', '/start');
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      provideCraftRouter(
+        compile(
+          { path: 'start', component: Start },
+          { path: 'other', component: Other },
+          { path: 'login', component: Login },
+          {
+            path: 'broken',
+            loadChildren: () => Promise.reject(new Error('no chunk')),
+          },
+          ...(nested
+            ? [{ path: 's', component: Layout, children: compile(...pages) }]
+            : pages),
+        ) as never,
+      ),
+      ...(transitions ? [provideCraftViewTransitionsEnabled(true)] : []),
+    ] as never,
+  });
+  if (transitions) {
+    Object.assign(document, {
+      startViewTransition: (swap: () => void) => void swaps.push(swap),
+    });
+  }
+  let destroyed = false;
+  const end = () => {
+    if (destroyed) return;
+    destroyed = true;
+    Reflect.deleteProperty(document, 'startViewTransition');
+    rendered.destroy();
+  };
+  destroy = end;
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) {
+      await sleep();
+      if (!holding) swaps.splice(0).forEach((swap) => swap());
+      await rendered.flush();
+    }
+  };
+  const base = nested ? '/s' : '';
+  await settle();
+  void router.navigateByUrl(`${base}/n`);
+  await settle();
+  expect(rendered.element.textContent).toContain('SECRET');
+  log.length = 0;
+
+  const answers: Record<string, boolean | undefined> = {};
+  return {
+    router,
+    allowed,
+    departure,
+    second,
+    log,
+    live,
+    end,
+    settle,
+    swaps,
+    hold: (value: boolean) => (holding = value),
+    block: () => block,
+    base,
+    runs: () => runs,
+    handled: () => handled,
+    answers,
+    async go(path: string) {
+      void router
+        .navigateByUrl(`${base}${path}`)
+        .then((value) => (answers[path] = value));
+      await settle();
+    },
+    screen: () => [router.url, rendered.element.textContent],
+    globalError: () =>
+      runInCraftContext(rendered.injector, () => injectCraftGlobalError()()),
+  };
+}
+
+/** The judgement a change replaces, then the one that refused, then the page. */
+const refusedLog = ['-judgement', '-judgement', '-page', '-route'];
+
+const refusals = ['false', 'redirect', 'render', 'stay', 'throw'] as const;
+
+describe.each(refusals)(
+  'a live refusal (%s) of the page being left',
+  (refusal) => {
+    it.each([
+      ['at the top', {}],
+      ['between sibling pages', { nested: true }],
+      ['with view transitions', { transitions: true }],
+    ])(
+      'takes the page off the screen and moves nothing, %s',
+      async (_, options) => {
+        const app = await mount({ refusal, ...options });
+        const layout = app.base ? 'LAYOUT ' : '';
+        await app.go('/p');
+
+        app.allowed.set(false);
+        await app.settle();
+
+        expect([...app.screen(), app.answers['/p']]).toEqual([
+          `${app.base}/p`,
+          layout,
+          undefined,
+        ]);
+        expect(app.handled()).toBe(0);
+        expect(app.log).toEqual(refusedLog);
+        expect([...app.live]).toEqual([]);
+        expect(!!app.globalError()).toBe(false);
+
+        app.departure.open();
+        await app.settle();
+
+        expect([...app.screen(), app.answers['/p']]).toEqual([
+          `${app.base}/p`,
+          `${layout}PAGE`,
+          true,
+        ]);
+        expect(app.log).toEqual(refusedLog);
+      },
+    );
+  },
+);
+
+it.each([
+  ['at the top', {}],
+  ['between sibling pages', { nested: true }],
+  ['with view transitions', { transitions: true }],
+])(
+  'judges nothing again when nothing changes, and releases in order, %s',
+  async (_, options) => {
+    const app = await mount(options);
+    const runs = app.runs();
+    await app.go('/p');
+
+    expect([app.runs(), app.log]).toEqual([runs, []]);
+
+    app.departure.open();
+    await app.settle();
+
+    expect([app.runs(), app.log]).toEqual([
+      runs,
+      ['-judgement', '-page', '-route'],
+    ]);
+    expect([...app.live]).toEqual([]);
+    // Replaced: the guard of the page gone judges nothing any more.
+    app.allowed.set(false);
+    await app.settle();
+    expect([app.runs(), app.handled()]).toEqual([runs, 0]);
+  },
+);
+
+/** One judgement of the page found again answers one change. */
+async function expectWatchedOnce(app: Awaited<ReturnType<typeof mount>>) {
+  await app.settle();
+  expect(app.screen()).toEqual([
+    `${app.base}/n`,
+    expect.stringMatching('SECRET'),
+  ]);
+  const runs = app.runs();
+  expect(app.live.size).toBeGreaterThan(0);
+  app.allowed.set(false);
+  await app.settle();
+  expect([app.runs(), app.handled()]).toEqual([runs + 1, 1]);
+  expect(app.screen()).toEqual(['/login', 'LOGIN']);
+  expect([...app.live]).toEqual([]);
+}
+
+describe.each([
+  ['at the top', {}],
+  ['with view transitions', { transitions: true }],
+])('a departure that does not happen, %s', (_, options) => {
+  it('is refused: the page found again is watched once', async () => {
+    const app = await mount({ ...options, next: false });
+    await app.go('/p');
+    app.departure.open();
+
+    await expectWatchedOnce(app);
+    expect(app.answers['/p']).toBe(false);
+  });
+
+  it('is cancelled: the page found again is watched once', async () => {
+    const app = await mount(options);
+    await app.go('/p');
+    await app.go('/n');
+    app.departure.open();
+
+    await expectWatchedOnce(app);
+  });
+
+  it('is blocked: nothing changes, the page is watched once', async () => {
+    const app = await mount(options);
+    await app.go('/start');
+    await app.go('/n');
+    const blocker = app.block()!({ when: () => true, beforeUnload: false });
+    await app.go('/p');
+    blocker.reset();
+
+    await expectWatchedOnce(app);
+  });
+
+  it('leads nowhere: the page left on screen is still watched', async () => {
+    const app = await mount(options);
+    await app.go('/p');
+    // Its children do not load, and no screen says so: the page stays.
+    void app.router.navigateByUrl('/broken/child');
+    await app.settle();
+    expect(app.screen()).toEqual(['/broken/child', 'SECRET']);
+
+    app.allowed.set(false);
+    await app.settle();
+
+    expect([...app.screen(), app.handled()]).toEqual(['/broken/child', '', 0]);
+    expect([...app.live]).toEqual([]);
+  });
+});
+
+it('does not bring the refused page back when the departure is refused', async () => {
+  const app = await mount({ next: false });
+  await app.go('/p');
+  app.allowed.set(false);
+  await app.settle();
+  app.departure.open();
+  await app.settle();
+
+  expect(app.screen()[1]).not.toContain('SECRET');
+  expect(app.answers['/p']).toBe(false);
+  expect([...app.live]).toEqual([]);
+});
+
+it('keeps one watch through chained navigations', async () => {
+  const app = await mount();
+  const runs = app.runs();
+  await app.go('/p');
+  await app.go('/q');
+  expect([app.runs(), app.log]).toEqual([runs, []]);
+
+  app.allowed.set(false);
+  await app.settle();
+
+  expect(app.screen()).toEqual(['/q', '']);
+  expect(app.log).toEqual(refusedLog);
+  app.second.open();
+  await app.settle();
+  expect(app.screen()).toEqual(['/q', 'SECOND']);
+  expect([...app.live]).toEqual([]);
+});
+
+it('releases the watch once when chained navigations change nothing', async () => {
+  const app = await mount();
+  await app.go('/p');
+  await app.go('/q');
+  app.second.open();
+  await app.settle();
+
+  expect(app.log).toEqual(['-judgement', '-page', '-route']);
+  expect([...app.live]).toEqual([]);
+});
+
+it('releases the watch with an outlet destroyed during the departure', async () => {
+  const app = await mount();
+  await app.go('/p');
+
+  app.end();
+  await sleep();
+
+  expect([...app.live]).toEqual([]);
+  expect(app.log.filter((entry) => entry === '-judgement')).toHaveLength(1);
+  const runs = app.runs();
+  app.allowed.set(false);
+  await sleep();
+  expect([app.runs(), app.handled()]).toEqual([runs, 0]);
+});
+
+it('releases the watch when a pending component replaces the page', async () => {
+  const app = await mount({ pending: true });
+  await app.go('/p');
+
+  expect(app.screen()).toEqual(['/p', 'WAITING']);
+  expect(app.log).toEqual(['-judgement', '-page', '-route']);
+  expect([...app.live]).toEqual([]);
+});
+
+it('drops no swap of the next page when it refuses during a View Transition', async () => {
+  const app = await mount({ transitions: true });
+  app.hold(true);
+  app.departure.open();
+  await app.go('/p');
+  // The next page is let in, and the browser has not swapped yet.
+  expect(app.screen()).toEqual(['/p', 'SECRET']);
+
+  app.allowed.set(false);
+  await app.settle();
+  expect(app.screen()).toEqual(['/p', '']);
+  app.hold(false);
+  await app.settle();
+
+  expect(app.screen()).toEqual(['/p', 'PAGE']);
+  expect([...app.live]).toEqual([]);
+});
