@@ -80,7 +80,7 @@ it.each([
       return (view.element.textContent ?? '').trim();
     };
 
-    await router.navigateByUrl('/refused');
+    void router.navigateByUrl('/refused');
     await settle();
     await router.navigateByUrl('/next');
     expect(await settle()).toBe('Next');

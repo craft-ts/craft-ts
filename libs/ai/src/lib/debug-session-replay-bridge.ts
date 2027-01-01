@@ -12,6 +12,7 @@ import {
 } from '@craft-ts/core';
 import { type SendContextEvent } from './send-context-session';
 import {
+  ɵcraftNavigationWithin,
   ɵinjectCraftPrimitiveRegistry,
   ɵinjectCraftRouterRuntime,
   ɵinjectCraftRouteActivationTracker,
@@ -608,11 +609,13 @@ export function provideCraftDebugReplayBridge(
               activationWaiter.promise.catch(() => undefined);
               try {
                 if (currentRoute !== route) {
-                  const navigated = await craftRouter.navigateByUrl(
-                    route,
-                    navigationOptions,
+                  // Only a refusal given at once is read: a guard may wait
+                  // for a response the replay delivers once it goes on.
+                  const navigated = await ɵcraftNavigationWithin(
+                    craftRouter.navigateByUrl(route, navigationOptions),
+                    0,
                   );
-                  if (!navigated)
+                  if (navigated === false)
                     throw new Error(
                       `Le routeur Craft a refusé la destination ${route}.`,
                     );
@@ -645,7 +648,11 @@ export function provideCraftDebugReplayBridge(
                   snapshot.route.url,
                   location.href,
                 );
-                if (!(await craftRouter.navigateByUrl(route)))
+                const restored = await ɵcraftNavigationWithin(
+                  craftRouter.navigateByUrl(route),
+                  0,
+                );
+                if (restored === false)
                   throw new Error(
                     `The Craft router refused snapshot route ${route}.`,
                   );
@@ -736,8 +743,11 @@ export function provideCraftDebugReplayBridge(
                   throw new Error(
                     'Le routeur Craft de l’application n’est pas disponible pour la reprise.',
                   );
-                const navigated = await craftRouter.navigateByUrl(route);
-                if (!navigated)
+                const navigated = await ɵcraftNavigationWithin(
+                  craftRouter.navigateByUrl(route),
+                  0,
+                );
+                if (navigated === false)
                   throw new Error(
                     `Le routeur Craft a refusé la destination ${route}.`,
                   );

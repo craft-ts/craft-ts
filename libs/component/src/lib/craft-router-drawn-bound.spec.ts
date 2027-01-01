@@ -383,68 +383,78 @@ const places = [
 ] as const;
 
 describe.each([
-  ['each to its own query', (i: number) => `/w?n=${i}`, '/w?n=24'],
-  ['all to the address shown', () => '/w', '/w'],
-  ['all to one other page', () => '/t', '/t'],
-])('25 components drawn at once navigate, %s', (_, to, end) => {
-  const routes = (answers: boolean[], guard: boolean) => [
-    ...compile({
-      path: 'w',
-      component: crowd(to, answers),
-      ...(guard ? guardThatWaits : {}),
-    }),
-    ...compile({ path: 't', component: Target }),
-  ];
+  // The last column is the navigation that has the outcome: the one that
+  // replaces the others, or the first of those that ask for the same address.
+  // At the address shown, that is the visit itself.
+  ['each to its own query', (i: number) => `/w?n=${i}`, '/w?n=24', 24],
+  ['all to the address shown', () => '/w', '/w', undefined],
+  ['all to one other page', () => '/t', '/t', 0],
+] as const)(
+  '25 components drawn at once navigate, %s',
+  (_, to, end, winner) => {
+    const routes = (answers: boolean[], guard: boolean) => [
+      ...compile({
+        path: 'w',
+        component: crowd(to, answers),
+        ...(guard ? guardThatWaits : {}),
+      }),
+      ...compile({ path: 't', component: Target }),
+    ];
 
-  // A page behind a guard is drawn again for a new query: 25 queries written by
-  // one page are then written again by the next, for ever.
-  const loops = (guard: boolean) => guard && end === '/w?n=24';
+    // A page behind a guard is drawn again for a new query: 25 queries written by
+    // one page are then written again by the next, for ever.
+    const loops = (guard: boolean) => guard && end === '/w?n=24';
+    const every = Array.from({ length: 25 }, (_, i) => String(i));
 
-  it.each(places.filter(([, , guard]) => !loops(guard)))(
-    '%s: all are followed, at each visit',
-    async (_, load, guard) => {
-      const errors = errorsOf();
-      const answers: boolean[] = [];
-      const app = await start(routes(answers, guard), load ? '/w' : '/other');
-      if (!load) await app.go('/w');
-      await app.settle();
-
-      expect([app.router.url, answers.filter(Boolean).length]).toEqual([
-        end,
-        answers.length,
-      ]);
-      await app.go('/other');
-      await app.go('/w');
-      expect([app.router.url, answers.includes(false)]).toEqual([end, false]);
-      expect(bounded(errors)).toHaveLength(0);
-    },
-  );
-
-  if (end === '/w?n=24') {
-    it.each(places.filter(([, , guard]) => guard))(
-      '%s: the page drawn again for each query is cut',
-      async (_, load) => {
+    it.each(places.filter(([, , guard]) => !loops(guard)))(
+      '%s: all are followed, at each visit',
+      async (_, load, guard) => {
         const errors = errorsOf();
-        const app = await start(routes([], true), load ? '/w' : '/other');
+        const answers: boolean[] = [];
+        const app = await start(routes(answers, guard), load ? '/w' : '/other');
         if (!load) await app.go('/w');
         await app.settle();
 
-        expect(app.router.url).toBe('/w?n=24');
-        expect(bounded(errors)).toHaveLength(1);
-        expect(await app.go('/other')).toEqual(['/other', 'OTHER']);
+        // `false` also says "replaced" or "already on the way": what tells a call
+        // was followed is that the bound refused none, and that all are answered.
+        expect([app.router.url, Object.keys(answers)]).toEqual([end, every]);
+        if (winner !== undefined) expect(answers[winner]).toBe(true);
+        answers.length = 0;
+        await app.go('/other');
+        const visit = app.router.navigateByUrl('/w');
+        await app.settle();
+        expect([app.router.url, Object.keys(answers)]).toEqual([end, every]);
+        expect(winner === undefined ? await visit : answers[winner]).toBe(true);
+        expect(bounded(errors)).toHaveLength(0);
       },
     );
-  }
 
-  it('on a server: nothing is refused', async () => {
-    const errors = errorsOf();
-    const answers: boolean[] = [];
-    await server(routes(answers, false), '/w');
+    if (end === '/w?n=24') {
+      it.each(places.filter(([, , guard]) => guard))(
+        '%s: the page drawn again for each query is cut',
+        async (_, load) => {
+          const errors = errorsOf();
+          const app = await start(routes([], true), load ? '/w' : '/other');
+          if (!load) await app.go('/w');
+          await app.settle();
 
-    expect(answers.includes(false)).toBe(false);
-    expect(bounded(errors)).toHaveLength(0);
-  });
-});
+          expect(app.router.url).toBe('/w?n=24');
+          expect(bounded(errors)).toHaveLength(1);
+          expect(await app.go('/other')).toEqual(['/other', 'OTHER']);
+        },
+      );
+    }
+
+    it('on a server: nothing is refused', async () => {
+      const errors = errorsOf();
+      const answers: boolean[] = [];
+      await server(routes(answers, false), '/w');
+
+      expect(answers.includes(false)).toBe(false);
+      expect(bounded(errors)).toHaveLength(0);
+    });
+  },
+);
 
 describe('a page that writes a new query at every drawing', () => {
   const routes = (drawings: number[], guard: boolean) => {

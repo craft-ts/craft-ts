@@ -309,8 +309,10 @@ answer the address rather than call `navigateByUrl` in the function, or a loop
 is not stopped.
 
 It is followed after the navigation that reached it, so `router.url` still shows
-the previous address right after `navigateByUrl` returns. What it throws reaches
-the error handler of the router. `router.preload` does not run it.
+the previous address right after `navigateByUrl` is called; await
+[its answer](/guide/routing/navigation-behaviour#what-navigate-and-navigatebyurl-answer)
+to read where it led. What it throws reaches the error handler of the router.
+`router.preload` does not run it.
 
 **Over-covering is an error too.** A handler for a code nothing can produce fails
 the exhaustiveness assert, same as a missing one.

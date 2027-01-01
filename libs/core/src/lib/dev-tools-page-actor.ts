@@ -3,6 +3,7 @@
  * read and act on. Secrets stay with the person: a sensitive field never shows
  * its value and refuses `fill`, so the AI hands that field back instead.
  */
+import { ɵcraftNavigationWithin } from './craft-navigation-within';
 import { isSensitiveFieldName } from './craft-sensitive-name';
 
 /**
@@ -168,7 +169,16 @@ export async function applyCraftPageActions(
   for (const action of act) {
     try {
       if ('goto' in action) {
-        await settle(() => navigate(toAppPath(action.goto)), true);
+        // Half of the time left at most, to keep some for what follows.
+        const answerLimit = Math.max(0, deadline - Date.now()) / 2;
+        await settle(
+          () =>
+            ɵcraftNavigationWithin(
+              navigate(toAppPath(action.goto)),
+              answerLimit,
+            ),
+          true,
+        );
         continue;
       }
       const node = await findControl(action.id, action.match);

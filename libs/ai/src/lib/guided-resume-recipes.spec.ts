@@ -595,6 +595,24 @@ describe('guided resume recipe runner', () => {
     });
   });
 
+  it('does not wait for ever on the answer of a goto', async () => {
+    const { runtime } = mockRuntime(
+      makeRecipe([{ type: 'goto', route: '/paiement', timeoutMs: 100 }]),
+      {},
+    );
+    const held = {
+      ...(runtime as object),
+      navigate: (route: string) => {
+        history.replaceState(null, '', route);
+        return new Promise(() => undefined);
+      },
+    };
+
+    await expect(
+      runResumeRecipe({ id: RECIPE_ID }, held as never),
+    ).resolves.toMatchObject({ status: 'completed' });
+  });
+
   it('proves a fresh tab only for the first run of the recipe the dashboard launched the tab with', async () => {
     const recipe = makeRecipe([{ type: 'goto', route: '/paiement' }]);
     const freshTabs: unknown[] = [];

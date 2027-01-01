@@ -5,7 +5,11 @@ import {
   p,
   renderCraftComponent,
 } from '@craft-ts/component';
-import { provideCraftRouter, runInCraftContext, withHashLocation } from '@craft-ts/core';
+import {
+  provideCraftRouter,
+  runInCraftContext,
+  withHashLocation,
+} from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 
 /** Page minimale qui affiche son nom. */
@@ -13,7 +17,9 @@ const pages = new Map<string, ReturnType<typeof craftComponent>>();
 export const page = (name: string) => {
   let component = pages.get(name);
   if (!component) {
-    component = craftComponent(name, () => p({ 'data-page': name }, name)) as never;
+    component = craftComponent(name, () =>
+      p({ 'data-page': name }, name),
+    ) as never;
     pages.set(name, component);
   }
   return component;
@@ -34,10 +40,16 @@ export async function mountRouter(
   options: { providers?: unknown[]; hash?: boolean; features?: unknown[] } = {},
 ) {
   window.history.replaceState(null, '', url);
-  const features = [...(options.hash ? [withHashLocation()] : []), ...(options.features ?? [])];
+  const features = [
+    ...(options.hash ? [withHashLocation()] : []),
+    ...(options.features ?? []),
+  ];
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
-      ...((provideCraftRouter as (...args: unknown[]) => unknown[])(routes, ...features)),
+      ...(provideCraftRouter as (...args: unknown[]) => unknown[])(
+        routes,
+        ...features,
+      ),
       ...(options.providers ?? []),
     ] as never,
   });
@@ -46,13 +58,20 @@ export async function mountRouter(
     () => ɵinjectCraftRouterRuntime()!,
   );
   const go = async (to: string) => {
-    const result = await router.navigateByUrl(to);
+    // Pas attendue : la réponse vient avec la page, que des tests retiennent.
+    void router.navigateByUrl(to);
     await settleRouter(rendered.flush);
-    return result;
   };
   const text = () => rendered.element.textContent ?? '';
-  return { rendered, router, go, text, location: () => window.location.pathname + window.location.search };
+  return {
+    rendered,
+    router,
+    go,
+    text,
+    location: () => window.location.pathname + window.location.search,
+  };
 }
 
 /** Cible de route paresseuse, comme `craftRoute` l'attend. */
-export const lazy = (name: string) => loadCraftComponent(async () => page(name) as never);
+export const lazy = (name: string) =>
+  loadCraftComponent(async () => page(name) as never);

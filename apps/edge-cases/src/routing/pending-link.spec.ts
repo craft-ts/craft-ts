@@ -129,7 +129,8 @@ async function mountShell(
     status: (name: string) => link(name).getAttribute('data-status'),
     text: () => rendered.element.textContent ?? '',
     go: async (to: string) => {
-      await router.navigateByUrl(to);
+      // Pas attendue : la réponse vient avec la page, que le test retient.
+      void router.navigateByUrl(to);
       await settle();
     },
     click: async (name: string) => {

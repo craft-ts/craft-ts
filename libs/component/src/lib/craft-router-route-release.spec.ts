@@ -159,7 +159,8 @@ async function mount(
     return text();
   };
   const go = async (to: string, ms = 0) => {
-    await router.navigateByUrl(to);
+    // The answer comes with the page, which some of these tests hold back.
+    void router.navigateByUrl(to);
     return settle(ms);
   };
   await settle();

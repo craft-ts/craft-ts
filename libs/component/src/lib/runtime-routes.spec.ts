@@ -66,9 +66,8 @@ const { RuntimeBoot } = craftService(
         if (!pages) return craftException({ _tag: 'UNKNOWN_DOMAIN' });
         const router = yield* CraftRouter();
         if (!router.url.startsWith('/fr')) {
-          yield* craftAwait(
-            router.navigateByUrl(`/fr${router.url}`, { replaceUrl: true }),
-          );
+          // Not awaited: the page it reaches waits for these very routes.
+          void router.navigateByUrl(`/fr${router.url}`, { replaceUrl: true });
         }
         return pages;
       },

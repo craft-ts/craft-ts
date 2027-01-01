@@ -1,4 +1,5 @@
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
+import { ɵcraftRouteStepProgram } from './craft-route-step';
 import {
   CraftErrorHandler,
   DestroyRef,
@@ -148,6 +149,10 @@ function assignRoutePropBag(
     target[key] = value;
   }
 }
+import {
+  ɵCRAFT_NAVIGATION_SETTLE,
+  type ɵCraftNavigationWait,
+} from './craft-navigation-settle';
 
 export type CraftOutletState =
   | 'idle'
@@ -272,6 +277,9 @@ export class CraftRouterOutletController {
   private readonly ssrRuntime = ɵinjectCraftSsrRuntime();
   private readonly routeActivationTracker =
     ɵinjectCraftRouteActivationTracker();
+  private readonly settle = ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE);
+  /** The wait of the navigation the activation under way answers for. */
+  private _wait: ɵCraftNavigationWait | null = null;
   private a11yHasCompletedInitialActivation = false;
   /**
    * Set by the first component shown, a pending one included. Before it there
@@ -441,7 +449,13 @@ export class CraftRouterOutletController {
 
   destroy(): void {
     destroyCraftOwner(this, [
-      () => this.routeActivationTracker.release(this),
+      () => {
+        // Removed while its page was still awaited: unless another outlet
+        // takes over, nothing will show it.
+        if (this.routeActivationTracker.release(this)) {
+          this.settle.abandon(this._wait);
+        }
+      },
       () => {
         const watch = this._matchWatch;
         this._matchWatch = null;
@@ -520,12 +534,15 @@ export class CraftRouterOutletController {
   activateMatch(match: CraftMatch, environmentInjector?: CraftInjector): void {
     this.routeActivationTracker.begin(this.router.url);
     this.routeActivationTracker.hold(this);
+    this._wait = this.settle.pending;
+    this.settle.resume(this._wait);
     this._pendingDeactivation = false;
     const { activated } = sliceCraftMatchForOutlet(match);
 
     if (this._redirectedFrom === serializeLocation(match)) {
       // The redirection of a refusal leads back to the address refused.
       this.clearTarget();
+      this.settle.fail(this._wait);
       this.publishRouteActivation(
         'failed',
         'Route redirected to the address its guard refuses.',
@@ -870,12 +887,13 @@ export class CraftRouterOutletController {
         void this.redirect(String(outcome.target));
         return;
       case 'stay':
+        this.settle.fail(this._wait);
         this.publishRouteActivation(
           'failed',
           'Route activation was cancelled.',
         );
         if (this._previousUrl !== this.router.url) {
-          void this.router.navigateByUrl(this._previousUrl, GUARD_ANSWER);
+          void this.router.navigateByUrl(this._previousUrl, this.guardAnswer());
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
           this.clearTarget();
@@ -915,6 +933,10 @@ export class CraftRouterOutletController {
     }
   }
 
+  private guardAnswer() {
+    return { ...GUARD_ANSWER, ɵanswers: this._wait };
+  }
+
   /** Follows the redirection of a refusal; one that leads nowhere else leaves the outlet empty. */
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
@@ -923,16 +945,18 @@ export class CraftRouterOutletController {
     if (this._redirections.length > ɵCRAFT_MAX_REDIRECTS) {
       this.errorHandler.handleError(ɵredirectLoopError(this._redirections));
       this._redirections = [];
+      this.settle.fail(this._wait);
       this.clearTarget();
       return;
     }
     this._redirectedFrom = refused;
     this._redirecting = true;
     try {
-      await this.router.navigateByUrl(target, GUARD_ANSWER);
+      await this.router.navigateByUrl(target, this.guardAnswer());
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
+        this.settle.fail(this._wait);
         this.clearTarget();
         console.warn(
           `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`,
@@ -947,6 +971,7 @@ export class CraftRouterOutletController {
    * request, and a client taking over its HTML, only fail.
    */
   ɵdisplayFailed(): void {
+    this.settle.fail(this._wait);
     if (this.platform?.kind === 'server' || this.platform?.hydrating) return;
     const failed = untracked(this.displayedTarget);
     // A pending component leaves the page still on its way.
@@ -1020,6 +1045,7 @@ export class CraftRouterOutletController {
         });
         this.syncTemplateFlush();
       } catch (error) {
+        this.settle.fail(this._wait);
         this.routeActivationTracker.release(this);
         throw error;
       } finally {
@@ -1147,6 +1173,7 @@ export class CraftRouterOutletController {
     this._admission = 'refused';
     this._showsChildrenLoadError = true;
     this.publishGlobalError(exception);
+    this._wait = this.settle.pending;
     this.routeActivationTracker.begin(this.router.url);
     void this.showErrorComponent(component, exception, this.rootInjector);
   }
@@ -1198,6 +1225,7 @@ export class CraftRouterOutletController {
       if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
+      this.settle.fail(this._wait);
       this.publishRouteActivation(
         'failed',
         error instanceof Error ? error.message : String(error),
@@ -1222,6 +1250,8 @@ export class CraftRouterOutletController {
       // A failed `loadChildren` shows no route at all.
       if (this._match) this.publishHead(this._refusedRoute);
       else this.headStore.remove(this);
+      // Only what the route's own handler asked to render is a page reached.
+      if (!component || !renderedException) this.settle.fail(this._wait);
       this.publishRouteActivation(
         'failed',
         _exception?._tag ?? 'Route activation failed.',
@@ -1313,7 +1343,7 @@ export class CraftRouterOutletController {
             untracked(level.match),
             level.reads,
           );
-          return guard(route as never, state as never);
+          return ɵcraftRouteStepProgram(guard(route as never, state as never));
         },
         level.injector,
         level.awaited,

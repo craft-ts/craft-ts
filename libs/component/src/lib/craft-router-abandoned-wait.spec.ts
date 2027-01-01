@@ -135,7 +135,7 @@ describe('a page left before it appears, for an address that ends nowhere', () =
       rendered.element.querySelector('.link')!.getAttribute('data-status');
     await settle();
 
-    await router.navigateByUrl('/p');
+    void router.navigateByUrl('/p');
     await settle();
     expect(status()).toBe('pending');
     waits.length = 0;

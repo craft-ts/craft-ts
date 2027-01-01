@@ -154,6 +154,9 @@ Split routes with `loadChildren` when code splitting or ownership boundaries mak
 that useful, or when the type check gets heavy. The start call follows the child
 collections. See **[Scaling routes](/guide/routing/scaling)**.
 
+Do not `await` a navigation inside `loadChildren`: the outlet would stay empty.
+[The code to write instead](/guide/routing/scaling#do-not-await-a-navigation-in-loadchildren).
+
 ## 3. Install the Oxlint rules
 
 Several rules enforce the exhaustiveness assert, the parent mount assertion and

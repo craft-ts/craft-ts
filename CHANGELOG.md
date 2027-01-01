@@ -2,6 +2,11 @@
 
 ### 🩹 Fixes
 
+- **router: guards and `redirectTo` functions that navigate to each other are
+  stopped.** A `canActivate` that navigates to a `redirectTo` leading back to it
+  froze the tab. After 20 navigations called in a row by guards and `redirectTo`
+  functions, with no rest, the next ones answer `false` and one error is
+  reported. A navigation called from anywhere else starts the count again.
 - core: a page left before it appears, for a redirection that reaches no address (`''`, an error, an exception, a loop) or for a `loadChildren` that fails, is no longer waited for: its link leaves the `pending` status. `getCurrentNavigation()` also answers `null` once a `loadChildren` has ended, whether it loaded or failed.
 - **core, component: a navigation called while a page is drawn is matched.** A
   page whose body navigates during its first drawing changed the address but
@@ -34,6 +39,46 @@
   page, and shared services are not touched.
 
 ### ⚠️ Breaking changes
+
+- **router: `navigate()` and `navigateByUrl()` answer once the navigation is
+  over.** The promise waits for the guards, `redirectTo`, `holdUntil`,
+  `loadChildren`, `loadComponent`, redirections and the page on screen. It is
+  `true` when the page is reached, and `false` when the navigation was refused,
+  blocked, replaced by another one, sent nowhere, failed, or asked for an
+  address already on the way (the first call keeps the outcome). It is `false`
+  too when the outlet that waits is removed, and for a call made by a
+  `NavigationStart` listener. It still answers at once when nothing waits.
+  Awaiting it in a `loadChildren`, or a service it reads, leaves the outlet
+  empty: call it without awaiting.
+
+  A call that was awaited to mean "the address is written" may now last, and
+  answer `false`:
+
+  ```ts
+  // before
+  await router.navigateByUrl('/orders');
+  focusFirstOrder();
+  // after
+  if (!(await router.navigateByUrl('/orders'))) return;
+  focusFirstOrder();
+  ```
+
+  Code that awaits the navigation before doing what the target page waits for
+  (a guard, a source, the routes of a `loadChildren`) now waits for itself:
+
+  ```ts
+  // before
+  await router.navigateByUrl('/account');
+  session.restore();
+  // after
+  const arrived = router.navigateByUrl('/account');
+  session.restore();
+  await arrived;
+  ```
+
+  With fake timers, advance the clock before awaiting the answer. A named
+  navigation that goes back to the previous page of the application
+  (`history.back()`) keeps answering at once.
 
 - **router: a `redirectTo` function is never run again.** An ordinary or `async`
   function that reads a source with no value yet cannot wait for it: the page

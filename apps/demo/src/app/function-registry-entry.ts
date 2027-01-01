@@ -5,6 +5,7 @@ import {
   runInCraftContext,
 } from '@craft-ts/core';
 import {
+  ɵcraftNavigationWithin,
   ɵinject as inject,
   ɵinjectCraftRandomRuntime,
   ɵinject,
@@ -143,16 +144,20 @@ export const provideMcpExperimentation = () => [
           }),
         ),
       navigate: (url) =>
-        runInCraftContext(injector, () =>
-          craftUse(function* () {
-            const router = yield* CraftRouter();
-            return router.navigateByUrl({
-              to: toCraftGotoTarget(url),
-            } as Parameters<CraftRouter['navigateByUrl']>[0]);
-          }),
+        ɵcraftNavigationWithin(
+          runInCraftContext(injector, () =>
+            craftUse(function* () {
+              const router = yield* CraftRouter();
+              return router.navigateByUrl({
+                to: toCraftGotoTarget(url),
+              } as Parameters<CraftRouter['navigateByUrl']>[0]);
+            }),
+          ),
+          // A page can wait for ever: the bridge answers with what it shows.
+          5_000,
         ).then((matched) => {
-          if (!matched) {
-            throw new Error(`goto "${url}" was not matched`);
+          if (matched === false) {
+            throw new Error(`goto "${url}" did not reach its page`);
           }
         }),
     });
