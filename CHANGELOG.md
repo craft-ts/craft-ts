@@ -22,6 +22,10 @@
   }
   ```
 
+  The render also rejects when the error component cannot be shown: it throws
+  while drawing, or a lazy one fails or gives none. A `CraftErrorHandler` that
+  throws rejects the render too, instead of stopping the Node process.
+
   A failed source read by a guard is also reported once to `CraftErrorHandler`
   during a server render, instead of twice.
 

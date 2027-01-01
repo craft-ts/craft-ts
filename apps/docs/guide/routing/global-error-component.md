@@ -92,7 +92,8 @@ the route's `errorComponent`, or else the global one.
 The failure is still reported: `navigateByUrl` rejects with the thrown error. It is not a typed
 exception, so `CraftGlobalError()` yields `null`.
 
-- If the error component throws too, the outlet stays empty. It does not try again.
+- If the error component throws too, the outlet stays empty. It does not try again. A server
+  render rejects with the first failure, and `CraftErrorHandler` receives what the component threw.
 - A layout that mounts its nested page along with itself fails with it: the outer outlet shows the
   error screen. A page that fails inside a layout already on screen replaces only that page.
 - The first page an application mounts has no navigation to reject: the mount itself fails, with no
@@ -108,6 +109,9 @@ leaves the host as it found it.
 If no error component is configured, `globalError()` and unhandled thrown errors leave the
 outlet in its `error` state without a component. Provide a global error component to render a
 fallback UI.
+
+A [server render](/guide/advanced/ssr-hydration#when-the-render-fails) has no `error` state to
+answer with: without an error component, `renderCraft` rejects.
 
 ## See Also
 

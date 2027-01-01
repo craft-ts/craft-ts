@@ -77,7 +77,10 @@ It rejects when:
 - a `canMatch`, `canActivate` or `holdUntil` throws or reads a failed source, or
   the redirection it asks for fails, loops or stays on the refused address;
 - a craft exception reaches no handler, or its handler throws;
-- `loadComponent`, `loadChildren` or the page throws.
+- `loadComponent`, `loadChildren` or the page throws, with no error component
+  to show;
+- an error component throws while it draws, or a lazy one (`errorComponent`,
+  `withErrorComponent()` or `renderComponent()`) fails to load or gives none.
 
 It resolves when the application answers: an error component is displayed (the
 route's `errorComponent`, the one given to `withErrorComponent()`, or the one a
@@ -89,7 +92,13 @@ The error screen must be an error component. A handler that answers
 `globalError()` without one, or a root component that only reads
 `CraftGlobalError`, leaves the render with no page, and it rejects.
 
-Failures are still reported to `CraftErrorHandler` as before. The result is
+The server waits for a lazy error component. One that has not answered after
+`timeoutMs` makes the render reject with the timeout. The client loads it again
+while it takes over the HTML, so the error screen is drawn a second time.
+
+Failures are still reported to `CraftErrorHandler` as before. A handler that
+throws during a server render makes it reject with the failure it was given, and
+what it threw is written with `console.error`. The result is
 returned whole, so nothing has been sent when the render fails. This also holds
 for a refused [form without JavaScript](/guide/app/forms-without-javascript),
 rendered again with `renderCraft`: its server function did not run.
