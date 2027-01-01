@@ -6,6 +6,7 @@ import {
   craftRoutes,
   craftRouteTarget,
   craftUntilSettled,
+  injectCraftGlobalError,
   provideCraftRouter,
   provideCraftViewTransitionsEnabled,
 } from '@craft-ts/core';
@@ -154,7 +155,7 @@ describe.each(Object.entries(refusals))(
 const Secret = craftComponent('StaleSecret', () => p('SECRET'));
 const Login = craftComponent('StaleLogin', () => p('LOGIN'));
 
-const liveOutcomes = ['redirect', 'stay', 'false'] as const;
+const liveOutcomes = ['redirect', 'stay', 'false', 'render', 'throw'] as const;
 
 /** A child already on screen whose live guard refuses while `/p` is checked. */
 async function refusedWhileLeaving(
@@ -171,18 +172,28 @@ async function refusedWhileLeaving(
   const leaf = compile({
     path: 'child',
     component: Secret,
+    errorComponent: { component: Failed },
     canActivate: function* () {
       if (allowed()) return true;
+      if (outcome === 'throw') throw new Error('guard boom');
       return outcome === 'false'
         ? false
         : craftException({ _tag: 'Denied' as const });
     },
-    ...(outcome === 'false'
+    ...(outcome === 'false' || outcome === 'throw'
       ? {}
       : {
           handleExceptions: {
-            Denied: craftExceptionHandler(function* ({ redirectUrl, stay }) {
-              return outcome === 'redirect' ? redirectUrl('/login') : stay();
+            Denied: craftExceptionHandler(function* ({
+              redirectUrl,
+              renderComponent,
+              stay,
+            }) {
+              return outcome === 'redirect'
+                ? redirectUrl('/login')
+                : outcome === 'render'
+                  ? renderComponent({ component: Failed })
+                  : stay();
             }),
           },
         }),
@@ -246,7 +257,7 @@ async function refusedWhileLeaving(
   await settle();
   const during = {
     url: router.url,
-    secret: rendered.element.textContent!.includes('SECRET'),
+    view: rendered.element.textContent,
     answer,
   };
   departure.open();
@@ -271,9 +282,10 @@ describe.each(liveOutcomes)(
     ])('takes the child off the screen at once, %s', async (_, options) => {
       const app = await refusedWhileLeaving(outcome, options);
 
+      // The refused page is off the screen, and no error screen replaces it.
       expect(app.during).toEqual({
         url: '/p',
-        secret: false,
+        view: expect.stringMatching(/^PARENT (MIDDLE )?$/),
         answer: undefined,
       });
       expect(app.after).toEqual({ url: '/p', view: 'PAGE', answer: true });
@@ -282,7 +294,7 @@ describe.each(liveOutcomes)(
     it('still refuses the child when the departure is refused', async () => {
       const app = await refusedWhileLeaving(outcome, { next: false });
 
-      expect(app.during.secret).toBe(false);
+      expect(app.during.view).toBe('PARENT ');
       expect(app.after.view).not.toContain('SECRET');
       expect(app.after.answer).toBe(false);
       expect(app.after.url).toBe(
@@ -295,7 +307,13 @@ describe.each(liveOutcomes)(
 const Failed = craftComponent('StaleFailed', () => p('FAILED'));
 const Waiting = craftComponent('StaleWaiting', () => p('WAITING'));
 
-const lateAnswers = ['an acceptance', 'a pending component'] as const;
+const lateAnswers = [
+  'an acceptance',
+  'a thrown error',
+  'a rendered exception',
+  'a load error',
+  'a pending component',
+] as const;
 
 /** A child entered first, whose answer comes while `/p` is checked. */
 async function answeringWhileLeaving(
@@ -334,8 +352,21 @@ async function answeringWhileLeaving(
           canActivate: function* () {
             yield* child.wait();
             if (late === 'a thrown error') throw new Error('guard boom');
-            return true;
+            return late === 'a rendered exception'
+              ? craftException({ _tag: 'Denied' as const })
+              : true;
           },
+          ...(late === 'a rendered exception'
+            ? {
+                handleExceptions: {
+                  Denied: craftExceptionHandler(function* ({
+                    renderComponent,
+                  }) {
+                    return renderComponent({ component: Failed });
+                  }),
+                },
+              }
+            : {}),
         };
   window.history.replaceState(null, '', '/other');
   document.title = 'START';
@@ -390,13 +421,17 @@ async function answeringWhileLeaving(
   else await new Promise((resolve) => setTimeout(resolve, 90));
   await settle();
   const during = { ...screen(), answer };
+  const reported = runInCraftContext(
+    rendered.injector,
+    () => injectCraftGlobalError()()?.['_tag'],
+  );
   child.open();
   await settle();
   if (next === 'cancelled') void router.navigateByUrl('/n/child');
   blocker?.reset();
   departure.open();
   await settle();
-  return { before, during, after: { ...screen(), answer } };
+  return { before, during, reported, after: { ...screen(), answer } };
 }
 
 describe.each(lateAnswers)(
@@ -405,6 +440,7 @@ describe.each(lateAnswers)(
     const shown = {
       'an acceptance': 'PARENT CHILD',
       'a thrown error': 'PARENT FAILED',
+      'a rendered exception': 'PARENT FAILED',
       'a load error': 'PARENT FAILED',
       'a pending component': 'PARENT CHILD',
     }[late];
@@ -521,4 +557,10 @@ it('drops the swap a View Transition runs after the page is left', async () => {
   await settle();
   await swap();
   expect(rendered.element.textContent).toBe('PAGE');
+});
+
+it('still reports the load error of a child whose page is being left', async () => {
+  const app = await answeringWhileLeaving('a load error', 'accepted');
+
+  expect(app.reported).toBeDefined();
 });

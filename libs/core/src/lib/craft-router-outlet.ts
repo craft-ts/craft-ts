@@ -876,15 +876,15 @@ export class CraftRouterOutletController {
     // A live guard whose exception is ignored: the page is already there.
     if (outcome.kind === 'data' || outcome.kind === 'noop') return;
     // The page holding this outlet is left: what is refused inside it still
-    // goes off the screen, but nothing moves the address any more.
-    if (
-      (outcome.kind === 'redirect' || outcome.kind === 'stay') &&
-      this.isInLeftPage()
-    ) {
-      this._admission = 'refused';
+    // goes off the screen, but nothing moves the address any more. An error is
+    // still reported below, without its screen.
+    if (this.isInLeftPage()) {
       this.clearTarget();
-      this.routeActivationTracker.release(this);
-      return;
+      if (outcome.kind === 'redirect' || outcome.kind === 'stay') {
+        this._admission = 'refused';
+        this.routeActivationTracker.release(this);
+        return;
+      }
     }
     this._admission = 'refused';
     this._refusedRoute = level.route;
@@ -1040,9 +1040,8 @@ export class CraftRouterOutletController {
     page?: CraftPageRender,
   ): void {
     // A page left shows nothing new: neither the page of a child route whose
-    // guards answer late, nor its pending component.
+    // guards answer late, nor its pending or error component.
     const isTooLate = (): boolean => {
-      if (!(page || target === untracked(this.pendingTarget))) return false;
       if (!this.isInLeftPage()) return false;
       this.routeActivationTracker.release(this);
       return true;
@@ -1260,6 +1259,17 @@ export class CraftRouterOutletController {
      */
     renderedException?: string,
   ): Promise<void> {
+    // A page left shows no error screen: the failure is only reported.
+    const reportedOnly = (): boolean => {
+      if (!this.isInLeftPage()) return false;
+      this.settle.fail(this._wait);
+      this.publishRouteActivation(
+        'failed',
+        _exception?._tag ?? 'Route activation failed.',
+      );
+      return true;
+    };
+    if (reportedOnly()) return;
     const navId = this._navId;
     let resolved: CraftRouteTargetInput | null;
     try {
@@ -1276,7 +1286,7 @@ export class CraftRouterOutletController {
       return;
     }
     // Left while the component was loading.
-    if (this._navId !== navId) return;
+    if (this._navId !== navId || reportedOnly()) return;
     const target = resolved ? normalizeCraftRouteTarget(resolved) : null;
     // Keeping this pinned at `null` would silently
     // emptied the error surface: nothing was reported through
