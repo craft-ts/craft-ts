@@ -58,12 +58,23 @@ export function throwCleanupErrors(errors: unknown[] | undefined): void {
 
 /**
  * What a re-render removed and could not release: reported, since throwing would
- * leave the replacement half done and stop whoever wrote the signal.
+ * leave the replacement half done and stop whoever wrote the signal. So would a
+ * handler that throws: what it threw reaches the page like any uncaught error.
  */
 function reportCleanupError(context: RenderContext, error: unknown): void {
-  (
-    context.injector.get(ɵCraftErrorHandler, null) ?? new ɵCraftErrorHandler()
-  ).handleError(error);
+  try {
+    (
+      context.injector.get(ɵCraftErrorHandler, null) ?? new ɵCraftErrorHandler()
+    ).handleError(error);
+  } catch (thrown) {
+    if (typeof globalThis.reportError === 'function') {
+      globalThis.reportError(thrown);
+      return;
+    }
+    queueMicrotask(() => {
+      throw thrown;
+    });
+  }
 }
 
 /** Mounts one virtual node before `before`, as `mount-node.ts` does. */

@@ -1,3 +1,4 @@
+import { ɵhandleCraftError } from './craft-report-error';
 import {
   computed,
   CraftErrorHandler,
@@ -387,9 +388,10 @@ export function ɵwatchCraftLiveGuard(
       } catch (error) {
         // Whoever wrote the signal has nothing to do with it, and the guard
         // is judged again all the same.
-        (
-          injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler()
-        ).handleError(error);
+        ɵhandleCraftError(
+          injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler(),
+          error,
+        );
       }
       current = {
         scope: CraftInjector.create({

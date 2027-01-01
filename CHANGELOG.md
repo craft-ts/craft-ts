@@ -21,7 +21,8 @@
   page left stopped the render halfway. A re-render now reports such a failure
   to `CraftErrorHandler` and completes, and so does an outlet going on to another
   page and a live guard judged again: writing the signal it reads no longer
-  throws.
+  throws. A `CraftErrorHandler` that throws there, or on a redirect loop or a
+  guard error, changes nothing either: what it threw goes to `reportError`.
 - **core: a page being left no longer shows anything new.** A nested guard
   accepting late showed its page and its title under the next address, and so
   did a pending component. A nested guard that threw or rendered a component,

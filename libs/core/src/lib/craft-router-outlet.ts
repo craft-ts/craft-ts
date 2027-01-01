@@ -1,3 +1,4 @@
+import { ɵhandleCraftError } from './craft-report-error';
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import { ɵcraftRouteStepProgram } from './craft-route-step';
 import {
@@ -1074,7 +1075,7 @@ export class CraftRouterOutletController {
     const { redirections } = this.settle;
     redirections.push(refused ?? this.router.url);
     if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      this.errorHandler.handleError(ɵredirectLoopError(redirections));
+      ɵhandleCraftError(this.errorHandler, ɵredirectLoopError(redirections));
       redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
@@ -1819,7 +1820,7 @@ export class CraftRouterOutletController {
   private publishThrownError(error: unknown): AnyCraftException | null {
     const exception = isCraftException(error) ? error : null;
     this.publishGlobalError(exception);
-    if (!exception) this.errorHandler.handleError(error);
+    if (!exception) ɵhandleCraftError(this.errorHandler, error);
     return exception;
   }
 
