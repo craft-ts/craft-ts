@@ -534,9 +534,9 @@ export class CraftRouterOutletController {
     const childMatchSignal = ɵinjectCraftChildMatch();
     this._childMatch = childMatchSignal;
     // Created by a navigation under way: it started before this could hear it.
-    this._routeNavigationId =
-      childMatchSignal &&
-      PAGE_HOLDERS.get(childMatchSignal)?.outlet._routeNavigationId;
+    this._routeNavigationId = childMatchSignal
+      ? PAGE_HOLDERS.get(childMatchSignal)?.outlet._routeNavigationId
+      : undefined;
     // Registered in construction order: an outer outlet before those inside it.
     this.headStore.register(this, childMatchSignal, (childMatch) =>
       [...this._heldScopes].some((scope) => scope.childMatch === childMatch),
