@@ -61,7 +61,10 @@ export function throwCleanupErrors(errors: unknown[] | undefined): void {
  * leave the replacement half done and stop whoever wrote the signal. So would a
  * handler that throws: what it threw reaches the page like any uncaught error.
  */
-export function reportCleanupError(context: RenderContext, error: unknown): void {
+export function reportCleanupError(
+  context: RenderContext,
+  error: unknown,
+): void {
   try {
     (
       context.injector.get(ɵCraftErrorHandler, null) ?? new ɵCraftErrorHandler()
