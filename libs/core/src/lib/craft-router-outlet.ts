@@ -482,8 +482,6 @@ export class CraftRouterOutletController {
      */
     screenAwaited?: number | undefined;
   } | null = null;
-  /** The page taken off that has been asked for, until something is shown. */
-  private _returning: typeof this._takenOff = null;
   /** The scope of a page hidden before its refusal was handled: its guards still run. */
   private _hiddenScope: CraftRouteScope | null = null;
   /** The live guards whose last answer refuses their page. */
@@ -535,6 +533,10 @@ export class CraftRouterOutletController {
     this.destroyRef.onDestroy(() => endedNowhere.delete(takeBack));
     const childMatchSignal = ɵinjectCraftChildMatch();
     this._childMatch = childMatchSignal;
+    // Created by a navigation under way: it started before this could hear it.
+    this._routeNavigationId =
+      childMatchSignal &&
+      PAGE_HOLDERS.get(childMatchSignal)?.outlet._routeNavigationId;
     // Registered in construction order: an outer outlet before those inside it.
     this.headStore.register(this, childMatchSignal, (childMatch) =>
       [...this._heldScopes].some((scope) => scope.childMatch === childMatch),
@@ -591,7 +593,7 @@ export class CraftRouterOutletController {
       },
       () => this.dropLeftGuards(),
       () => {
-        this._takenOff = this._returning = null;
+        this._takenOff = null;
       },
       () => {
         const watch = this._matchWatch;
@@ -1419,7 +1421,7 @@ export class CraftRouterOutletController {
       this.releaseLeftScopes();
       // Before the page they guard goes: what a guard created ends first.
       this.dropLeftGuards();
-      this._takenOff = this._returning = null;
+      this._takenOff = null;
       // Before rendering: a page may navigate while it is being drawn.
       if (onCommit) {
         this._appeared = true;
@@ -1932,9 +1934,13 @@ export class CraftRouterOutletController {
     ) {
       return;
     }
+    // Asked for once: refused again, or dropped on the way, it is not due.
     this._takenOff = null;
-    this._returning = takenOff;
-    void this.router.navigateByUrl(takenOff.url, GUARD_ANSWER);
+    // A navigation a blocker holds is the visitor's: it stays held.
+    void this.router.navigateByUrl(takenOff.url, {
+      ...GUARD_ANSWER,
+      ɵkeepsHeld: true,
+    });
   };
 
   /** Ends the live guards of the page being left: it goes off the screen. */
@@ -1957,17 +1963,6 @@ export class CraftRouterOutletController {
 
   /** `teardown` for an outlet that goes on: a guard failing to end is reported. */
   private replacePage(): void {
-    // The return to a page taken off, dropped before it appeared: still due.
-    const back = this._returning;
-    if (
-      back &&
-      !this._appeared &&
-      this._match &&
-      serializeLocation(this._match) === back.url
-    ) {
-      this._takenOff = back;
-      this._returning = null;
-    }
     this.releaseGuards(this._liveGuards.splice(0));
     this.teardown();
   }

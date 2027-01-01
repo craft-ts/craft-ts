@@ -46,8 +46,9 @@ async function mount({
   closes = false,
   transitions = false,
   nested = false,
+  server = false,
 }: {
-  target: '/login' | '/held' | '/nowhere';
+  target: '/login' | '/held' | '/nowhere' | '/hop';
   /** The handler renders a screen loaded on demand instead of redirecting. */
   screen?: 'loads' | 'fails' | 'ready';
   /** The handler answers `stay()`. */
@@ -57,11 +58,14 @@ async function mount({
   transitions?: boolean;
   /** `/n` is the child `/s/n` of a layout. */
   nested?: boolean;
+  /** The guard of `/n`, once it has let a first visit through, waits then refuses. */
+  server?: boolean;
 }) {
   const allowed = signal(true);
   /** The runs of the guard of `/n` whose scope has not ended. */
   let live = 0;
   let liveAtHandler: number | undefined;
+  let runs = 0;
   const held = gate();
   // Makes the next activation of `/n` wait before showing its page.
   const again = gate();
@@ -88,10 +92,16 @@ async function mount({
     component: page('SECRET'),
     canActivate: function* () {
       live++;
+      const run = ++runs;
       inject(DestroyRef).onDestroy(() => live--);
       if (allowed()) {
         if (slowAgain) yield* again.wait();
-        return true;
+        if (!server || run === 1) return true;
+        yield* craftUntilSettled(
+          (function* () {
+            return sleep();
+          })(),
+        );
       }
       return closes ? false : craftException({ _tag: 'Denied' as const });
     },
@@ -151,6 +161,15 @@ async function mount({
     },
     // A redirection that reaches no address: the navigation leads nowhere.
     { path: 'gone', redirectTo: () => '' },
+    {
+      // Its guard sends to a dead end itself, instead of answering with it.
+      path: 'hop',
+      component: page('HOP'),
+      canActivate: function* () {
+        void router.navigateByUrl('/gone');
+        return false;
+      },
+    },
     {
       path: 'back',
       component: page('BACK'),
@@ -232,6 +251,7 @@ async function mount({
     view,
     live: () => live,
     liveAtHandler: () => liveAtHandler,
+    runs: () => runs,
   };
 }
 
@@ -652,6 +672,156 @@ describe('a page refused leaves the screen', () => {
           expect(app.view()).not.toContain('SECRET');
         },
       );
+    },
+  );
+
+  describe.each([
+    ['top', false, false],
+    ['top', false, true],
+    ['under a layout', true, false],
+    ['under a layout', true, true],
+  ] as const)(
+    'asked for again once (%s, nested: %s, view transitions: %s)',
+    (_, nested, transitions) => {
+      // The visit and its live guard, the refusal, the live guard once allowed
+      // again, and the one return.
+      const RUNS = 5;
+
+      it('stops there when its own guard refuses the return', async () => {
+        const app = await mount({
+          target: '/login',
+          screen: 'fails',
+          server: true,
+          nested,
+          transitions,
+        });
+        app.allowed.set(false);
+        await app.settle();
+        await app.openScreen();
+        app.allowed.set(true);
+        await app.settle();
+        await app.settle();
+
+        expect(app.runs()).toBe(RUNS);
+
+        await app.go('/gone');
+        await app.settle();
+
+        expect(app.runs()).toBe(RUNS);
+        expect(app.view()).not.toContain('SECRET');
+      });
+
+      it('stops there when the redirection of its refusal navigates on', async () => {
+        const app = await mount({
+          target: '/hop',
+          server: true,
+          nested,
+          transitions,
+        });
+        app.allowed.set(false);
+        await app.settle();
+        app.allowed.set(true);
+        await app.settle();
+        await app.settle();
+
+        expect(app.runs()).toBe(RUNS);
+        expect(app.view()).not.toContain('SECRET');
+      });
+
+      it('is not asked for again once dropped on the way', async () => {
+        const app = await mount({
+          target: '/login',
+          screen: 'fails',
+          server: true,
+          nested,
+          transitions,
+        });
+        app.allowed.set(false);
+        await app.settle();
+        await app.openScreen();
+        app.allowed.set(true);
+        // Its guard has not refused it yet when the visitor leaves.
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        await app.go('/held');
+        const runs = app.runs();
+
+        await app.go('/gone');
+        app.held.open();
+        await app.settle();
+
+        expect(app.runs()).toBe(runs);
+        expect(app.view()).not.toContain('SECRET');
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'waits for its error screen before coming back (under a layout: %s)',
+    async (nested) => {
+      const app = await mount({ target: '/login', screen: 'loads', nested });
+      app.allowed.set(false);
+      await app.settle();
+
+      app.allowed.set(true);
+      await app.settle();
+      expect(app.view()).not.toContain('SECRET');
+
+      await app.openScreen();
+      expect(app.view()).toBe(nested ? 'A ERROR' : 'ERROR');
+    },
+  );
+
+  describe.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])(
+    'while a blocker holds a navigation (under a layout: %s, view transitions: %s)',
+    (nested, transitions) => {
+      const held = async () => {
+        const app = await mount({
+          target: '/login',
+          screen: 'fails',
+          nested,
+          transitions,
+        });
+        app.allowed.set(false);
+        await app.settle();
+        await app.openScreen();
+        const blocker = app.router.block({
+          when: ({ url }) => url === '/x',
+        });
+        await app.go('/x');
+        app.allowed.set(true);
+        await app.settle();
+
+        expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
+        expect(blocker.status()).toBe('blocked');
+        return { app, blocker };
+      };
+
+      it('comes back, and the navigation held still goes on', async () => {
+        const { app, blocker } = await held();
+
+        let left: boolean | undefined;
+        void blocker.proceed().then((value) => (left = value));
+        await app.settle();
+
+        expect(left).toBe(true);
+        expect(app.router.url).toBe('/x');
+        expect(app.view()).toBe('PLAIN');
+      });
+
+      it('stays there once the navigation held is dropped', async () => {
+        const { app, blocker } = await held();
+
+        blocker.reset();
+        await app.settle();
+
+        expect(app.router.url).toBe(nested ? '/s/n' : '/n');
+        expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
+      });
     },
   );
 });
