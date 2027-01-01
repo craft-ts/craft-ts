@@ -136,6 +136,8 @@ import {
   toExternalCraftRouterUrl,
   type CraftCompiledRoute,
   type CraftLocation as RuntimeCraftLocation,
+  type ɵCraftRefusedLocation,
+  type ɵCraftReplay,
 } from './host/craft-router-runtime';
 import { ɵcreateDrawnNavigationBound } from './craft-drawn-navigation-bound';
 import {
@@ -446,7 +448,9 @@ export type CraftRouter = {
    * is true — links, `navigate`, Back/Forward and (by default) closing the
    * tab — until `proceed()` or `reset()` is called on the returned blocker.
    * Back/Forward cannot be paused: the browser's move is undone, and
-   * `proceed()` then navigates to the held URL as a new entry.
+   * `proceed()` then makes it again, same direction and distance, without a
+   * new entry. If it cannot (the entry is gone, another one was added outside
+   * the router, the browser does not move), it navigates to the held URL.
    *
    * ```ts
    * const router = yield* CraftRouter();
@@ -1487,6 +1491,8 @@ function createNativeCraftRouter(
   let navigationId = 0;
   /** A navigation is telling its `NavigationStart` listeners it starts. */
   let announcing = false;
+  /** The move `proceed()` makes again is arriving: its wait is already open. */
+  let replaying = false;
 
   // `commit` emits the router events for Craft-initiated navigations. A
   // browser back/forward changes history without going through `commit`, so
@@ -1497,8 +1503,10 @@ function createNativeCraftRouter(
     const left = address;
     address = ɵcraftPageAddress(url);
     if (source !== 'browser') return;
+    const replayed = replaying;
+    replaying = false;
     // The visitor goes elsewhere in the history: what was waited for is given up.
-    if (address !== left) settle?.close(false);
+    if (address !== left && !replayed) settle?.close(false);
     // A refusal there is not one of those before it, even before the router rests.
     settle?.newRow();
     const id = ++navigationId;
@@ -1586,13 +1594,48 @@ function createNativeCraftRouter(
     return { toString: () => url, __craftUrlTree: true as const };
   };
 
+  // What `proceed()` does: a held Back or Forward is made again, and answers
+  // like a navigation would; anything else is navigated to.
+  const proceedTo = (
+    url: string,
+    extras?: CraftNavigationExtras,
+    replay?: ɵCraftReplay,
+  ): Promise<boolean> => {
+    if (replay) {
+      let answer: (() => Promise<boolean>) | undefined;
+      let fallback: Promise<boolean> | undefined;
+      const landed = replay(
+        () => {
+          replaying = true;
+          answer = settle?.begin(
+            url,
+            untracked(() => serializeLocation(location())),
+            undefined,
+          );
+        },
+        // Written at once, before a navigation asked next. `async` keeps what
+        // it throws for the answer.
+        () => (fallback = (async () => commitNow(url, extras))()),
+      );
+      if (landed) {
+        return (async () => {
+          const arrived = await landed;
+          if (fallback) return fallback;
+          return arrived && (answer?.() ?? true);
+        })();
+      }
+    }
+    return commitNow(url, extras);
+  };
+
   const gate = createCraftNavigationGate(
-    (url, extras) => commitNow(url, extras),
+    proceedTo,
     ɵinjectCraftPlatform()?.window ??
       (typeof window === 'undefined' ? undefined : window),
   );
   const stopIntercepting = history.intercept?.(
-    (next) => !gate.hold(serializeLocation(next)),
+    (next: ɵCraftRefusedLocation) =>
+      !gate.hold(serializeLocation(next), undefined, next.ɵreplay),
   );
   try {
     inject(DestroyRef).onDestroy(() => {
