@@ -317,8 +317,7 @@ const plugin = {
     'require-generator-resource-loader': requireGeneratorResourceLoader,
     'no-dead-abort-check-in-query-loader': noDeadAbortCheckInQueryLoader,
     'no-redundant-craft-await': noRedundantCraftAwait,
-    'no-awaited-navigation-in-load-children':
-      noAwaitedNavigationInLoadChildren,
+    'no-awaited-navigation-in-load-children': noAwaitedNavigationInLoadChildren,
     'require-primitive-context': requirePrimitiveContext,
     'no-throw': noThrow,
     'no-render-writes': noRenderWrites,
