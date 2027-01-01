@@ -1644,7 +1644,8 @@ export class CraftRouterOutletController {
     if (reportedOnly()) return;
     const navId = this._navId;
     const takenOff = this._takenOff;
-    if (takenOff) takenOff.screenAwaited = this._routeNavigationId;
+    // 0: the page was opened directly, no navigation has started.
+    if (takenOff) takenOff.screenAwaited = this._routeNavigationId ?? 0;
     let resolved: CraftRouteTargetInput | null;
     try {
       const resolving = resolveComponentInput(input);
@@ -1926,8 +1927,7 @@ export class CraftRouterOutletController {
     if (
       takenOff === null ||
       this._refusing.size ||
-      (takenOff.screenAwaited !== undefined &&
-        takenOff.screenAwaited === this._routeNavigationId) ||
+      takenOff.screenAwaited === (this._routeNavigationId ?? 0) ||
       // The outlet, or the page that holds it, is on its way out.
       this._pendingDeactivation ||
       this.isInLeftPage()

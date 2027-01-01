@@ -48,6 +48,7 @@ async function mount({
   transitions = false,
   nested = false,
   server = false,
+  direct = false,
 }: {
   target: '/login' | '/held' | '/nowhere' | '/hop';
   /** The handler renders a screen loaded on demand instead of redirecting. */
@@ -61,6 +62,8 @@ async function mount({
   nested?: boolean;
   /** The guard of `/n`, once it has let a first visit through, waits then refuses. */
   server?: boolean;
+  /** The address of `/n` is the one the application is opened at. */
+  direct?: boolean;
 }) {
   const allowed = signal(true);
   /** The runs of the guard of `/n` whose scope has not ended. */
@@ -196,7 +199,8 @@ async function mount({
     layout,
   ]);
   const swaps: (() => void)[] = [];
-  window.history.replaceState(null, '', '/start');
+  const opened = nested ? '/s/n' : '/n';
+  window.history.replaceState(null, '', direct ? opened : '/start');
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
       provideCraftRouter(
@@ -229,7 +233,7 @@ async function mount({
     await settle();
   };
   await settle();
-  await go(nested ? '/s/n' : '/n');
+  if (!direct) await go(opened);
   const view = () => rendered.element.textContent ?? '';
   expect(view()).toBe(nested ? 'A SECRET' : 'SECRET');
   const openScreen = async () => {
@@ -769,6 +773,27 @@ describe('a page refused leaves the screen', () => {
     'waits for its error screen before coming back (under a layout: %s)',
     async (nested) => {
       const app = await mount({ target: '/login', screen: 'loads', nested });
+      app.allowed.set(false);
+      await app.settle();
+
+      app.allowed.set(true);
+      await app.settle();
+      expect(app.view()).not.toContain('SECRET');
+
+      await app.openScreen();
+      expect(app.view()).toBe(nested ? 'A ERROR' : 'ERROR');
+    },
+  );
+
+  it.each([false, true])(
+    'waits for it too on the page opened directly (under a layout: %s)',
+    async (nested) => {
+      const app = await mount({
+        target: '/login',
+        screen: 'loads',
+        nested,
+        direct: true,
+      });
       app.allowed.set(false);
       await app.settle();
 
