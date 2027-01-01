@@ -79,6 +79,8 @@ interface Setup {
   readonly errorScreen?: boolean;
   /** The nested pages sit under a second layout. */
   readonly deep?: boolean;
+  /** What the live guard of the page creates fails to end. */
+  readonly guardEndThrows?: boolean;
 }
 
 async function mount({
@@ -92,6 +94,7 @@ async function mount({
   redirection = '/login',
   errorScreen = false,
   deep = false,
+  guardEndThrows = false,
 }: Setup = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -140,6 +143,7 @@ async function mount({
         // The first judgement is the entry: what it creates goes with the route.
         // The next ones belong to the live guard.
         log.push(run === 1 ? '-route' : '-judgement');
+        if (guardEndThrows && run > 1) throw new Error('guard end failed');
       });
       if (allowed()) return true;
       if (refusal === 'throw') throw new Error('guard boom');
@@ -1039,3 +1043,29 @@ describe.each(hollow)(
     );
   },
 );
+
+describe('a guard of the page left that fails to end', () => {
+  it.each([
+    ['at the top', {}, 'PAGE'],
+    ['at the top, with View Transitions', { transitions: true }, 'PAGE'],
+    ['between siblings', { nested: true }, 'LAYOUT PAGE'],
+  ] as const)(
+    'reports it and answers the navigation %s',
+    async (_, options, shown) => {
+      const app = await mount({ ...options, guardEndThrows: true });
+      const reported = vi.mocked(console.error);
+      await app.go('/p');
+      reported.mockClear();
+      app.departure.open();
+      await app.settle();
+
+      expect(app.answers['/p']).toBe(true);
+      expect(app.screen()[1]).toBe(shown);
+      expect(reported.mock.calls.map(([error]) => String(error))).toEqual([
+        'Error: guard end failed',
+      ]);
+      expect(app.log).toEqual(['-judgement', '-page', '-route']);
+      expect([...app.live]).toEqual([]);
+    },
+  );
+});

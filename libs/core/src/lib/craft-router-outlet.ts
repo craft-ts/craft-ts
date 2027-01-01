@@ -1581,7 +1581,12 @@ export class CraftRouterOutletController {
     const guards = this._leftGuards;
     if (guards.length === 0) return;
     this._leftGuards = [];
-    runCraftCleanups(guards);
+    // Often in the middle of a swap: what fails to end stops nothing else.
+    try {
+      runCraftCleanups(guards);
+    } catch (error) {
+      this.errorHandler.handleError(error);
+    }
   }
 
   /** The page is there: follows the reasons its routes give to leave it. */
