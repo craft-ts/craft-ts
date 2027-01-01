@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect, craftComputed, mutation } from '@craft-ts/core';
+import { untracked } from '../../libs/core/src/lib/host/craft-signal';
+import { it, vi } from 'vitest';
+import { craftComponent, div, forNode, ifNode, span, button } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent;
+let n = 0;
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const comp = (f: any): any => (craftComponent as any)('C' + ++n, f);
+async function cas(nom: string, page: () => { root: any; ops?: (() => void)[]; attendu?: string }) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let err = ''; let view: any; let attendu: string | undefined;
+  try { const p = page(); attendu = p.attendu; view = await render(comp(p.root)); for (const o of p.ops ?? []) o(); await tick(); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 200); }
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  warn.mockRestore();
+  const el = view?.nativeElement ?? view?.element;
+  const texte = String(el?.textContent);
+  console.log(`@@ ${nom} | NODE_ENV=${process.env.NODE_ENV} | affiché=${JSON.stringify(texte.length > 60 ? texte.slice(0, 60) + '…(' + texte.length + ')' : texte)}${attendu !== undefined ? ' attendu=' + JSON.stringify(attendu) : ''} | messages=${msgs.length}${msgs[0] ? ' | ' + [...new Set(msgs.map((m) => m.replace(/#\d+/g, '').slice(15, 75)))].slice(0, 3).join(' || ') : ''}${err}`);
+  try { view?.destroy(); } catch {}
+}
+const cond = (f: () => boolean) => function* () { return f(); };
+it('essais', async () => {
+  await cas('A1 computed filtrant: le bloc lit hasItems (computed), le contenu ajoute un item', () => {
+    const items = craftSignal<number[]>([1]);
+    const Child = comp(function* (): any { yield* craftEffect('w' + n, () => { items.set([1, 2]); }); return span('liste'); });
+    return { root: function* (): any { const hasItems: any = yield* (craftComputed as any)('hasItems', () => items().length > 0); return div([ifNode('b', function* (): any { return yield* hasItems(); }, () => Child({}), () => span('vide'))]); }, attendu: 'liste' };
+  });
+  await cas('B3 à travers un computed: le bloc lit c=d*2, le contenu écrit d', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    return { root: function* (): any { const c: any = yield* (craftComputed as any)('c', () => d() * 2); return div([ifNode('b', function* (): any { return (yield* c()) === 0; }, () => W({}), () => span('closed'))]); }, attendu: 'closed' };
+  });
+  await cas('B6 200 lignes atteintes', () => {
+    const d = craftSignal(0); let k = 0;
+    const W = comp(function* (): any { d.set(++k); return span('w'); });
+    return { root: function* (): any { return div(forNode(() => Array.from({ length: 200 }, (_, i) => i), { track: (v: number) => v } as any, (() => [span('T' + d()), W({})]) as any)); } };
+  });
+  await cas('C1b forNode dont la source grandit d\'une ligne à chaque passage (jamais stable en 8)', () => {
+    const L = craftSignal([1]);
+    const Row = comp(function* (): any { const now = untracked(L); if (now.length < 30) L.set([...now, now.length + 1]); return span('r'); });
+    return { root: function* (): any { return div(forNode(() => L(), { track: (v: number) => v } as any, (() => Row({})) as any)); }, attendu: 'r'.repeat(30) };
+  });
+  await cas('S1 selectOrCreate dans le gabarit d\'une ligne de forNode', () => {
+    return { root: function* (): any {
+      const rename: any = yield* (mutation as any)('rename', { method: (id: string) => id, identifier: (id: string) => id, loader: async ({ params }: any) => ({ id: params }) });
+      return div(forNode(() => ['u1', 'u2', 'u3'], { track: (v: string) => v } as any, ((id: any) => { const entry = rename.selectOrCreate(untracked(id)); return span(function* (): any { return (yield* entry.status()) + ' '; }); }) as any));
+    }, attendu: 'idle idle idle ' };
+  });
+  await cas('S2 selectOrCreate dans la condition d\'un ifNode', () => {
+    return { root: function* (): any {
+      const rename: any = yield* (mutation as any)('rename', { method: (id: string) => id, identifier: (id: string) => id, loader: async ({ params }: any) => ({ id: params }) });
+      return div([ifNode('busy', function* (): any { return (yield* rename.selectOrCreate('u1').status()) === 'loading'; }, () => span('en cours'), () => span('libre'))]);
+    }, attendu: 'libre' };
+  });
+  await cas('S3 selectOrCreate deux liaisons sur la même entrée: seule la première écrit', () => {
+    return { root: function* (): any {
+      const rename: any = yield* (mutation as any)('rename', { method: (id: string) => id, identifier: (id: string) => id, loader: async ({ params }: any) => ({ id: params }) });
+      return div([span(function* (): any { return (yield* rename.selectOrCreate('u1').status()) + ' '; }), span(function* (): any { return yield* rename.selectOrCreate('u1').status(); })]);
+    }, attendu: 'idle idle' };
+  });
+}, 60000);

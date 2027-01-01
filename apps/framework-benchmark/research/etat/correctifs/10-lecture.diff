@@ -1,0 +1,44 @@
+diff --git a/libs/core/src/lib/host/craft-signal.ts b/libs/core/src/lib/host/craft-signal.ts
+index a388a996..546b7523 100644
+--- a/libs/core/src/lib/host/craft-signal.ts
++++ b/libs/core/src/lib/host/craft-signal.ts
+@@ -170,6 +170,16 @@ export function craftSignal<T>(
+   return branded;
+ }
+ 
++/**
++ * Another signal reading `source`, without its write methods: a function of its
++ * own, that members can be put on, with no node of its own in the graph.
++ */
++export function ɵcraftReadonlySignal<T>(
++  source: CraftSignal<T>,
++): CraftSignal<T> {
++  return withAsReadonly(brand((() => source()) as CraftSignal<T>));
++}
++
+ /**
+  * A renderer-private reactive cell: read, `set`, `update` — nothing else.
+  *
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index cc69f2f4..e3d3b382 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -16,6 +16,7 @@ import {
+   craftComputed,
+   craftLinkedSignal,
+   craftSignal,
++  ɵcraftReadonlySignal,
+   isCraftSignal,
+   type CraftSignal,
+   type CraftWritableSignal,
+@@ -736,7 +737,9 @@ function createStateRef<StateType>(
+           })
+         : craftSignal(initialStateValue);
+   const readonlyStateSignal = isCraftSignal(stateSignal)
+-    ? craftComputed(() => stateSignal())
++    ? isSignalState
++      ? craftComputed(() => stateSignal())
++      : ɵcraftReadonlySignal(stateSignal)
+     : 'asReadonly' in stateSignal &&
+         typeof (stateSignal as { asReadonly?: unknown }).asReadonly ===
+           'function'

@@ -1,0 +1,161 @@
+// Écouteur de la variante candidate (étape D1) : celui de la dormante de C2, plus
+// la reprise des champs et le téléchargement au repos. Seul JavaScript de la page
+// avant le premier geste. `preparer.mjs` remplace les jetons, puis minifie.
+(() => {
+  const FICHIERS = PRECHARGE;
+  // Vrai pour une route qui doit agir sans geste (requête non résolue au rendu).
+  const agitSeule = AUTO;
+  // File unique et ordonnée. Geste : [cible, événement]. Saisie :
+  // [champ, null, valeur, émettre change, début et fin de sélection].
+  const file = [];
+  let commence = false;
+  const retenus = ['click', 'keydown', 'submit'];
+  // `pointerdown` et `focusin` réveillent sans rien retenir. Pas de survol.
+  const hatifs = ['pointerdown', 'focusin'];
+  // Ni annulés ni filtrés sur `isTrusted`.
+  const saisies = ['input', 'change'];
+  const CHAMPS = 'input,textarea,select';
+
+  const coche = (c) => c.type === 'checkbox' || c.type === 'radio';
+  const lire = (c) =>
+    coche(c)
+      ? c.checked
+      : c.multiple && c.options
+        ? [...c.options].map((o) => o.selected)
+        : c.value;
+  const entree = (c, change) => [
+    c,
+    null,
+    lire(c),
+    change || coche(c) || c.localName === 'select',
+    c.selectionStart,
+    c.selectionEnd,
+  ];
+  // Valeur différente de celle du HTML, donc posée avant le réveil.
+  const modifie = (c) => {
+    if (c.type === 'file' || c.type === 'hidden') return false;
+    if (coche(c))
+      return (
+        c.checked !== c.defaultChecked && (c.type !== 'radio' || c.checked)
+      );
+    if (c.localName === 'select') {
+      const options = [...c.options];
+      if (c.multiple)
+        return options.some((o) => o.selected !== o.defaultSelected);
+      return (
+        c.selectedIndex !==
+        Math.max(
+          0,
+          options.findIndex((o) => o.defaultSelected),
+        )
+      );
+    }
+    // Sans attribut, le navigateur invente une valeur : rien à comparer.
+    if ((c.type === 'range' || c.type === 'color') && !c.hasAttribute('value'))
+      return false;
+    return c.value !== c.defaultValue;
+  };
+
+  const rejouer = () => {
+    for (const type of retenus) removeEventListener(type, retenir, true);
+    for (const type of hatifs) removeEventListener(type, reveiller, true);
+    for (const type of saisies) removeEventListener(type, noter, true);
+    for (const [cible, evenement, valeur, change, debut, fin] of file) {
+      if (!cible.isConnected) continue;
+      if (!evenement) {
+        if (Array.isArray(valeur))
+          [...cible.options].forEach((o, i) => (o.selected = valeur[i]));
+        else if (typeof valeur === 'boolean') cible.checked = valeur;
+        else cible.value = valeur;
+        if (debut != null && cible === document.activeElement)
+          cible.setSelectionRange(debut, fin);
+        cible.dispatchEvent(new Event('input', { bubbles: true }));
+        if (change)
+          cible.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (evenement.type === 'submit')
+        cible.requestSubmit(evenement.submitter);
+      else
+        cible.dispatchEvent(
+          new evenement.constructor(evenement.type, evenement),
+        );
+    }
+  };
+
+  const reveiller = () => {
+    if (commence) return;
+    commence = true;
+    for (const href of FICHIERS) {
+      const lien = document.createElement('link');
+      lien.rel = 'modulepreload';
+      lien.crossOrigin = '';
+      lien.href = href;
+      document.head.append(lien);
+    }
+    import(ENTREE)
+      .then((module) => {
+        // Juste avant l'hydratation : ce qui a changé sans événement vu.
+        file.unshift(
+          ...[...document.querySelectorAll(CHAMPS)]
+            .filter((c) => modifie(c) && !file.some(([x]) => x === c))
+            .map((c) => entree(c, false)),
+        );
+        // La file reste ouverte jusqu'à la fin de l'hydratation.
+        return module.reveiller();
+      })
+      .then(rejouer)
+      .catch((erreur) => {
+        // Visible, et vue par les bancs comme une erreur de page.
+        setTimeout(() => {
+          throw erreur;
+        });
+      });
+  };
+
+  const noter = (e) => {
+    reveiller();
+    const c = e.target;
+    if (!c.matches?.(CHAMPS) || c.type === 'file') return;
+    const suivante = entree(c, e.type === 'change');
+    const derniere = file.at(-1);
+    // Deux saisies consécutives du même champ n'en font qu'une.
+    if (derniere && !derniere[1] && derniere[0] === c) {
+      suivante[3] ||= derniere[3];
+      file.pop();
+    }
+    file.push(suivante);
+  };
+
+  const retenir = (e) => {
+    reveiller();
+    if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.type === 'click' && e.target.closest('a[target]')) return;
+    e.stopImmediatePropagation();
+    // Jamais sur `keydown` : Entrée ou Espace ne produiraient plus leur clic.
+    if (e.type !== 'keydown') e.preventDefault();
+    file.push([e.target, e]);
+  };
+
+  // Au repos : les fichiers vont dans le cache HTTP sans être analysés ni exécutés.
+  const telecharger = () => {
+    if (commence) return;
+    try {
+      const code =
+        'onmessage=e=>Promise.all(e.data.map(u=>fetch(u,{priority:"low"}).then(r=>r.arrayBuffer()))).finally(()=>close())';
+      new Worker(
+        URL.createObjectURL(new Blob([code], { type: 'text/javascript' })),
+      ).postMessage(FICHIERS.map((h) => location.origin + h));
+    } catch {
+      // Worker refusé (CSP sans `worker-src blob:`) : chargement au geste.
+    }
+  };
+
+  for (const type of retenus) addEventListener(type, retenir, true);
+  for (const type of hatifs) addEventListener(type, reveiller, true);
+  for (const type of saisies) addEventListener(type, noter, true);
+  addEventListener('load', () => {
+    const auRepos = () => (agitSeule ? reveiller() : telecharger());
+    if (window.requestIdleCallback)
+      requestIdleCallback(auRepos, { timeout: 2000 });
+    else setTimeout(auRepos, 200);
+  });
+})();

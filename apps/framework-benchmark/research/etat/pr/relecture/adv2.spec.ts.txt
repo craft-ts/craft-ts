@@ -1,0 +1,15 @@
+// @ts-nocheck
+import { it } from 'vitest'; import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext, effect } from './host/craft-compat'; import { state } from './state'; import { craftMethod } from './craft-method'; import { craftUse as u } from './craft-use'; import { craftBatch } from './host/craft-signal'; import { craftComputed } from './craft-computed';
+const mets = function* ({ set, state }) { yield* craftMethod('mets', (v) => set(v)); yield* craftComputed('dbl', function* () { return (yield* state()) * 2; }); };
+let k0; const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair' }] } } };
+const tour = async () => { for (let k = 0; k < 3; k++) await Promise.resolve(); };
+it('x', async () => { const o = {}; for (const attend of [0, 1]) { const i = CraftInjector.create({ providers: [] }); let n0; const mk = () => { runInCraftContext(i, () => { n0 = u(state('n', k0 === 'statut' ? { $self: 0, schema: pair } : 0, mets)); }); };
+  const cas = { ordre: (n) => { const l = []; effect(() => { u(n.exceptions()); l.push('exc'); }); effect(() => { u(n()); l.push('n'); }); l.push('|'); u(n.mets(1)); return l; },
+   ecrit: (n) => { const l = []; effect(() => { u(n.exceptions()); u(n.mets(3)); }); effect(() => l.push(u(n()))); u(n.mets(1)); return l; },
+   finale: (n) => { effect(() => { u(n.exceptions()); if (u(n()) === 1) u(n.mets(2)); }); effect(() => { if (u(n()) === 2) u(n.mets(4)); }); u(n.mets(1)); return u(n()); },
+   init: (n) => { effect(() => { if (u(n()) === 0) u(n.mets(2)); }); u(n.mets(0)); return u(n()); },
+   statut: (n) => { const l = []; effect(() => l.push(u(n.hasException()))); effect(() => { u(n()); u(n.mets(3)); }); u(n.mets(2)); return [l, u(n.hasException())]; },
+   init2: (n) => { effect(() => { if (u(n()) === 0) u(n.mets(2)); }); u(n.mets(0)); u(n.mets(0)); return u(n()); },
+   lot: (n) => { const l = []; effect(() => l.push(u(n()))); craftBatch(() => { u(n.mets(1)); u(n()); u(n.mets(0)); }); return l; } };
+  for (const k in cas) { k0 = k; mk(); if (attend) await tour(); o[k + (attend ? ' apres un tour' : '')] = runInCraftContext(i, () => cas[k](n0)); } } writeFileSync(process.env.SORTIE, JSON.stringify(o)); });

@@ -1,0 +1,21 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, ifNode, forNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent; const reading = (v: () => any) => function* () { return v(); };
+let n = 0; const comp = (f: any) => (craftComponent as any)('C' + ++n, f);
+async function go(name: string, page: (k: boolean, log: string[]) => { root: any; ops: (() => void)[] }) {
+  const res = [];
+  for (const k of [false, true]) { const log: string[] = []; const { root, ops } = page(k, log); const v = await render(comp(() => root())); const t = [v.element.textContent]; for (const o of ops) { try { o(); } catch (e) { t.push('ERR ' + String(e).slice(0, 80)); } await 0; t.push(v.element.textContent); } try { v.destroy(); } catch (e) { t.push('DERR ' + e); } res.push(t.join(' | ') + (log.length ? '  LOG ' + log.join(',') : '')); }
+  console.log(`@@ ${name} ${res[0] === res[1] ? 'SAME' : 'DIFF'}\n   off ${res[0]}\n   on  ${res[1]}`);
+}
+const W = (d: any, val: () => any) => comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(val()); }); return span('c'); });
+import { ɵcomputed as computed, ɵcraftBatch as batch } from '@craft-ts/core/internal';
+const K = (keepAlive: boolean) => ({ keepAlive }) as any; const val = (i: any) => i()[Symbol.iterator]().next().value; const gc = async () => { for (let i = 0; i < 6; i++) { (globalThis as any).gc(); await new Promise((r) => setTimeout(r, 2)); } };
+it('mem', async () => {
+  for (const k of [false, true]) for (const kind of ['binding', 'effect', 'raw']) { const b = craftSignal<any>({ v: 0, a: [] }), c = craftSignal(1); const refs: WeakRef<any>[] = []; const C = comp(function* (): any { if (kind !== 'binding') yield* craftEffect('e', () => { b().v; }); return kind === 'binding' ? span(() => 'b' + b().v) : span('x'); });
+    const v = await render(comp(() => div([ifNode('c', reading(() => c() > 0), () => C({}), K(k))]))); const st = () => refs.map((r) => (r.deref() ? 'R' : '.')).join('');
+    const put = (i: number) => { const o = { v: i, a: [] }; refs.push(new WeakRef(o)); b.set(o); }; const out: string[] = [];
+    await gc(); for (let i = 1; i < 9; i++) { c.set(0); await gc(); put(i); await gc(); c.set(1); await gc(); out.push(st()); } put(9); await gc(); put(10); await gc(); out.push('shown,2 writes ' + st()); v.destroy(); await gc(); out.push('destroyed ' + st()); console.log(`@@ keep=${k} ${kind}: ${out.slice(-4).join(' ')}`, b().v); }
+}, 60000);

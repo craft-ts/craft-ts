@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { craftService } from './craft-service';
+import { craftUse } from './craft-use';
+import { createCraftChildInjector } from './host/craft-compat';
+import { preservedResource } from './preserved-resource';
+import { query } from './query';
+import { setupCraftServiceTest } from './setup-craft-service-test';
+
+// Effects started and not stopped yet: nothing public counts the ones a
+// primitive creates for itself.
+const kernel = vi.hoisted(() => {
+  // A setup file may already have loaded the kernel, unmocked.
+  vi.resetModules();
+  return { live: new Set<object>() };
+});
+
+vi.mock('alien-signals', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('alien-signals')>();
+  return {
+    ...actual,
+    effect: (fn: () => void) => {
+      const running = {};
+      const stop = actual.effect(fn);
+      kernel.live.add(running);
+      return () => {
+        kernel.live.delete(running);
+        stop();
+      };
+    },
+  };
+});
+
+const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+describe('effects left once the owner of a resource is destroyed', () => {
+  afterEach(() => kernel.live.clear());
+
+  /** The effects alive after each visit to a page that is then destroyed. */
+  async function visits(
+    open: () => void,
+    providers: Parameters<typeof createCraftChildInjector>[0] = [],
+  ): Promise<{ during: number[]; after: number[] }> {
+    const { injector } = setupCraftServiceTest();
+    const before = kernel.live.size;
+    const during: number[] = [];
+    const after: number[] = [];
+    for (let visit = 0; visit < 3; visit++) {
+      const page = createCraftChildInjector(providers, injector, 'page');
+      page.run(open);
+      await macrotask();
+      during.push(kernel.live.size - before);
+      page.destroy();
+      await macrotask();
+      after.push(kernel.live.size - before);
+    }
+    return { during, after };
+  }
+
+  it('stops them all for a service that holds a query', async () => {
+    const { Orders, provideOrders } = craftService(
+      { name: 'orders', providedIn: 'toProvide' },
+      function* () {
+        yield* query('list', {
+          params: () => 'open',
+          loader: async () => ['paper'],
+        });
+      },
+    );
+
+    const { during, after } = await visits(
+      () => craftUse(Orders()),
+      [provideOrders()],
+    );
+
+    // The count sees the query at work: a zero here would prove nothing.
+    expect(Math.min(...during)).toBeGreaterThan(0);
+    expect(after).toEqual([0, 0, 0]);
+  });
+
+  it('stops them all for every group of a query by id', async () => {
+    const { after } = await visits(() =>
+      craftUse(
+        query('byId', {
+          params: () => 'first',
+          identifier: (id) => id,
+          loader: async ({ params }) => params,
+        }),
+      ),
+    );
+
+    expect(after).toEqual([0, 0, 0]);
+  });
+
+  it('stops them all for a bare resource', async () => {
+    const { after } = await visits(() =>
+      preservedResource({
+        params: () => 'first',
+        loader: async ({ params }) => params,
+      }),
+    );
+
+    expect(after).toEqual([0, 0, 0]);
+  });
+});

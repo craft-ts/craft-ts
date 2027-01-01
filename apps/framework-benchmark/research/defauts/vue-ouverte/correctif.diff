@@ -1,0 +1,336 @@
+diff --git a/libs/component/src/lib/render-cycle.spec.ts b/libs/component/src/lib/render-cycle.spec.ts
+index 8e398c21..ae863919 100644
+--- a/libs/component/src/lib/render-cycle.spec.ts
++++ b/libs/component/src/lib/render-cycle.spec.ts
+@@ -1,8 +1,10 @@
+ // @vitest-environment jsdom
+-import { expect, it } from 'vitest';
++import { describe, expect, it } from 'vitest';
+ import {
++  craftEffect,
+   craftMethod,
+   craftService,
++  craftSignal,
+   craftUse,
+   mutation,
+   state,
+@@ -12,8 +14,11 @@ import {
+   craftComponent,
+   div,
+   forNode,
++  ifNode,
++  matchNode,
+   p,
+   pendingNode,
++  span,
+   type Input,
+ } from '../index';
+ import { renderCraftComponent } from './testing';
+@@ -112,3 +117,190 @@ it('renders a list row holding an asyncStateNode once per change of its item', a
+   expect(view.element.textContent).toContain('idle');
+   view.destroy();
+ });
++
++describe('a block whose content writes, while it mounts, what the block has read', () => {
++  /** A component whose effect copies `from` into `to` as soon as it mounts. */
++  const writerOf = (
++    name: string,
++    to: { set(value: number): void },
++    from: () => number,
++  ) =>
++    craftComponent(name, function* () {
++      yield* craftEffect('blockWriter', () => to.set(from()));
++      return span('open');
++    });
++
++  it('closes an ifNode when its content makes the condition false', async () => {
++    const step = craftSignal(1);
++    const written = craftSignal(0);
++    const next = craftSignal(0);
++    const Writer = writerOf('BlockIfWriter', written, next);
++    const Page = craftComponent('BlockIfPage', function* () {
++      return div([
++        ifNode(
++          'outer',
++          function* () {
++            return step() > 0;
++          },
++          () =>
++            div([
++              ifNode(
++                'inner',
++                function* () {
++                  return step() > 1 && written() === 0;
++                },
++                () => Writer({}),
++                () => span('closed'),
++              ),
++            ]),
++        ),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++    next.set(1);
++    step.set(2);
++    expect(written()).toBe(1);
++    expect(view.element.textContent).toBe('closed');
++
++    // The block still follows its condition.
++    next.set(0);
++    written.set(0);
++    expect(view.element.textContent).toBe('open');
++    view.destroy();
++  });
++
++  it('closes it on the first mount too', async () => {
++    const written = craftSignal(0);
++    const Writer = writerOf('BlockFirstMountWriter', written, () => 1);
++    const Page = craftComponent('BlockFirstMountPage', function* () {
++      return div([
++        ifNode(
++          'first',
++          function* () {
++            return written() === 0;
++          },
++          () => Writer({}),
++          () => span('closed'),
++        ),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++    expect(view.element.textContent).toBe('closed');
++    view.destroy();
++  });
++
++  it('shows the value written by the content in the text of the ifNode', async () => {
++    const step = craftSignal(1);
++    const written = craftSignal(0);
++    const Writer = writerOf('BlockTextWriter', written, () => step() * 10);
++    const Page = craftComponent('BlockTextPage', function* () {
++      return div([
++        ifNode(
++          'text',
++          function* () {
++            return step() > 1;
++          },
++          () => div([`written ${written()} `, Writer({})]),
++        ),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++    step.set(2);
++    expect(view.element.textContent).toBe('written 20 open');
++    view.destroy();
++  });
++
++  it('switches a matchNode when its content changes the matched value', async () => {
++    const step = craftSignal(1);
++    const written = craftSignal(0);
++    const Writer = writerOf('BlockMatchWriter', written, () => 1);
++    const Page = craftComponent('BlockMatchPage', function* () {
++      return div([
++        matchNode.exhaustive(
++          () => (step() > 1 && written() === 0 ? 'open' : 'closed'),
++          { open: () => Writer({}), closed: () => span('closed') },
++        ),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++    step.set(2);
++    expect(view.element.textContent).toBe('closed');
++    view.destroy();
++  });
++
++  it('stops an ifNode whose two branches reopen each other', async () => {
++    const HARD_STOP = 500;
++    const step = craftSignal(1);
++    const turns = craftSignal(0);
++    let mounts = 0;
++    const turning = (name: string, text: string) =>
++      craftComponent(name, function* () {
++        mounts++;
++        yield* craftEffect('blockTurning', () => {
++          if (mounts < HARD_STOP) turns.update((count) => count + 1);
++        });
++        return span(text);
++      });
++    const Even = turning('BlockTurningEven', 'even');
++    const Odd = turning('BlockTurningOdd', 'odd');
++    const Page = craftComponent('BlockCyclePage', function* () {
++      return div([
++        // It reads the same state: it must not start the inner loop again.
++        ifNode(
++          'around',
++          function* () {
++            return turns() >= 0 && step() > 1;
++          },
++          () =>
++            div([
++              ifNode(
++                'endless',
++                function* () {
++                  return turns() % 2 === 0;
++                },
++                () => Even({}),
++                () => Odd({}),
++              ),
++            ]),
++        ),
++        p(() => `step ${step()}`),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++
++    expect(() => step.set(2)).toThrow(/effect:if-node ran 100 times/);
++    expect(mounts).toBe(100);
++
++    // The rest of the page is alive.
++    step.set(1);
++    expect(view.element.textContent).toBe('step 1');
++    view.destroy();
++  });
++
++  it('runs a block once per change when its content writes nothing it reads', async () => {
++    const step = craftSignal(1);
++    const written = craftSignal(0);
++    const Writer = writerOf('BlockOnceWriter', written, step);
++    let conditions = 0;
++    let contents = 0;
++    const Page = craftComponent('BlockOncePage', function* () {
++      return div([
++        ifNode(
++          'once',
++          function* () {
++            conditions++;
++            return step() > 1;
++          },
++          () => {
++            contents++;
++            return Writer({});
++          },
++        ),
++      ]);
++    });
++    const view = await renderCraftComponent(Page);
++    step.set(2);
++    expect({ conditions, contents }).toEqual({ conditions: 2, contents: 1 });
++    view.destroy();
++  });
++});
+diff --git a/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts b/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
+index 55a17b28..0f4919b2 100644
+--- a/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
++++ b/libs/component/src/lib/render/interpreter/control-flow-rendered-nodes.ts
+@@ -11,6 +11,7 @@ import {
+   ɵchildCraftRenderIdentity,
+   ɵcraftBatch,
+   ɵcraftPrivateCell,
++  ɵcraftRunIsOutdated,
+   type ɵCraftPrivateCell,
+ } from '@craft-ts/core/internal';
+ import {
+@@ -48,6 +49,7 @@ import {
+ import {
+   type RenderContext,
+   type TemplateTraceState,
++  ambientOf,
+   childContext,
+   isHydrating,
+ } from './render-context';
+@@ -572,9 +574,14 @@ export class IfRenderedNode implements RenderedNode {
+         context,
+         'if-node',
+         () => {
+-          this.node = this.descriptor();
+-          this.active = this.isTrue();
+-          this.view.patchChildren(this.children());
++          // What the content writes while it mounts can change the condition, or
++          // a value the content was built from.
++          let runs = 0;
++          do {
++            this.node = this.descriptor();
++            this.active = this.isTrue();
++            this.view.patchChildren(this.children());
++          } while (ɵcraftRunIsOutdated(++runs, ambientOf(context), 'if-node'));
+         },
+         () => this.view.patchChildren([]),
+       );
+@@ -656,8 +663,14 @@ export class MatchRenderedNode implements RenderedNode {
+         context,
+         'match-node',
+         () => {
+-          this.node = this.descriptor();
+-          this.view.patchChildren(this.children());
++          // As in `IfRenderedNode`.
++          let runs = 0;
++          do {
++            this.node = this.descriptor();
++            this.view.patchChildren(this.children());
++          } while (
++            ɵcraftRunIsOutdated(++runs, ambientOf(context), 'match-node')
++          );
+         },
+         () => this.view.patchChildren([]),
+       );
+diff --git a/libs/core/src/internal.ts b/libs/core/src/internal.ts
+index bee0b60c..93b315af 100644
+--- a/libs/core/src/internal.ts
++++ b/libs/core/src/internal.ts
+@@ -114,6 +114,7 @@ export {
+   craftBatch as ɵcraftBatch,
+   craftWatch as ɵcraftWatch,
+   ɵcraftPrivateCell,
++  ɵcraftRunIsOutdated,
+ } from './lib/host/craft-signal';
+ export type { ɵCraftPrivateCell } from './lib/host/craft-signal';
+ export { ɵinjectCraftHost, ɵwriteCssStyle } from './lib/host/craft-dom';
+diff --git a/libs/core/src/lib/host/craft-signal.ts b/libs/core/src/lib/host/craft-signal.ts
+index 7f4445c1..d72cff1e 100644
+--- a/libs/core/src/lib/host/craft-signal.ts
++++ b/libs/core/src/lib/host/craft-signal.ts
+@@ -443,6 +443,45 @@ export class CraftReactiveCycleError extends Error {
+   }
+ }
+ 
++// Set by alien-signals on a running effect when a signal it has already read is
++// written. It does not queue that effect.
++const RECURSED = 8;
++const DIRTY = 16;
++const PENDING = 32;
++// The publication whose cycle `ɵcraftRunIsOutdated` has already reported.
++let reportedPublication = -1;
++
++/**
++ * Asked by an effect at the end of its body: did the body write, directly or
++ * through what it mounted, a signal it had already read? The kernel drops such
++ * a write (see `flushedRuns`), so the body has to run again.
++ *
++ * `runs` counts the runs of the body so far. At the cap, the cycle is reported
++ * like any other one and the answer is no.
++ */
++export function ɵcraftRunIsOutdated(
++  runs: number,
++  owner: { readonly ownerTags: readonly string[] },
++  name: string,
++): boolean {
++  const running = getActiveSub();
++  if (!running || !(running.flags & RECURSED)) return false;
++  // Reported once: an enclosing body does not start 100 runs again.
++  if (reportedPublication === publication) return false;
++  if (runs < MAX_RERUNS_PER_PUBLICATION) {
++    running.flags &= ~(RECURSED | DIRTY | PENDING);
++    return true;
++  }
++  const cycle = new CraftReactiveCycleError(
++    [...owner.ownerTags, `effect:${name}`].join(' > '),
++  );
++  // A first mount outside a flush has no write to raise it: its caller gets it.
++  if (!flushedRuns) throw cycle;
++  reportedPublication = publication;
++  watcherFailures.push(cycle);
++  return false;
++}
++
+ function createEffect(
+   fn: () => void | (() => void),
+   naming?: ɵEffectNaming,

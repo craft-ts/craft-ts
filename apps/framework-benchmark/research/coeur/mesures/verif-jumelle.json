@@ -1,0 +1,70 @@
+{
+  "navigateur": "159.0.8154.112",
+  "v1": {
+    "n=0": {
+      "lectures": 21,
+      "differentes": 0
+    },
+    "n=200": {
+      "lectures": 21,
+      "differentes": 0
+    }
+  },
+  "v2": {
+    "lectures": ["départ", "closes", "retour"],
+    "differentes": 0
+  },
+  "v3": {
+    "n=0": {
+      "solid": ["retirer", "saisie A", "saisie refusée", "saisie longue"],
+      "solidPosition": []
+    },
+    "n=200": {
+      "solid": ["retirer", "saisie A", "saisie refusée", "saisie longue"],
+      "solidPosition": []
+    }
+  },
+  "v4": {
+    "lecturesDifferentes": 12
+  },
+  "v5": {
+    "main": "CMDABC",
+    "solid": "CMDABC",
+    "solid-position": "CMDABC"
+  },
+  "v6": {
+    "solid": [
+      "solid-js/dist/solid.js",
+      "solid-js/web/dist/web.js",
+      "@solidjs/router/dist/lifecycle.js",
+      "@solidjs/router/dist/utils.js",
+      "@solidjs/router/dist/routing.js",
+      "@solidjs/router/dist/routers/components.jsx",
+      "@solidjs/router/dist/routers/createRouter.js",
+      "@solidjs/router/dist/routers/StaticRouter.js",
+      "@solidjs/router/dist/data/action.js",
+      "@solidjs/router/dist/data/events.js",
+      "@solidjs/router/dist/routers/scrollRestoration.js",
+      "@solidjs/router/dist/routers/Router.js"
+    ],
+    "solid-position": [
+      "solid-js/dist/solid.js",
+      "solid-js/web/dist/web.js",
+      "@solidjs/router/dist/lifecycle.js",
+      "@solidjs/router/dist/utils.js",
+      "@solidjs/router/dist/routing.js",
+      "@solidjs/router/dist/routers/components.jsx",
+      "@solidjs/router/dist/routers/createRouter.js",
+      "@solidjs/router/dist/routers/StaticRouter.js",
+      "@solidjs/router/dist/data/action.js",
+      "@solidjs/router/dist/data/events.js",
+      "@solidjs/router/dist/routers/scrollRestoration.js",
+      "@solidjs/router/dist/routers/Router.js"
+    ]
+  },
+  "octets": {
+    "main": 397106,
+    "solid": 34586,
+    "solid-position": 35248
+  }
+}

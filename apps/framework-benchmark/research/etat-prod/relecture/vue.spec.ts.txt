@@ -1,0 +1,29 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { craftService, craftRegisterFor, craftSignal, craftMethod, craftComputed, craftEffect, DestroyRef, state, withProviders, craftUse as u } from '@craft-ts/core';
+import { ɵinject as inject } from '@craft-ts/core/internal';
+import { button, craftComponent, div, forNode, ifNode, p, span, input } from '../index';
+import { renderCraftComponent } from './testing';
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e?.message ?? e).slice(0, 160); } };
+const bye = (l, n) => inject(DestroyRef).onDestroy(() => l.push(n));
+const cas = {
+  async registreBranches() { const l = [];
+    const { Panier, providePanier } = craftService({ name: 'Panier', providedIn: 'toProvide' }, function* () { yield* state('total', 0, function* ({ update }) { yield* craftMethod('plus', () => update((v) => v + 1)); }); });
+    const { RegisterForPanier, provideRegisterForPanier } = craftRegisterFor('Panier', Panier); const on = craftSignal(true);
+    const { V, provideV } = craftService({ name: 'V', providedIn: 'toProvide' }, function* () { const g = yield* RegisterForPanier(); yield* craftComputed('vivants', () => `vivants: ${g()?.length ?? 0}`);
+      const appelle = function* () { yield* (yield* Panier()).total.plus(); };
+      yield* state('a', 0, function* () { yield* craftMethod('ajoute', appelle); }); yield* state('b', 0, function* () { yield* craftMethod('retire', appelle); });
+      yield* craftMethod('toutPlus', function* () { for (const { ref } of g() ?? []) yield* ref.total.plus(); }); });
+    const { T, provideT } = craftService({ name: 'T', providedIn: 'toProvide' }, function* () { const p = yield* Panier(); yield* craftComputed('total', function* () { return `total ${yield* p.total()}`; }); });
+    const Page = craftComponent('Page', () => div([p(V.vivants), button('a', { id: 'a', click: V.a.ajoute }, 'a'), button('b', { id: 'b', click: V.b.retire }, 'b'), button('t', { id: 't', click: V.toutPlus }, 't'), span(T.total)])).pipe(withProviders(() => [provideRegisterForPanier(), providePanier(), provideT(), provideV()]));
+    const r = await renderCraftComponent(Page); document.body.append(r.element); const t = async (n) => { await r.flush(); l.push([n, r.element.querySelector('p')?.textContent, r.element.querySelector('span')?.textContent]); };
+    await t('départ'); for (const k of ['a', 'b', 't']) { document.getElementById(k).click(); await t('clic ' + k); } r.destroy(); return l; },
+  async lignes() { const l = []; const ids = craftSignal([1, 2, 3]); const on = craftSignal(true);
+    const Ligne = craftComponent('Ligne', function* () { const n = yield* state('n', 0, function* ({ update }) { bye(l, 'ins'); yield* craftMethod('plus', () => { bye(l, 'plus'); update((v) => v + 1); }); }); bye(l, 'corps'); const d = yield* state('d', n, function* ({ set }) { yield* craftMethod('force', () => set(100)); }); yield* craftEffect('suit', () => { l.push('eff ' + u(n()) + '/' + u(d())); }); return div([button('plus', { class: 'plus', click: n.plus }, '+'), button('force', { class: 'force', click: d.force }, 'f'), span(n), span(d)]); });
+    const Garde = craftComponent('Garde', () => div([ifNode('on', function* () { return on(); }, () => Ligne({}), () => span('non'), { keepAlive: true }), forNode(() => ids(), { track: (i) => i }, () => Ligne({}))]));
+    const r = await renderCraftComponent(Garde); const e = r.element; const h = async (n) => { await r.flush(); l.push(n + ' ' + e.innerHTML); }; await h('0');
+    const cl = (s, k) => e.querySelectorAll(s)[k].click(); cl('.plus', 0); cl('.force', 1); cl('.plus', 1); cl('.force', 2); await h('1'); ids.set([3, 1]); await h('2'); on.set(false); await h('3'); ids.set([5, 3, 1]); cl('.plus', 1); await h('4'); on.set(true); await h('5'); cl('.plus', 0); await h('6'); r.destroy(); l.push('fin'); return l; },
+};
+it('vue', async () => { const s = {}; for (const [k, f] of Object.entries(cas)) try { s[k] = await f(); } catch (e) { s[k] = 'LEVE ' + String(e?.stack ?? e).slice(0, 500); } writeFileSync(process.env.SORTIE, JSON.stringify(s)); }, 60000);

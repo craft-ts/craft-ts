@@ -1,0 +1,5 @@
+import { mergeConfig } from 'vitest/config';
+import base from '../../../../vitest.config';
+const config = mergeConfig(base, {});
+config.test!.include = ['tmp/defauts/a/relecture/*.spec.ts'];
+export default config;

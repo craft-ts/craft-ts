@@ -1,0 +1,68 @@
+// @ts-nocheck
+import { it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import * as K from '../index';
+import { CraftInjector, runInCraftContext, inject, effect, DestroyRef, untracked, CraftToken } from './host/craft-compat';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftSignal, craftBatch, craftComputed as rawComputed, ɵcreateReserve, ɵholdReserve, ɵrunInReserve, ɵwakeReserves } from './host/craft-signal';
+import { state } from './state';
+import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
+import { craftExpose } from './craft-primitive-gen';
+import { craftUse } from './craft-use';
+import { craftService, ɵHOST_TAG_LIST, ɵinjectHostName } from './craft-service';
+import { withProviders } from './with-providers';
+import { provideFnWrapper, provideFnWrapObserver } from './fn-wrapper';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
+import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+import { provideReactiveReadObserver } from './reactive-read';
+import { insertSelect } from './insert-select';
+import { mutation } from './mutation';
+import { query } from './query';
+import { asyncProcess } from './async-process';
+const o = {};
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + (e.name??'') + ' ' + (e.message??e); } };
+const essai = (k, f) => { o[k] = lu(f) ?? null; };
+const mk = (providers = []) => CraftInjector.create({ providers });
+const dans = (f, providers) => { const i = mk(providers); return runInCraftContext(i, () => f(i)); };
+const mets = function* ({ set }) { yield* craftMethod('mets', (v) => set(v)); };
+import { ɵcreateHostTaggedInjector as tag, ɵprovideHostName } from './craft-service';
+import { createCraftInjector } from './host/craft-injector';
+import { craftEffect } from './craft-effect';
+import { craftStateMachine } from './craft-state-machine';
+const bye = (l, n) => inject(DestroyRef).onDestroy(() => l.push(n));
+const etat = (l, n, x) => craftUse(state(n, 0, function* () { bye(l, n); yield* craftMethod('m', () => { bye(l, n + '.m'); if (x) x(); }); }));
+const J = new CraftToken('J');
+const racines = { app: () => { const i = mk(); return [i, (f) => runInCraftContext(i, f), () => i.destroy()]; }, bed: () => { CraftTestBed.resetTestingModule(); return [CraftTestBed.rootInjector, (f) => CraftTestBed.runInCraftContext(f), () => CraftTestBed.resetTestingModule()]; } };
+for (const [r, mkr] of Object.entries(racines)) {
+  const cas = (k, f) => essai(r + ' ' + k, () => { const l = []; const [i, run, fin] = mkr(); const suite = run(() => f(l, i, run)); l.push('|'); l.push(lu(() => { fin(); return 'fini'; })); if (typeof suite === 'function') { l.push('|'); l.push(lu(suite)); } return l; });
+  cas('DestroyRef fourni par useValue', (l, i) => { const mien = new DestroyRef(); const e = CraftInjector.create({ providers: [{ provide: DestroyRef, useValue: mien }], parent: i }); runInCraftContext(e, () => { etat(l, 'a'); bye(l, 'mien'); }); bye(l, 'racine'); return () => { l.push('e ' + e.destroyed); }; });
+  cas('DestroyRef par withProviders', (l) => { const mien = new DestroyRef(); const s = craftUse(state('a', 0, function* () { bye(l, 'a'); const m = yield* craftMethod('m', () => bye(l, 'm')); craftUse(m()); }).pipe(withProviders(() => [{ provide: DestroyRef, useValue: mien }]))); });
+  cas('enfant brut createChild sans DestroyRef', (l, i) => { const e = i.createChild([]); const s = e.run(() => etat(l, 'a')); craftUse(s.m()); bye(l, 'racine'); });
+  cas('enfant brut detruit seul', (l, i) => { const e = i.createChild([]); const s = e.run(() => etat(l, 'a')); craftUse(s.m()); bye(l, 'racine'); e.destroy(); l.push('e'); });
+  cas('racine etrangere', (l, i) => { const o2 = createCraftInjector([]); l.push(o2.run(() => { const s = etat(l, 'a'); craftUse(s.m()); return 'ok'; })); return () => { o2.destroy(); }; });
+  cas('etat d un voisin pose depuis la racine', (l, i) => { const a = CraftInjector.create({ providers: [], parent: i }), b = CraftInjector.create({ providers: [], parent: i }); const s = runInCraftContext(a, () => etat(l, 'a')); runInCraftContext(b, () => craftUse(s.m())); craftUse(s.m()); b.destroy(); l.push('b'); a.destroy(); l.push('a detruit'); });
+  cas('voisin inverse', (l, i) => { const a = CraftInjector.create({ providers: [], parent: i }), b = CraftInjector.create({ providers: [], parent: i }); const s = runInCraftContext(b, () => etat(l, 'b')); const t = runInCraftContext(a, () => tag(b, 'state:x')); runInCraftContext(t, () => bye(l, 't')); a.destroy(); l.push(String(t.destroyed)); });
+  cas('fermetures qui levent', (l) => { const leve = (n) => inject(DestroyRef).onDestroy(() => { l.push(n); throw new Error(n); }); leve('r1'); const s = craftUse(state('a', 0, function* () { leve('a'); yield* craftMethod('m', () => leve('m')); })); craftUse(s.m()); leve('r2'); });
+  cas('methode appelee par une fermeture enfant', (l, i) => { let s, s2; const a = CraftInjector.create({ providers: [], parent: i }); runInCraftContext(a, () => inject(DestroyRef).onDestroy(() => { l.push('a ' + lu(() => { craftUse(s.m()); return 'ok'; })); l.push('a2 ' + lu(() => { runInCraftContext(a, () => etat(l, 'tard')); return 'ok'; })); l.push('a3 ' + lu(() => { runInCraftContext(i, () => etat(l, 'tardr')); return 'ok'; })); })); s = etat(l, 's'); });
+  cas('destruction pendant la creation', (l, i) => { const a = CraftInjector.create({ providers: [], parent: i }); l.push(lu(() => runInCraftContext(a, () => craftUse(state('a', 0, function* () { bye(l, 'avant'); a.destroy(); l.push('apres ' + lu(() => { bye(l, 'tard'); return 'ok'; })); yield* craftMethod('m', () => 1); }))) && 'cree')); });
+  cas('noms fournis', (l, i) => { const t = tag(i, 'state:x', [...ɵprovideHostName('autre'), { provide: J, useValue: 1, multi: true }]); const u = tag(t, 'method:y', [{ provide: J, useValue: 2, multi: true }]); for (const z of [t, u]) l.push(runInCraftContext(z, () => [ɵinjectHostName(), inject(ɵHOST_TAG_LIST), inject(J), inject(DestroyRef) === inject(DestroyRef), inject(CraftInjector) === z])); return () => { l.push(lu(() => t.get(ɵHOST_TAG_LIST, 'rien')), lu(() => runInCraftContext(t, () => ɵinjectHostName()))); }; });
+  cas('ordre de rappels multiples', (l, i) => { const t = tag(i, 'state:x'); t.ɵonDestroy(() => l.push('interne')); runInCraftContext(t, () => { bye(l, 't1'); bye(l, 't2'); }); const u = tag(t, 'm'); runInCraftContext(u, () => bye(l, 'u')); runInCraftContext(t, () => bye(l, 't3')); });
+  cas('registres', () => () => 0); essai(r + ' registres membres', () => { const [i, run] = mkr(); return run(() => { etat([], 'a'); return [ɵinjectCraftPrimitiveRegistry(), ɵinjectCraftMethodReplayRegistry(), ɵinjectAppSnapshotRegistry()].map((g) => [...Reflect.ownKeys(g), ...Reflect.ownKeys(Object.getPrototypeOf(g))].filter((k) => k !== 'hasLiveEquivalent').map((k) => { const v = g[k]; const c = v !== null && ['object', 'function'].includes(typeof v) ? Reflect.ownKeys(v).map(String).sort().join() : typeof v; return String(k) + ':' + c; })); }); });
+}
+// alternances aleatoires sur l'arbre d'injecteurs lui-meme : ambiant et cible quelconques
+const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+for (const [r, mkr] of Object.entries(racines)) for (let g = 1; g <= 4000; g++) essai('tir ' + r + ' ' + g, () => {
+  const x = rng(g * 15485863 + 5), n = (k) => Math.floor(x() * k); const l = []; const [i, run, fin] = mkr(); const T = [i]; const at = () => T[n(T.length)];
+  const pose = (z, nom) => lu(() => runInCraftContext(z, () => bye(l, nom)));
+  const agit = (k, prof) => { const q = n(9); const nom = 'n' + k;
+    if (q < 4) { const cible = at(), amb = at(); const t = lu(() => runInCraftContext(amb, () => tag(cible, nom))); if (typeof t === 'string') l.push(t); else { T.push(t); if (n(2)) pose(t, nom); } }
+    else if (q === 4) { const e = lu(() => CraftInjector.create({ providers: [], parent: at() })); if (typeof e !== 'string') { T.push(e); pose(e, 'e' + k); } }
+    else if (q === 5) { const e = lu(() => at().createChild([])); if (typeof e !== 'string') T.push(e); }
+    else if (q === 6) pose(at(), 'p' + k);
+    else if (q === 7 && prof < 2) { lu(() => runInCraftContext(at(), () => inject(DestroyRef).onDestroy(() => { l.push('re' + k); agit(k * 100, prof + 1); }))); }
+    else if (q === 8) { const z = at(); if (z !== i) { lu(() => z.destroy()); l.push('d' + k); } } };
+  for (let k = 1; k <= 14; k++) agit(k, 0); l.push(T.map((t) => +t.destroyed).join('')); l.push(lu(() => { fin(); return 'fini'; })); l.push(T.map((t) => +t.destroyed).join('')); return l; });
+it('x', () => { writeFileSync(process.env.SORTIE, JSON.stringify(o)); });

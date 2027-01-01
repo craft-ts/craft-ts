@@ -1,0 +1,25 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { ɵcraftBatch as batch } from '@craft-ts/core/internal';
+import { it } from 'vitest';
+import { craftComponent, div, forNode, ifNode, span } from '../../../../libs/component/src/index';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent; const reading = (v: () => any) => function* () { return v(); };
+let n = 0; const out: any = {};
+const rec = (name: string, keep: boolean, v: any) => { (out[name] ??= [])[+keep] = JSON.stringify(v); if (keep) console.log(out[name][0] === out[name][1] ? 'SAME' : 'DIFF', name, '\n  off', out[name][0], '\n  on ', out[name][1]); };
+const T = (f: () => void) => { try { f(); return 'ok'; } catch (e) { return String(e).slice(0, 110); } };
+const cc: any = craftComponent; const R = (f: any) => render(cc('R' + ++n, f)); const val = (item: any) => item()[Symbol.iterator]().next().value;
+const rq = (x: any) => { while (x && typeof x === 'object' && Symbol.iterator in x) x = x[Symbol.iterator]().next().value; return x; };
+
+// expected: what the item holds is what the row shows
+for (const keepAlive of [false, true]) for (const how of ['body', 'effect', 'binding']) for (const shape of ['if', 'if+keep', 'for', 'child']) it([how, shape, keepAlive].join(' '), async () => {
+  const rows = craftSignal<any>([{ id: 1, v: 0 }]), qty = craftSignal(0); const log: any[] = [];
+  // clamps the item to the shared quantity
+  const Line = cc('Line' + ++n, function* (p: any): any {
+    const fix = (k: number) => { if (rows()[0].v !== k) rows.set([{ id: 1, v: k }]); };
+    if (how === 'body') fix(rq(p.k()));
+    if (how === 'effect') yield* craftEffect('clamp', () => { fix(rq(p.k())); });
+    return span(() => { if (how === 'binding') fix(rq(p.k())); return '/' + rq(p.v()); }); });
+  const v = await R(() => div(forNode(() => rows(), { track: (r: any) => r.id, keepAlive }, ((item: any) => { const it = val(item); const k = qty(); const line = () => Line({ v: () => it.v, k: () => k });
+    return div([span('item ' + it.v), shape === 'child' ? line() : shape === 'for' ? forNode(() => [1], { track: (x: any) => x }, line as any) : ifNode('open', reading(() => true), line, { keepAlive: shape === 'if+keep' })]); }) as any)));
+  log.push(v.element.textContent); for (const k of [1, 2, 3]) log.push(T(() => qty.set(k)), 'state ' + rows()[0].v, v.element.textContent); rec([how, shape].join(' '), keepAlive, log); T(() => v.destroy()); });

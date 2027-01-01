@@ -1,0 +1,36 @@
+import { app, tick, out, journal } from './dom.mjs';
+const S = await import('solid-js'); const W = await import('solid-js/web');
+const { createSignal, createEffect, createRenderEffect, createComputed, onMount, Show, createComponent, batch } = S; const { render, insert } = W;
+const nom = 'Solid 1.9.18';
+const [cas, a, b] = process.argv.slice(2);
+
+async function fermer(ecriture, premier) {
+  const [x, setX] = createSignal(premier ? 2 : 1), [d, setD] = createSignal(0); let montages = 0, conditions = 0;
+  const Child = () => { montages++; if (ecriture === 'corps') setD(1); if (ecriture === 'createEffect') createEffect(() => setD(1)); if (ecriture === 'createRenderEffect') createRenderEffect(() => setD(1)); if (ecriture === 'createComputed') createComputed(() => setD(1)); if (ecriture === 'onMount') onMount(() => setD(1)); return document.createTextNode('open'); };
+  const Root = () => { const el = document.createElement('div'); insert(el, createComponent(Show, { get when() { conditions++; return x() > 1 && d() === 0; }, get children() { return createComponent(Child, {}); }, get fallback() { return document.createTextNode('closed'); } })); const i = document.createElement('i'); insert(i, () => ' d' + d()); el.append(i); return el; };
+  const j = journal(); const el = app(); let err = '';
+  try { render(Root, el); if (!premier) setX(2); await tick(); } catch (e) { err = ' ERREUR ' + String(e.message).slice(0, 110); }
+  j.rendre();
+  out(nom, `écriture dans ${ecriture}, ${premier ? 'premier montage' : 'ouverture plus tard'}`, el.textContent, `conditions=${conditions} montages=${montages}${err}${j.log.length ? ' | ' + j.log[0] : ''}`);
+}
+async function texte(ecriture) {
+  const [x, setX] = createSignal(1), [d, setD] = createSignal(0);
+  const Child = () => { if (ecriture === 'createEffect') createEffect(() => setD(20)); if (ecriture === 'createRenderEffect') createRenderEffect(() => setD(20)); if (ecriture === 'corps') setD(20); return document.createTextNode('open'); };
+  const Root = () => { const el = document.createElement('div'); insert(el, createComponent(Show, { get when() { return x() > 1; }, get children() { const b = document.createElement('b'); insert(b, () => 'T' + d() + ' '); return [b, createComponent(Child, {})]; }, get fallback() { return document.createTextNode('closed'); } })); return el; };
+  const el = app(); render(Root, el); setX(2); await tick();
+  out(nom, `texte du bloc, écriture dans ${ecriture}`, el.textContent);
+}
+async function boucle(ecriture) {
+  const [d, setD] = createSignal(0); let montages = 0;
+  const mk = (t) => () => { montages++; if (montages > 300) return document.createTextNode(t + '!'); if (ecriture === 'createEffect') createEffect(() => setD((v) => v + 1)); else createRenderEffect(() => setD((v) => v + 1)); return document.createTextNode(t); };
+  const A = mk('A'), B = mk('B');
+  const Root = () => { const el = document.createElement('div'); insert(el, createComponent(Show, { get when() { return d() % 2 === 0; }, get children() { return createComponent(A, {}); }, get fallback() { return createComponent(B, {}); } })); return el; };
+  const j = journal(); const el = app(); let err = '';
+  try { render(Root, el); await tick(); } catch (e) { err = String(e.message).slice(0, 150); }
+  j.rendre();
+  out(nom, `deux branches qui se rouvrent (${ecriture})`, el.textContent, `montages=${montages}${montages > 300 ? ' (arrêté par ma borne de 300)' : ''} ${err ? 'ERREUR ' + err : ''} | ${j.log[0] ?? 'aucun avertissement'}`);
+}
+if (cas === 'fermer') await fermer(a, b === 'premier');
+if (cas === 'texte') await texte(a);
+if (cas === 'boucle') await boucle(a);
+process.exit(0);

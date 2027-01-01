@@ -1,0 +1,22 @@
+
+// Ajouté par r2/preparer.mjs : la page du banc porte l'option `keepAlive`, par
+// l'écriture publique, sur ces conditions et cette source seulement. Les
+// sources de la page ne sont pas modifiées.
+import { ifNode as ifNodeDesLibs } from './lib/if-node';
+import { forNode as forNodeDesLibs } from './lib/for-node';
+
+const GARDEES = new Set<string>(__GARDEES__);
+const gardee = (nom: unknown) =>
+  typeof nom === 'string' && GARDEES.has(nom.split('.').at(-1)!);
+export const ifNode: any = (...args: any[]) => {
+  const node = (ifNodeDesLibs as any)(...args);
+  return gardee(node.conditionName)
+    ? (ifNodeDesLibs as any)(...args, { keepAlive: true })
+    : node;
+};
+export const forNode: any = (source: any, options: any, ligne: any) => {
+  const node = (forNodeDesLibs as any)(source, options, ligne);
+  return gardee(node.sourceName)
+    ? (forNodeDesLibs as any)(source, { ...options, keepAlive: true }, ligne)
+    : node;
+};

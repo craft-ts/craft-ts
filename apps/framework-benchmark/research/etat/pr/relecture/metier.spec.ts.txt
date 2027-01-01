@@ -1,0 +1,56 @@
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
+import { state } from './state';
+import { craftMethod } from './craft-method';
+import { craftEffect } from './craft-effect';
+import { craftUse } from './craft-use';
+
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => (v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair' }] }) } };
+const tour = async () => { for (let k = 0; k < 3; k++) await Promise.resolve(); };
+const court = (e) => JSON.stringify(e, (k, v) => (typeof v === 'function' ? 'fn' : v))?.slice(0, 120);
+
+it('metier2', async () => {
+  const out = {};
+  for (const tard of [false, true]) {
+    const cle = (k) => k + (tard ? ' (plus tard)' : '');
+    const cas = async (nom, config, pose, agit) => {
+      const app = CraftInjector.create({ providers: [] });
+      const log = [];
+      let s;
+      runInCraftContext(app, () => {
+        s = craftUse(state('age', config, function* ({ set }) { yield* craftMethod('to', (v) => set(v)); }));
+      });
+      if (tard) await tour();
+      let fin;
+      runInCraftContext(app, () => { pose(s, log); log.push('|'); agit(s, log); fin = { valeur: craftUse(s()), erreur: craftUse(s.hasException()) }; });
+      out[cle(nom)] = { log, fin };
+      app.destroy();
+    };
+    const eff = (nom, f) => craftUse(craftEffect(nom, function* () { return f; }));
+    // A. deux lecteurs : la liste d'erreurs, puis la valeur
+    await cas('A lire exceptions puis valeur', { $self: 0, schema: pair }, (s, log) => {
+      eff('showErrors', () => { craftUse(s.exceptions()); log.push('erreurs'); });
+      eff('showValue', () => { log.push('valeur:' + craftUse(s())); });
+    }, (s, log) => { craftUse(s.to(2)); log.push('|'); craftUse(s.to(3)); });
+    // A2. meme chose, la valeur d'abord
+    await cas('A2 lire valeur puis exceptions', { $self: 0, schema: pair }, (s, log) => {
+      eff('showValue', () => { log.push('valeur:' + craftUse(s())); });
+      eff('showErrors', () => { craftUse(s.exceptions()); log.push('erreurs'); });
+    }, (s, log) => { craftUse(s.to(2)); log.push('|'); craftUse(s.to(3)); });
+    // B. un effet lit les erreurs et remet une valeur ; un autre enregistre la valeur
+    await cas('B corriger sur erreur', { $self: 0, schema: pair }, (s, log) => {
+      eff('reset', () => { const e = craftUse(s.exceptions()); log.push('reset?'); if (craftUse(s.hasException())) craftUse(s.to(0)); });
+      eff('save', () => { log.push('save:' + craftUse(s())); });
+    }, (s, log) => { craftUse(s.to(2)); log.push('|'); craftUse(s.to(3)); log.push('|'); craftUse(s.to(4)); });
+    // C. un effet lit les erreurs et ecrit toujours (le cas du relecteur)
+    await cas('C ecrire toujours', 0, (s, log) => {
+      eff('force', () => { craftUse(s.exceptions()); craftUse(s.to(3)); });
+      eff('save', () => { log.push('save:' + craftUse(s())); });
+    }, (s, log) => { craftUse(s.to(1)); });
+    // D. ce que vaut exceptions apres une ecriture refusee
+    await cas('D forme', { $self: 0, schema: pair }, () => {}, (s, log) => { log.push(court(craftUse(s.exceptions()))); let r; try { r = craftUse(s.to(3)); } catch (e) { r = 'throw ' + e.message; } log.push('retour:' + court(r)); log.push(court(craftUse(s.exceptions()))); });
+  }
+  writeFileSync(process.env.SORTIE, JSON.stringify(out, null, 1));
+});

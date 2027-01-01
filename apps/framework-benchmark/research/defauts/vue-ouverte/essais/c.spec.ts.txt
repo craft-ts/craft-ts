@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { craftComputed, craftBatch } from '../../../../libs/core/src/lib/host/craft-signal';
+import { it } from 'vitest';
+import * as C0 from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const { craftComponent, div, ifNode, span, matchNode, renderCraft, provideCraftRootComponent } = C0 as any;
+const render: any = renderCraftComponent;
+const cond = (v: () => any) => function* () { return v(); };
+let n = 0;
+const comp = (f: any) => (craftComponent as any)('U' + ++n, f);
+const short = (e: unknown) => String(e).slice(0, 130);
+it('idiomatic', async () => {
+  for (const shape of ['fresh object', 'plain value']) for (const first of [true, false]) {
+    const x = craftSignal(first ? 2 : 1), picked = craftSignal<any>(undefined); let writes = 0;
+    const Child = comp(function* (inputs: any): any {
+      yield* craftEffect('report', () => { writes++; const v = inputs.item(); picked.set(shape === 'fresh object' ? { v } : v); });
+      return span('child'); });
+    const label = `I ${shape}, ${first ? 'first mount' : 'opened later'}`; const log: string[] = []; let v: any;
+    try { v = await render(comp(() => div([ifNode('b', cond(() => x() > 1 && picked() !== 'never'), () => Child({ item: () => 7 }))]))); log.push('mounted ' + v.element.textContent + ' w=' + writes); }
+    catch (e) { log.push('MOUNT ERR ' + short(e) + ' w=' + writes); }
+    if (v) for (const k of [2, 3]) { let err = ''; try { x.set(k); } catch (e) { err = short(e); } log.push(`x=${k} ${v.element.textContent} w=${writes} ${err}`); }
+    console.log('@@ ' + label + ': ' + log.join(' | '));
+  }
+});
+it('after a cycle: SSR and mount', async () => {
+  const page = () => { const d = craftSignal(0); const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); });
+    return comp(() => div([ifNode('q', cond(() => d() === 0), () => W({}), () => span('closed'))])); };
+  const ssr = async () => String((await renderCraft({ config: { providers: [provideCraftRootComponent(page())] } })).rootHtml).replace(/<[^>]*>/g, '');
+  const mount = async () => (await render(page())).element.textContent;
+  const cycle = async () => { const x = craftSignal(1), t = craftSignal(0); const mk = () => comp(function* (): any { yield* craftEffect('w', () => { t.update((v: number) => v + 1); }); return span('a'); }); const A = mk(), B = mk();
+    const v = await render(comp(() => div([ifNode('c', cond(() => x() > 1 && t() % 2 === 0), () => A({}), () => x() > 1 ? B({}) : span('z'))]))); let e = ''; try { x.set(2); } catch (err) { e = 'cycle'; } return e; };
+  console.log('@@ K before: mount=' + await mount() + ' ssr=' + await ssr());
+  const e1 = await cycle(); console.log('@@ K after ' + e1 + ': mount=' + await mount() + ' mount again=' + await mount());
+  const e2 = await cycle(); console.log('@@ K after ' + e2 + ': ssr=' + await ssr() + ' ssr again=' + await ssr());
+  const e3 = await cycle(); craftSignal(0).set(1); console.log('@@ K after ' + e3 + ' then one write: mount=' + await mount());
+});
+it('fuzz', async () => {
+  let seed = 1; const r = (k: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
+  let wrong = 0, errors = 0, steps = 0, mountErr = 0, destroyErr = 0, leaks = 0; const ex: string[] = [];
+  for (let i = 0; i < 3000; i++) {
+    seed = i * 7919 + 1;
+    const s = [0, 1, 2, 3].map(() => craftSignal(r(3))); const val = (k: number) => s[k]!();
+    const comps = [0, 1, 2, 3].map(() => craftComputed(() => 0)); void comps;
+    let live = 0;
+    type T = { view(): any; text(): string };
+    const mk = (depth: number): T => {
+      const k = r(4), lim = r(3);
+      const c = r(2) ? craftComputed(() => val(k) <= lim) : () => val(k) <= lim;
+      switch (depth ? r(4) : 0) {
+        case 1: { const a = mk(depth - 1), b = mk(depth - 1), name = 'n' + r(1e6); return { view: () => ifNode(name, cond(c), () => a.view(), () => b.view()), text: () => (c() ? a.text() : b.text()) }; }
+        case 2: { const a = mk(depth - 1), b = mk(depth - 1); return { view: () => matchNode.exhaustive(() => (c() ? 'A' : 'B'), { A: () => a.view(), B: () => b.view() }), text: () => (c() ? a.text() : b.text()) }; }
+        case 3: { const a = mk(depth - 1), b = mk(depth - 1); return { view: () => div([a.view(), b.view()]), text: () => a.text() + b.text() }; }
+        default: { const from = r(4), to = r(4), kind = r(3), id = 'L' + r(100), t = r(3);
+          if (kind === 0) return { view: () => span(() => id + val(from)), text: () => id + val(from) };
+          const W = comp(function* (): any { yield* craftEffect('w', (cl: any) => { live++; cl(() => live--); if (from !== to) s[to]!.set(kind === 1 ? val(from) : t); }); return span(id); });
+          return { view: () => W({}), text: () => id }; }
+      }
+    };
+    const root = mk(3); let v: any;
+    const Root = comp(() => div([root.view()]));
+    try { v = await render(Root); } catch { mountErr++; continue; }
+    const hist: string[] = [];
+    const check = () => { steps++; const want = root.text(), got = v.element.textContent; if (want !== got) { wrong++; if (ex.length < 5) ex.push(`#${i} ${hist.join(',')} want ${want} got ${got}`); return false; } return true; };
+    let ok = check();
+    for (let o = 0; ok && o < 6; o++) {
+      const k = r(4), nv = r(3); hist.push(`s${k}=${nv}`);
+      try { if (r(3)) s[k]!.set(nv); else craftBatch(() => { s[k]!.set(nv); s[(k + 1) % 4]!.set(r(3)); }); } catch (e) { errors++; if (!String(e).includes('CraftReactiveCycleError')) ex.push('OTHER ' + short(e)); break; }
+      ok = check();
+    }
+    try { v.destroy(); } catch { destroyErr++; }
+    if (live) leaks++;
+  }
+  console.log('@@ FUZZ ' + JSON.stringify({ steps, wrong, errors, mountErr, destroyErr, leaks }));
+  for (const e of ex) console.log('@@ ex ' + e);
+}, 300000);

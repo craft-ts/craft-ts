@@ -1,0 +1,269 @@
+diff --git a/libs/core/src/lib/preserved-resource.spec.ts b/libs/core/src/lib/preserved-resource.spec.ts
+index 31f31279..4606e05f 100644
+--- a/libs/core/src/lib/preserved-resource.spec.ts
++++ b/libs/core/src/lib/preserved-resource.spec.ts
+@@ -1,7 +1,18 @@
+-import { computed, signal } from './host/craft-compat';
++import {
++  computed,
++  createCraftChildInjector,
++  DestroyRef,
++  inject,
++  signal,
++} from './host/craft-compat';
+ import { CraftTestBed } from './host/craft-test-bed';
+-import { craftBatch } from './host/craft-signal';
++import {
++  craftBatch,
++  craftSignal,
++  type CraftWritableSignal,
++} from './host/craft-signal';
+ import { preservedResource } from './preserved-resource';
++import { setupCraftServiceTest } from './setup-craft-service-test';
+ import { vi } from 'vitest';
+ 
+ describe('Preserved Resource', () => {
+@@ -182,6 +193,147 @@ describe('Preserved Resource', () => {
+       expect(rendered()).toEqual({ status: 'idle', value: undefined });
+     });
+   });
++
++  it.each([
++    ['alone', (destroy: () => void) => destroy()],
++    ['in a batch', (destroy: () => void) => craftBatch(destroy)],
++  ])('goes back to its default when its owner ends %s', async (_, end) => {
++    const { injector } = setupCraftServiceTest();
++    const page = createCraftChildInjector([], injector, 'page');
++    const resource = page.run(() =>
++      preservedResource({
++        params: () => 'loaded',
++        defaultValue: 'default',
++        loader: async ({ params }) => params,
++      }),
++    );
++    await vi.runAllTimersAsync();
++    expect(resource.value()).toBe('loaded');
++
++    end(() => page.destroy());
++
++    expect([resource.status(), resource.value()]).toEqual(['idle', 'default']);
++  });
++
++  it('still reads back a write made after its owner ended', async () => {
++    const { injector } = setupCraftServiceTest();
++    const page = createCraftChildInjector([], injector, 'page');
++    const resource = page.run(() =>
++      preservedResource({
++        params: () => 'loaded',
++        loader: async ({ params }) => params,
++      }),
++    );
++    await vi.runAllTimersAsync();
++    page.destroy();
++
++    resource.set('set');
++    expect([resource.status(), resource.value()]).toEqual(['local', 'set']);
++
++    resource.update((value) => `${value}, updated`);
++    expect(resource.value()).toBe('set, updated');
++  });
++  /** A resource whose owner is a page of its own, loaded once. */
++  async function owned(params = craftSignal<string | undefined>('loaded')) {
++    const { injector } = setupCraftServiceTest();
++    const page = createCraftChildInjector([], injector, 'page');
++    const resource = page.run(() =>
++      preservedResource({
++        params,
++        loader: async ({ params }) => params,
++      }),
++    );
++    await vi.runAllTimersAsync();
++    return { page, params, resource };
++  }
++
++  it('keeps its value readable by the destroy hooks of its owner', async () => {
++    const { page, resource } = await owned();
++    const seen: unknown[] = [];
++    page
++      .run(() => inject(DestroyRef))
++      .onDestroy(() => seen.push(resource.status(), resource.value()));
++
++    craftBatch(() => page.destroy());
++
++    expect(seen).toEqual(['idle', 'loaded']);
++  });
++
++  it('keeps a value written while idle when its owner ends', async () => {
++    const { page, resource } = await owned(
++      craftSignal<string | undefined>(undefined),
++    );
++    (resource.value as CraftWritableSignal<string | undefined>).set('written');
++
++    page.destroy();
++    await vi.runAllTimersAsync();
++
++    expect(resource.value()).toBe('written');
++  });
++
++  it('drops the kept value for an error restored after its owner ended', async () => {
++    const { page, params, resource } = await owned();
++    page.destroy();
++    await vi.runAllTimersAsync();
++    resource.set('written');
++
++    params.set('other');
++    (
++      resource as unknown as { restoreError: (error: unknown) => void }
++    ).restoreError(new Error('late'));
++
++    expect([resource.status(), resource.value()]).toEqual(['error', undefined]);
++  });
++
++  it('reads back a late write of a batch once the batch is over', async () => {
++    const { page, resource } = await owned();
++    page.destroy();
++    await vi.runAllTimersAsync();
++
++    craftBatch(() => {
++      resource.set('late');
++      expect(resource.value()).toBeUndefined();
++    });
++
++    expect(resource.value()).toBe('late');
++  });
++
++  it('ignores a write made after it was destroyed by hand', async () => {
++    const { page, resource } = await owned();
++    page.destroy();
++    await vi.runAllTimersAsync();
++
++    resource.destroy();
++    resource.set('late');
++
++    expect(resource.value()).toBeUndefined();
++  });
++
++  it('goes back to its default when destroyed after a late write', async () => {
++    const { page, resource } = await owned();
++    page.destroy();
++    await vi.runAllTimersAsync();
++
++    resource.set('late');
++    resource.destroy();
++
++    expect(resource.value()).toBeUndefined();
++  });
++  it('leaves a later write of the same outcome unread, as before', async () => {
++    const { page, params, resource } = await owned();
++    const { restoreError } = resource as unknown as {
++      restoreError: (error: unknown) => void;
++    };
++    page.destroy();
++    await vi.runAllTimersAsync();
++    restoreError(new Error('first'));
++    (resource.value as CraftWritableSignal<string | undefined>).set('mine');
++
++    params.set('other');
++    restoreError(new Error('second'));
++
++    expect(resource.value()).toBe('mine');
++  });
+ });
+ 
+ function wait(ms = 0): Promise<void> {
+diff --git a/libs/core/src/lib/preserved-resource.ts b/libs/core/src/lib/preserved-resource.ts
+index f2368ed3..8520c567 100644
+--- a/libs/core/src/lib/preserved-resource.ts
++++ b/libs/core/src/lib/preserved-resource.ts
+@@ -1,4 +1,9 @@
+-import { type Signal } from './host/craft-compat';
++import {
++  CraftInjector,
++  DestroyRef,
++  inject,
++  type Signal,
++} from './host/craft-compat';
+ import { CraftResourceRef } from './util/craft-resource-ref';
+ import { craftResource, type CraftResourceOptions } from './craft-resource';
+ import { runCraftCleanups } from './lifecycle';
+@@ -35,7 +40,7 @@ export function preservedResource<T, R>(
+       keepsPrevious.set(real && value !== undefined);
+     });
+   };
+-  const preserveWatch = craftWatch(() => {
++  const follow = () => {
+     const status = raw.__craftRawStatus();
+     if (status === 'error') {
+       // A failed reload keeps what it was refreshing. A failed load for other
+@@ -44,7 +49,8 @@ export function preservedResource<T, R>(
+     } else if (status !== 'loading' && status !== 'reloading') {
+       publish(raw.__craftRawValue(), status !== 'idle');
+     }
+-  });
++  };
++  const preserveWatch = craftWatch(follow);
+   const value = (() => {
+     return preserved();
+   }) as CraftWritableSignal<T | undefined>;
+@@ -77,6 +83,36 @@ export function preservedResource<T, R>(
+       () => preserveWatch.destroy(),
+     ]);
+   };
++  // `original` stops itself with its owner, but knows nothing of the watch.
++  // It is stopped a microtask later: a batch still has to run it, and the
++  // destroy hooks of the owner still read what it keeps.
++  let orphaned = false;
++  (config.injector ?? inject(CraftInjector)).get(DestroyRef).onDestroy(() =>
++    queueMicrotask(() => {
++      orphaned = true;
++      preserveWatch.destroy();
++    }),
++  );
++  // A write made after that is followed by an effect that ends with it. Waking
++  // it before the write keeps it ahead of the readers of the resource.
++  const write =
++    <A>(apply: (arg: A) => void) =>
++    (arg: A): void => {
++      if (!orphaned || destroyed) return apply(arg);
++      const read = () => [raw.__craftRawStatus(), raw.__craftRawValue()];
++      const [status, last] = untracked(read);
++      const woken = craftSignal(false);
++      craftBatch(() => {
++        const once = craftWatch(() => {
++          if (!woken()) return;
++          const [now, next] = read();
++          if (now !== status || !Object.is(next, last)) follow();
++          once.destroy();
++        });
++        woken.set(true);
++        apply(arg);
++      });
++    };
+   const resourceRef = {
+     value,
+     // `resource.hasValue()` becomes false as soon as a reload starts, even
+@@ -97,8 +133,8 @@ export function preservedResource<T, R>(
+     reload: original.reload.bind(original),
+     cancelLoading: original.cancelLoading.bind(original),
+     destroy,
+-    update: original.update.bind(original),
+-    set: original.set.bind(original),
++    update: write(original.update),
++    set: write(original.set),
+     // A restored value is readable at once. Left to the watch, `status` would
+     // say `resolved` while `value` is still empty, and a hydration rendering in
+     // between would draw the loading slot over the server's content.
+@@ -110,9 +146,10 @@ export function preservedResource<T, R>(
+         publish(next);
+       });
+     },
+-    restoreError: (
+-      original as unknown as { restoreError: (error: unknown) => void }
+-    ).restoreError.bind(original),
++    restoreError: write(
++      (original as unknown as { restoreError: (error: unknown) => void })
++        .restoreError,
++    ),
+     asReadonly: () => resourceRef,
+     paramSrc: config.params as Signal<R | undefined>,
+     state,

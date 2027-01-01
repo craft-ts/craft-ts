@@ -1,0 +1,151 @@
+// @ts-nocheck
+// Sonde E1, la page « Commandes » : une seule source pour les deux modes, qui
+// n'emploie que l'API publique de `@craft-ts/component` et `@craft-ts/core`.
+// Ses types ne sont pas vérifiés. `?n=200` : 200 lignes et 200 articles (pour
+// mesurer) ; sans `n` : 4 commandes ouvertes, 3 closes, 3 articles.
+import {
+  bootstrapCraft, provideCraftRootComponent, craftComponent, CraftRouterOutlet,
+  button, div, forNode, h1, h2, header, ifNode, input, label, li, nav, p, section, span, strong, ul,
+} from '@craft-ts/component';
+import {
+  craftAppConfig, craftAwait, craftComputed, CraftHttpClient, craftMethod, CraftRouter, craftService,
+  provideCraftRouter, query, state, withProviders,
+} from '@craft-ts/core';
+
+// Lu une seule fois : l'URL change ensuite avec les routes.
+const N = Number(new URLSearchParams(location.search).get('n') ?? 0);
+const ARTICLES =
+  N > 0
+    ? Array.from({ length: N }, (_, i) => `Article ${i + 1}`)
+    : ['Papier', 'Encre', 'Colle'];
+
+const { Commandes, provideCommandes } = craftService(
+  { name: 'commandes', providedIn: 'toProvide' },
+  function* () {
+    const filtre = yield* state('filtre', 'ouvertes', function* ({ set }) {
+      yield* craftMethod('choisir', (valeur) => set(valeur));
+    });
+    yield* state('expediees', 0, function* ({ update }) {
+      yield* craftMethod('expedier', () => update((n) => n + 1));
+    });
+    yield* query('liste', {
+      params: filtre,
+      loader: function* ({ params }) {
+        return yield* craftAwait(
+          yield* CraftHttpClient.get(({ response }) => ({
+            url: `/api/commandes?etat=${params}&n=${N}`,
+            success: response(),
+          })),
+        );
+      },
+    }, function* ({ resource }) {
+      yield* craftComputed('lignes', function* () { return (yield* resource.value()) ?? []; });
+    });
+  },
+);
+
+const { Brouillon, provideBrouillon } = craftService(
+  { name: 'brouillon', providedIn: 'toProvide' },
+  function* () {
+    yield* state('reference', 'CMD', function* ({ update }) {
+      // Refuse tout ce qui n'est pas une majuscule, et plus de 6 caractères.
+      yield* craftMethod('ecrire', (v) => update((avant) => (/^[A-Z]{0,6}$/.test(v) ? v : avant)));
+    });
+    yield* state('articles', ARTICLES, function* ({ update }) {
+      yield* craftMethod('ajouter', () => update((l) => [...l, `Article ${l.length + 1}`]));
+      yield* craftMethod('retirerPremier', () => update((l) => l.slice(1)));
+    });
+  },
+);
+
+const LigneCommande = craftComponent('LigneCommande', function* ({ commande }) {
+  const quantite = yield* state('quantite', 1, function* ({ update }) {
+    yield* craftMethod('plus', () => update((n) => n + 1));
+    yield* craftMethod('moins', () => update((n) => Math.max(0, n - 1)));
+  });
+  const ouverte = yield* state('ouverte', false, function* ({ update }) {
+    yield* craftMethod('basculer', () => update((o) => !o));
+  });
+  return li({ class: 'ligne' }, [
+    strong({}, function* () { return (yield* commande()).client; }),
+    button('moins', { type: 'button', *click() { yield* quantite.moins(); } }, '−'),
+    span({ class: 'quantite' }, function* () { return String(yield* quantite()); }),
+    button('plus', { type: 'button', *click() { yield* quantite.plus(); } }, '+'),
+    button('details', {
+      type: 'button',
+      'aria-expanded': function* () { return (yield* ouverte()) ? 'true' : 'false'; },
+      *click() { yield* ouverte.basculer(); },
+    }, 'Détails'),
+    button('expedier', { type: 'button', *click() { yield* Commandes.expediees.expedier(); } }, 'Expédier'),
+    ifNode('ouverte', ouverte, () => p({ class: 'detail' }, function* () {
+      const c = yield* commande();
+      return `${c.article}, ${(yield* quantite()) * c.prix} €`;
+    })),
+  ]);
+});
+
+const FILTRES = [['ouvertes', 'Ouvertes'], ['closes', 'Closes']];
+const PageCommandes = craftComponent('PageCommandes', () =>
+  section({ class: 'commandes' }, [
+    h1({}, 'Commandes'),
+    div({ class: 'filtres' }, FILTRES.map(([cle, texte]) =>
+      button(`filtre-${cle}`, {
+        type: 'button',
+        'aria-pressed': function* () { return (yield* Commandes.filtre()) === cle ? 'true' : 'false'; },
+        *click() { yield* Commandes.filtre.choisir(cle); },
+      }, texte))),
+    p({ class: 'bilan' }, function* () { return `${yield* Commandes.expediees()} expédiée(s)`; }),
+    ifNode('chargement', function* () { const { liste } = yield* Commandes(); return yield* liste.isLoading(); },
+      () => p({ class: 'attente' }, 'Chargement…'),
+      () => ul(forNode(function* () { const { liste } = yield* Commandes(); return yield* liste.lignes(); },
+        { track: (c) => c.id }, (commande) => LigneCommande({ commande })))),
+  ]),
+).pipe(withProviders(() => [provideCommandes()]));
+
+const LigneArticle = craftComponent('LigneArticle', function* ({ article }) {
+  const vu = yield* state('vu', 0, function* ({ update }) {
+    yield* craftMethod('voir', () => update((n) => n + 1));
+  });
+  return li({}, [
+    span({}, function* () { return yield* article(); }),
+    button('voir', { type: 'button', *click() { yield* vu.voir(); } }, function* () { return `vu ${yield* vu()}`; }),
+  ]);
+});
+
+const PageBrouillon = craftComponent('PageBrouillon', () =>
+  section({ class: 'brouillon' }, [
+    h1({}, 'Nouvelle commande'),
+    label({}, ['Référence ',
+      input('reference', { type: 'text', value: function* () { return yield* Brouillon.reference(); },
+        *input(e) { yield* Brouillon.reference.ecrire(e.currentTarget.value); } })]),
+    p({ class: 'apercu' }, function* () { return `Réf. ${yield* Brouillon.reference()}`; }),
+    h2({}, 'Articles'),
+    ul(forNode(function* () { return yield* Brouillon.articles(); }, { track: (_, i) => i }, (article) => LigneArticle({ article }))),
+    button('ajouter', { type: 'button', *click() { yield* Brouillon.articles.ajouter(); } }, 'Ajouter'),
+    button('retirer', { type: 'button', *click() { yield* Brouillon.articles.retirerPremier(); } }, 'Retirer le premier'),
+  ]),
+).pipe(withProviders(() => [provideBrouillon()]));
+
+const App = craftComponent('App', () => div({ class: 'app' }, [
+  header({}, nav({}, [
+    button('nav-commandes', { type: 'button', *click() { yield* CraftRouter.navigate({ to: '' }); } }, 'Commandes'),
+    button('nav-brouillon', { type: 'button', *click() { yield* CraftRouter.navigate({ to: 'brouillon' }); } }, 'Nouvelle'),
+  ])),
+  CraftRouterOutlet(),
+]));
+
+globalThis.__bench ??= {};
+globalThis.__bench.snapshot ??= () => {
+  const m = document.getElementById('mount');
+  const w = (n) => n.nodeType === 3 ? n.data : n.nodeType !== 1 ? '' :
+    `<${n.localName}${[...n.attributes].filter((a) => !a.name.startsWith('data-craft-')).map((a) => ` ${a.name}="${a.value}"`).sort().join('')}${n.localName === 'input' ? ` .value="${n.value}"` : ''}>${[...n.childNodes].map(w).join('')}</${n.localName}>`;
+  return w(m);
+};
+bootstrapCraft({
+  host: document.getElementById('mount'),
+  mode: 'production',
+  config: craftAppConfig().pipe(withProviders(() => [
+    provideCraftRootComponent(App),
+    provideCraftRouter([{ path: '', component: PageCommandes }, { path: 'brouillon', component: PageBrouillon }]),
+  ])),
+});

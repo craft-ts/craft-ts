@@ -1,0 +1,25 @@
+// @vitest-environment jsdom
+// Essai minimal : la relecture en développement rend au bloc une réactivité
+// qu'il n'a pas en production. La condition lit un craftComputed ; le contenu
+// écrit deux fois la source pendant le montage (le résultat de la condition ne
+// change pas : aucun message). Plus tard, la source change vraiment.
+import { craftSignal, craftEffect, craftComputed } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, ifNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+it('après la relecture, le bloc revoit les écritures suivantes', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const step = craftSignal(1); const source = craftSignal(0); let conditions = 0;
+  const Writer: any = (craftComponent as any)('MinWriter', function* (): any { yield* craftEffect('minWrite', () => { source.set(1); source.set(2); }); return span('open'); });
+  const Page: any = (craftComponent as any)('MinPage', function* (): any {
+    const small: any = yield* (craftComputed as any)('small', () => source() < 10);
+    return div([ifNode('show', function* (): any { conditions++; return step() > 1 && (yield* small()); }, () => Writer({}), () => span('closed'))]);
+  });
+  const view: any = await (renderCraftComponent as any)(Page);
+  step.set(2);
+  const apresMontage = JSON.stringify(view.element.textContent);
+  source.set(50); // la condition devient fausse
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]')).length;
+  console.log(`@@ minimal | NODE_ENV=${process.env.NODE_ENV} | après step=2 ${apresMontage} | après source=50 ${JSON.stringify(view.element.textContent)} attendu="closed" | évaluations de la condition=${conditions} | messages=${msgs}`);
+  warn.mockRestore(); view.destroy();
+});

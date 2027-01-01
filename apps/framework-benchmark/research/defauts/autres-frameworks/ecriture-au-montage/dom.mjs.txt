@@ -1,0 +1,10 @@
+// Un DOM pour Node, posé avant d'importer un framework.
+import { JSDOM } from 'jsdom';
+const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true });
+for (const k of ['window', 'document', 'Node', 'Element', 'HTMLElement', 'SVGElement', 'Text', 'Comment', 'DocumentFragment', 'MutationObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'Event', 'CustomEvent', 'getComputedStyle', 'HTMLTemplateElement', 'ShadowRoot', 'MathMLElement', 'queueMicrotask', 'performance'])
+  if (dom.window[k] !== undefined && !(k in globalThis)) globalThis[k] = dom.window[k];
+try { globalThis.navigator ??= dom.window.navigator; } catch {}
+export const app = () => { const el = document.createElement('div'); document.body.append(el); return el; };
+export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+export const out = (nom, cas, texte, extra = '') => console.log(`@@ ${nom} | ${cas} | affiché=${JSON.stringify(texte)}${extra ? ' ' + extra : ''}`);
+export const journal = () => { const log = []; const w = console.warn, e = console.error; console.warn = (...a) => log.push('warn: ' + a.map(String).join(' ').slice(0, 140)); console.error = (...a) => log.push('error: ' + a.map(String).join(' ').slice(0, 140)); return { log, rendre() { console.warn = w; console.error = e; } }; };

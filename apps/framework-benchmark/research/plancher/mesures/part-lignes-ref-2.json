@@ -1,0 +1,225 @@
+{
+  "temps": {
+    "demarrage": {
+      "main": {
+        "brut": 121.5,
+        "fixe": 41.8,
+        "lignes": 79.7,
+        "partFixePourcent": 34.4,
+        "brutASolid": 5.35,
+        "fixeASolid": 3.37,
+        "lignesASolid": 7.74
+      },
+      "temoin": {
+        "brut": 118.8,
+        "fixe": 43.3,
+        "lignes": 75.5,
+        "partFixePourcent": 36.4,
+        "brutASolid": 5.23,
+        "fixeASolid": 3.49,
+        "lignesASolid": 7.33
+      },
+      "solid": {
+        "brut": 22.7,
+        "fixe": 12.4,
+        "lignes": 10.3,
+        "partFixePourcent": 54.6,
+        "brutASolid": 1,
+        "fixeASolid": 1,
+        "lignesASolid": 1
+      },
+      "rapide": {
+        "brut": 92.1,
+        "fixe": 39.6,
+        "lignes": 52.5,
+        "partFixePourcent": 43,
+        "brutASolid": 4.06,
+        "fixeASolid": 3.19,
+        "lignesASolid": 5.1
+      },
+      "nus": {
+        "brut": 81.7,
+        "fixe": 42.6,
+        "lignes": 39.1,
+        "partFixePourcent": 52.1,
+        "brutASolid": 3.6,
+        "fixeASolid": 3.44,
+        "lignesASolid": 3.8
+      },
+      "plancher": {
+        "brut": 57,
+        "fixe": 37.1,
+        "lignes": 19.9,
+        "partFixePourcent": 65.1,
+        "brutASolid": 2.51,
+        "fixeASolid": 2.99,
+        "lignesASolid": 1.93
+      }
+    },
+    "aller": {
+      "main": {
+        "brut": 50,
+        "fixe": 8.4,
+        "lignes": 41.6,
+        "partFixePourcent": 16.8,
+        "brutASolid": 5.56,
+        "fixeASolid": 2.4,
+        "lignesASolid": 7.56
+      },
+      "temoin": {
+        "brut": 47.1,
+        "fixe": 8.3,
+        "lignes": 38.8,
+        "partFixePourcent": 17.6,
+        "brutASolid": 5.23,
+        "fixeASolid": 2.37,
+        "lignesASolid": 7.05
+      },
+      "solid": {
+        "brut": 9,
+        "fixe": 3.5,
+        "lignes": 5.5,
+        "partFixePourcent": 38.9,
+        "brutASolid": 1,
+        "fixeASolid": 1,
+        "lignesASolid": 1
+      },
+      "rapide": {
+        "brut": 32.3,
+        "fixe": 7.2,
+        "lignes": 25.1,
+        "partFixePourcent": 22.3,
+        "brutASolid": 3.59,
+        "fixeASolid": 2.06,
+        "lignesASolid": 4.56
+      },
+      "nus": {
+        "brut": 30.9,
+        "fixe": 8.3,
+        "lignes": 22.6,
+        "partFixePourcent": 26.9,
+        "brutASolid": 3.43,
+        "fixeASolid": 2.37,
+        "lignesASolid": 4.11
+      },
+      "plancher": {
+        "brut": 19,
+        "fixe": 7.2,
+        "lignes": 11.8,
+        "partFixePourcent": 37.9,
+        "brutASolid": 2.11,
+        "fixeASolid": 2.06,
+        "lignesASolid": 2.15
+      }
+    },
+    "retour": {
+      "main": {
+        "brut": 62,
+        "fixe": 6.3,
+        "lignes": 55.7,
+        "partFixePourcent": 10.2,
+        "brutASolid": 5.49,
+        "fixeASolid": 2.86,
+        "lignesASolid": 6.12
+      },
+      "temoin": {
+        "brut": 57.7,
+        "fixe": 6.2,
+        "lignes": 51.5,
+        "partFixePourcent": 10.7,
+        "brutASolid": 5.11,
+        "fixeASolid": 2.82,
+        "lignesASolid": 5.66
+      },
+      "solid": {
+        "brut": 11.3,
+        "fixe": 2.2,
+        "lignes": 9.1,
+        "partFixePourcent": 19.5,
+        "brutASolid": 1,
+        "fixeASolid": 1,
+        "lignesASolid": 1
+      },
+      "rapide": {
+        "brut": 47.1,
+        "fixe": 6.5,
+        "lignes": 40.6,
+        "partFixePourcent": 13.8,
+        "brutASolid": 4.17,
+        "fixeASolid": 2.95,
+        "lignesASolid": 4.46
+      },
+      "nus": {
+        "brut": 37.3,
+        "fixe": 6.9,
+        "lignes": 30.4,
+        "partFixePourcent": 18.5,
+        "brutASolid": 3.3,
+        "fixeASolid": 3.14,
+        "lignesASolid": 3.34
+      },
+      "plancher": {
+        "brut": 22.2,
+        "fixe": 5.7,
+        "lignes": 16.5,
+        "partFixePourcent": 25.7,
+        "brutASolid": 1.96,
+        "fixeASolid": 2.59,
+        "lignesASolid": 1.81
+      }
+    }
+  },
+  "temoin": {
+    "n200": {
+      "demarrage": {
+        "ecarts": [
+          0.4, 12, 7, 10.9, 11.5, 16.4, 7.1, 6.1, 1.9, 2.6, 11.8, 7.4, 2.7, 2,
+          5.4
+        ],
+        "median": 6.976744186308048,
+        "maximum": 16.41666666682189
+      },
+      "aller": {
+        "ecarts": [
+          2.3, 17.6, 0, 0.6, 5, 2.5, 14.1, 3.1, 13.7, 10.4, 6.9, 9.1, 7.9, 9.8,
+          5.3
+        ],
+        "median": 6.881720430508098,
+        "maximum": 17.554240631833984
+      },
+      "retour": {
+        "ecarts": [
+          3.2, 3.7, 2.5, 4.2, 23.8, 2.5, 5.4, 6.3, 2.8, 21, 24.2, 1.6, 1.4, 2.3,
+          11.2
+        ],
+        "median": 3.672787979505887,
+        "maximum": 24.19825072896589
+      }
+    },
+    "n1": {
+      "demarrage": {
+        "ecarts": [
+          15.8, 1.5, 5.1, 19.9, 1.4, 3.6, 0.6, 4.1, 1.4, 3.9, 4, 5.6, 6.7, 2.6,
+          18.5
+        ],
+        "median": 3.980099502746892,
+        "maximum": 19.85645932956521
+      },
+      "aller": {
+        "ecarts": [
+          28.9, 2.5, 9.5, 3.3, 13.1, 11.5, 2.9, 10.6, 12.6, 2.5, 6.4, 13.1, 3.8,
+          9.5, 13.4
+        ],
+        "median": 9.523809521697679,
+        "maximum": 28.947368417021636
+      },
+      "retour": {
+        "ecarts": [
+          23.8, 1.8, 10.6, 0, 9.6, 13.3, 2.5, 8, 9, 0, 12.7, 8.2, 6.8, 3.3, 0
+        ],
+        "median": 8.000000001241759,
+        "maximum": 23.809523801076438
+      }
+    }
+  }
+}

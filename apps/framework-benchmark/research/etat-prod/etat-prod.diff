@@ -1,0 +1,366 @@
+diff --git a/libs/core/src/lib/craft-method.ts b/libs/core/src/lib/craft-method.ts
+index 44e7a510..157ce1b9 100644
+--- a/libs/core/src/lib/craft-method.ts
++++ b/libs/core/src/lib/craft-method.ts
+@@ -15,7 +15,6 @@ import type {
+ import { ɵcreateHostTaggedInjector } from './craft-service';
+ import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
+ import { injectFnWrapper } from './fn-wrapper';
+-import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
+ import { ɵinsertionMethodRuntimeContextToken } from './insertion-runtime';
+ import {
+   CRAFT_METHOD,
+@@ -240,9 +239,6 @@ function createCraftMethodRef<This, Args extends unknown[], Yielded, Result>(
+     const factory = wrapFn(maybeFactory);
+     const callable = (...args: Args) =>
+       executeCraftMethod(factory, methodInjector, self, args);
+-    ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) =>
+-      callable(...(args as Args)),
+-    );
+ 
+     return markYieldableValue(
+       markYieldableMethod(
+@@ -261,9 +257,6 @@ function createCraftMethodRef<This, Args extends unknown[], Yielded, Result>(
+   const callable = function (this: This, ...args: Args) {
+     return executeCraftMethod(factory, methodInjector, this, args);
+   };
+-  ɵregisterCraftReplayMethod(methodInjector, (receiver, args) =>
+-    callable.apply(receiver as This, args as Args),
+-  );
+ 
+   return markYieldableValue(
+     markYieldableMethod(
+diff --git a/libs/core/src/lib/craft-primitive-registry.ts b/libs/core/src/lib/craft-primitive-registry.ts
+index 25cd8b1f..09dcd6db 100644
+--- a/libs/core/src/lib/craft-primitive-registry.ts
++++ b/libs/core/src/lib/craft-primitive-registry.ts
+@@ -1,10 +1,12 @@
+ import {
++  CraftToken,
+   DestroyRef,
+   ɵdataEffect,
+   inject,
+   runInCraftContext,
+   untracked,
+   type CraftInjector,
++  type Provider,
+ } from './host/craft-compat';
+ import { ɵwithoutReactiveMembers, ɵcraftValueService } from './craft-service';
+ import { ɵHOST_TAG_LIST } from './craft-service';
+@@ -13,6 +15,7 @@ import { ɵwithCraftReplay } from './craft-replay';
+ import { ɵinjectCraftRenderIdentity } from './craft-render-identity';
+ import { isCraftException } from './craft-exception';
+ import type { ResourceAttemptEvents } from './resource-attempt-events';
++import { isYieldableReactiveValue, rawReactiveValue } from './reactive-read';
+ 
+ /**
+  * Primitives that hold a value the registry can read back and write into.
+@@ -202,10 +205,20 @@ class CraftPrimitiveRegistryState {
+    * feature names a primitive declared outside the host it is scoped to.
+    */
+   addressOf(ref: unknown): string | undefined {
+-    return ref !== null &&
+-      (typeof ref === 'object' || typeof ref === 'function')
+-      ? this.addresses.get(ref as object)
++    if (
++      ref === null ||
++      (typeof ref !== 'object' && typeof ref !== 'function')
++    ) {
++      return undefined;
++    }
++    const known = this.addresses.get(ref as object);
++    if (known !== undefined) return known;
++    // An unrecorded state enters the registry when a history names it.
++    const source = isYieldableReactiveValue(ref)
++      ? (rawReactiveValue(ref) as { [ɵRECORD_STATE]?: () => void })
+       : undefined;
++    source?.[ɵRECORD_STATE]?.();
++    return this.addresses.get(ref as object);
+   }
+ 
+   /**
+@@ -606,6 +619,30 @@ type RegisterOptions = Readonly<{
+   injector?: CraftInjector;
+ }>;
+ 
++/**
++ * État de production : un état n'entre au registre que pour l'historique d'une
++ * machine (`withStateMachineHistory`), qui n'est ni rejeu ni outil. Un état créé
++ * sous une machine s'inscrit à sa création ; un état nommé par `include`, quand
++ * l'historique le demande, par cette fonction posée sur son signal.
++ */
++export const ɵRECORD_STATE = Symbol('craft-record-state');
++
++let recordingScopeToken: CraftToken<boolean> | undefined;
++
++/** Provided by a state machine on its own injector. */
++export function ɵprovideStateRecording(): Provider {
++  recordingScopeToken ??= new CraftToken<boolean>('CRAFT_STATE_RECORDING');
++  return { provide: recordingScopeToken, useValue: true };
++}
++
++/** Whether `injector` is under a state machine. Free until one exists. */
++export function ɵrecordsStates(injector: CraftInjector | undefined): boolean {
++  return (
++    recordingScopeToken !== undefined &&
++    injector?.get(recordingScopeToken, null) === true
++  );
++}
++
+ /** What a primitive gets back from registering itself. */
+ export type CraftPrimitiveRegistration = Readonly<{
+   /** Associates the public ref with this registration. */
+diff --git a/libs/core/src/lib/craft-state-machine.ts b/libs/core/src/lib/craft-state-machine.ts
+index 9e859846..aee667e5 100644
+--- a/libs/core/src/lib/craft-state-machine.ts
++++ b/libs/core/src/lib/craft-state-machine.ts
+@@ -14,6 +14,7 @@ import { injectFnWrapper } from './fn-wrapper';
+ import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
+ import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
+ import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
++import { ɵprovideStateRecording } from './craft-primitive-registry';
+ import type {
+   CompleteServiceDependencyMapFromYielded,
+   ServiceHelperDependencies,
+@@ -966,6 +967,8 @@ function createStateMachineRef(
+   const injector = ɵcreateHostTaggedInjector(
+     inject(CraftInjector),
+     `stateMachine:${name}`,
++    // Its history reads the states created under it through the registry.
++    [ɵprovideStateRecording()],
+   );
+ 
+   return runInCraftContext(injector, () => {
+diff --git a/libs/core/src/lib/primitive-method-runtime-context.ts b/libs/core/src/lib/primitive-method-runtime-context.ts
+index 29f90306..c73ca3b5 100644
+--- a/libs/core/src/lib/primitive-method-runtime-context.ts
++++ b/libs/core/src/lib/primitive-method-runtime-context.ts
+@@ -114,7 +114,10 @@ export function ɵprovidePrimitiveMethodRuntimeContext(
+       update: (updater: (current: unknown) => unknown) =>
+         context.update(updater),
+       patch: (updater: (current: unknown) => object) => context.patch(updater),
+-      originalSource: originalFactory.toString(),
++      // Lu par les seuls outils : le texte n'est pris qu'à la demande.
++      get originalSource() {
++        return originalFactory.toString();
++      },
+     } satisfies PrimitiveMethodRuntimeContext,
+   );
+ }
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index d4ce7e70..c030557f 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -1,6 +1,6 @@
+ import {
+   assertInCraftContext,
+-  DestroyRef,
++  ɵdataEffect,
+   inject,
+   CraftInjector,
+   isSignal,
+@@ -35,7 +35,7 @@ import {
+ } from './craft-primitive-gen';
+ import { isGenerator, runCraftGenerator } from './craft-generator-runtime';
+ import { injectFnWrapper } from './fn-wrapper';
+-import { ɵcreateHostTaggedInjector, ɵHOST_TAG_LIST } from './craft-service';
++import { ɵcreateHostTaggedInjector } from './craft-service';
+ import type {
+   BrandedServiceProvider,
+   CompleteServiceDependencyMapFromYielded,
+@@ -43,20 +43,16 @@ import type {
+   ServiceHelperDependencies,
+   ServiceDependencyMapFromValues,
+ } from './craft-service';
+-import {
+-  InsertionSnapshotRegistry,
+-  provideInsertionSnapshotRegistry,
+-  ɵinjectAppSnapshotRegistry,
+-  ɵinjectAppSnapshotRegistryIn,
+-  triggerAndCollectInsertions,
+-} from './take-app-snapshot';
+ import { Source$ as SourceDollarType } from './source$';
+ import { MergeObject } from './util/types/util.type';
+ import { FilterSource, IsEmptyObject } from './util/util.type';
+ import { isHiddenSourceExposure } from './util/util';
+ import { ɵprovideStateMethodRuntimeContext } from './state-method-runtime-context';
+-import { ɵregisterCraftPrimitive } from './craft-primitive-registry';
+-import { ɵregisterCraftReplayMethod } from './craft-method-replay-registry';
++import {
++  ɵRECORD_STATE,
++  ɵrecordsStates,
++  ɵregisterCraftPrimitive,
++} from './craft-primitive-registry';
+ import type { InsertionOutputs } from './craft-primitive-gen';
+ import {
+   ɵcreateInsertionInjector,
+@@ -677,7 +673,6 @@ function createStateRef<StateType>(
+   ...insertions: any[]
+   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+ ): any {
+-  const insertionSnapshotRegistry = new InsertionSnapshotRegistry();
+   const hasSelfConfig =
+     typeof stateConfig === 'object' &&
+     stateConfig !== null &&
+@@ -704,10 +699,11 @@ function createStateRef<StateType>(
+     })());
+   let injector: CraftInjector | undefined;
+   const getInjector = () => {
+-    injector ??= ɵcreateHostTaggedInjector(getBaseInjector(), `state:${name}`, [
+-      provideInsertionSnapshotRegistry(insertionSnapshotRegistry),
+-      ...extraProviders,
+-    ]);
++    injector ??= ɵcreateHostTaggedInjector(
++      getBaseInjector(),
++      `state:${name}`,
++      extraProviders,
++    );
+     return injector;
+   };
+   // A Craft reader is a generator function too, but it is a source to follow,
+@@ -922,8 +918,8 @@ function createStateRef<StateType>(
+ 
+           if (isCraftMethod(value)) {
+             // A craftMethod yielded by the insertion already owns its
+-            // `method:<name>` injector and replay registration; only its
+-            // result becomes a yieldable invocation.
++            // `method:<name>` injector; only its result becomes a yieldable
++            // invocation.
+             exposedAcc[key] = createYieldableInsertionMethod(
+               value as (...args: unknown[]) => unknown,
+               {
+@@ -963,22 +959,6 @@ function createStateRef<StateType>(
+               multipleAppStartErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+               onAppStartNotSupportedErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+             });
+-            ɵregisterCraftReplayMethod(methodInjector, (_receiver, args) => {
+-              const result = runInCraftContext(methodInjector, () =>
+-                exposedMethod(...args),
+-              );
+-              return isGenerator(result)
+-                ? runCraftGenerator({
+-                    iterator: result,
+-                    injector: methodInjector,
+-                    hostScope: 'function',
+-                    invalidYieldErrorMessage: STATE_INVALID_YIELD_ERROR_MESSAGE,
+-                    multipleAppStartErrorMessage: STATE_APP_START_ERROR_MESSAGE,
+-                    onAppStartNotSupportedErrorMessage:
+-                      STATE_APP_START_ERROR_MESSAGE,
+-                  }).value
+-                : result;
+-            });
+             exposedAcc[key] = exposedMethod;
+           } else {
+             exposedAcc[key] = value;
+@@ -1048,68 +1028,43 @@ function createStateRef<StateType>(
+     });
+   }
+ 
+-  const snapshotRegistry = injector
+-    ? ɵinjectAppSnapshotRegistryIn(injector)
+-    : (() => {
+-        try {
+-          return ɵinjectAppSnapshotRegistry();
+-        } catch {
+-          return null;
+-        }
+-      })();
+-
+-  const hostTagList: readonly string[] = injector
+-    ? (injector.get(ɵHOST_TAG_LIST, null) ?? [])
+-    : (() => {
+-        try {
+-          return inject(ɵHOST_TAG_LIST, { optional: true }) ?? [];
+-        } catch {
+-          return [];
+-        }
+-      })();
+-
+-  const destroyRef = injector
+-    ? injector.get(DestroyRef, null)
+-    : (() => {
++  const ownInjector = injector ?? baseInjector;
++  const record = () =>
++    ɵregisterCraftPrimitive({
++      kind: 'state',
++      name,
++      read: () => stateSignal(),
++      write: (value) => setState(value as StateType),
++      ...(ownInjector ? { injector: ownInjector } : {}),
++    });
++  // Only the history of a state machine still needs the registry.
++  let registration = ɵrecordsStates(ownInjector) ? record() : undefined;
++  if (!registration) {
++    // Named later by the history of a machine: only the ref the application
++    // holds gets the address, as when every state registered.
++    Object.defineProperty(readonlyStateSignal, ɵRECORD_STATE, {
++      value: () => {
++        if (registration || ownInjector?.destroyed) return;
++        registration = record();
++        registration.link(publicState);
++      },
++      configurable: true,
++    });
++    if (ownInjector) {
++      // The registry watched every state, and that watch shows: an unread
++      // derived state follows its source (a value written on it is dropped when
++      // the source changes, a schema judges each value), and an effect writing
++      // the state it reads runs again. Its publication is all that is gone.
++      const follow = () => {
+         try {
+-          return inject(DestroyRef, { optional: true });
++          stateSignal();
+         } catch {
+-          return null;
++          // The reader of the state gets the error.
+         }
+-      })();
+-
+-  // Addressable handle for tooling: read and write this very instance by name.
+-  const registration = ɵregisterCraftPrimitive({
+-    kind: 'state',
+-    name,
+-    read: () => stateSignal(),
+-    write: (value) => setState(value as StateType),
+-    ...(injector ? { injector } : {}),
+-  });
+-
+-  if (snapshotRegistry && destroyRef) {
+-    snapshotRegistry.registerSnapshotReader(
+-      'state',
+-      hostTagList,
+-      () => {
+-        const insertionSnapshots = triggerAndCollectInsertions(
+-          insertionSnapshotRegistry,
+-        );
+-        let stateSnapshot: unknown;
+-        try {
+-          stateSnapshot = {
+-            value: stateSignal(),
+-            ...(insertionSnapshots ? { insertions: insertionSnapshots } : {}),
+-          };
+-        } catch (error) {
+-          stateSnapshot = {
+-            error: error instanceof Error ? error.message : String(error),
+-          };
+-        }
+-        return stateSnapshot;
+-      },
+-      destroyRef,
+-    );
++      };
++      untracked(follow);
++      ɵdataEffect(follow, { injector: ownInjector });
++    }
+   }
+ 
+   const publicState = createYieldableReactiveFacade(stateOutput, {
+@@ -1119,7 +1074,7 @@ function createStateRef<StateType>(
+   });
+   // The ref the application holds is what a feature names when it has to
+   // capture a primitive declared outside its own host.
+-  registration.link(publicState);
++  registration?.link(publicState);
+   return hasDeepYieldableRootInsertion(insertions)
+     ? deepYieldable(publicState)
+     : publicState;

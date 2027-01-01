@@ -1,0 +1,670 @@
+// Sonde E0 « S3 qui enregistre » : la couche de rendu allégée de
+// `../runtime-direct/rt-coeur.ts.txt` (variante `descriptions`), sur le vrai
+// `@craft-ts/core`, augmentée de ce que l'enregistreur attend d'un moteur :
+// une identité de rendu par nœud, un lien élément -> adresse par élément, les
+// crochets d'événement DOM et `data-craft-name`. Aucun élément n'est monté par
+// l'interpréteur de `@craft-ts/component`.
+//
+// Archive de recherche : rien ici n'est publié. `prepare.mjs` remplace
+// `__DEPOT__` et, pour les témoins négatifs, `DECALE`. Voir README.md.
+
+import { getActiveSub } from 'alien-signals';
+import {
+  createBrowserPlatform,
+  createComponentRegister,
+  createCraftInjector,
+  createCraftRenderIdentity,
+  craftUntracked,
+  executeYieldable,
+  injectFnWrapper,
+  isYieldableMethod,
+  isYieldableReactiveValue,
+  provideComponentRegister,
+  provideCraftPlatform,
+  provideCraftRuntimeMode,
+  provideHostName,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
+  ɵCRAFT_APP_START,
+  ɵappStartCompletion,
+  ɵchildCraftRenderIdentity as childIdentity,
+  ɵcreateCraftReplayTargetTree,
+  ɵinjectCraftDomEventHooks,
+  ɵlinkCraftReplayTarget,
+  ɵunlinkCraftReplayTarget,
+  ɵcraftBatch,
+  ɵcraftPrivateCell,
+  ɵcreateCraftChildInjector,
+  ɵgetCraftRootDefaultProviders,
+  ɵsettledReader,
+  ɵsettledValueReader,
+} from '@craft-ts/core/internal';
+// Pas exportée par le paquet : `prepare.mjs` écrit le chemin du dépôt.
+import { ɵcraftDetachedEffect } from '__DEPOT__/libs/core/src/lib/host/craft-signal.ts';
+import { normalizeChildren } from '__DEPOT__/libs/component/src/lib/render/vnode.ts';
+import { CRAFT_COMPONENT } from '__DEPOT__/libs/component/src/lib/types.ts';
+import {
+  executeDomEventHooks,
+  interactionName,
+} from '__DEPOT__/libs/component/src/lib/render/interpreter/element-attributes.ts';
+
+/**
+ * Témoins négatifs, vide en temps normal. `lignes` décale d'un cran la clé des
+ * lignes ; `stables` déclare toutes les lignes stables.
+ */
+const DECALE: string = '';
+
+// -- Contexte ambiant ---------------------------------------------------------
+
+/** Un par injecteur : la racine, et chaque composant qui fournit des services. */
+type Ctx = {
+  injector: any;
+  adapter: any;
+  services: Map<object, unknown>;
+};
+let curCtx: Ctx = null as any;
+let curScope: any[] = null as any;
+
+/**
+ * Le lieu du montage : ce que le moteur actuel garde dans `RenderContextState`
+ * et dont dépendent l'adresse et l'interaction. Un par composant et par ligne ;
+ * l'identité du nœud, elle, passe en argument.
+ */
+type Lieu = {
+  component: string;
+  stable: boolean;
+  row: { key: unknown; position: number } | undefined;
+};
+let curLieu: Lieu = null as any;
+let tree: any = null;
+
+const makeCtx = (injector: any): Ctx => ({
+  injector,
+  adapter: runInCraftContext(injector, injectFnWrapper),
+  services: new Map(),
+});
+
+// -- Évaluation ---------------------------------------------------------------
+
+const NO_ARGS: [] = [];
+
+/** Appelle un rappel de gabarit, par le pilote de la variante. */
+const call = (fn: any, args: any[], ctx: Ctx): any =>
+  executeYieldable(fn, args, ctx.injector, ctx.adapter);
+
+/** La valeur d'une liaison, second pas des raccourcis de service compris. */
+function evaluate(fn: any, ctx: Ctx): any {
+  const value = executeYieldable(fn, NO_ARGS, ctx.injector, ctx.adapter);
+  return isYieldableReactiveValue(value)
+    ? call(value, NO_ARGS, ctx)
+    : value;
+}
+
+// -- Montage -----------------------------------------------------------------
+
+const EVENTS = new Set(
+  'abort blur change click contextmenu dblclick error focus input keydown keypress keyup load mousedown mouseenter mouseleave mousemove mouseout mouseover mouseup paste pointerdown pointerenter pointerleave pointermove pointerup reset scroll submit touchend touchmove touchstart wheel focusin focusout toggle select'.split(
+    ' ',
+  ),
+);
+const PROPERTIES = new Set([
+  'checked',
+  'disabled',
+  'multiple',
+  'selected',
+  'value',
+]);
+const URLS = new Set(['href', 'src', 'action', 'formaction', 'poster']);
+const SAFE_URL = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
+
+function setAttribute(el: any, key: string, value: any) {
+  if (PROPERTIES.has(key)) {
+    const next = value ?? false;
+    if (el[key] !== next) el[key] = next;
+    if (value === null || value === undefined || value === false)
+      el.removeAttribute(key);
+    return;
+  }
+  if (value === null || value === undefined) el.removeAttribute(key);
+  else if (typeof value === 'boolean' && key.startsWith('aria-'))
+    el.setAttribute(key, value ? 'true' : 'false');
+  else if (value === false) el.removeAttribute(key);
+  else {
+    const text = value === true ? '' : String(value);
+    if (URLS.has(key) && !SAFE_URL.test(text))
+      throw new Error(`Unsafe URL in "${key}"`);
+    if (key.startsWith('on')) throw new Error('Inline event attribute');
+    el.setAttribute(key, text);
+  }
+}
+
+function apply(node: Binding, value: any) {
+  if (node.kind === TEXT) {
+    const text = value === null || value === undefined ? '' : String(value);
+    if (node.target.data !== text) node.target.data = text;
+  } else if (node.kind === CLASS) node.target.className = value ?? '';
+  else setAttribute(node.target, node.key, value);
+}
+const TEXT = 0;
+const ATTR = 1;
+const CLASS = 2;
+
+/** Une liaison : un effet du cœur et sa cible. Sans dépendance, rien n'est gardé. */
+class Binding {
+  stop: any = null;
+  kept = false;
+  constructor(
+    public kind: number,
+    public target: any,
+    public key: any,
+    public fn: any,
+    public ctx: Ctx,
+  ) {}
+}
+
+function bind(kind: number, target: any, key: any, fn: any) {
+  const binding = new Binding(kind, target, key, fn, curCtx);
+  let first = true;
+  const stop = ɵcraftDetachedEffect(() => {
+    apply(binding, evaluate(binding.fn, binding.ctx));
+    if (first) {
+      first = false;
+      binding.kept = getActiveSub()!.deps !== undefined;
+    }
+  });
+  if (binding.kept) {
+    binding.stop = stop;
+    curScope.push(binding);
+  }
+}
+
+/** Une structure : son effet, et ce qu'il faut libérer avec elle. */
+class Structure {
+  constructor(
+    public stop: () => void,
+    public release: () => void,
+  ) {}
+}
+
+function dispose(scope: any[]) {
+  for (let i = 0; i < scope.length; i++) {
+    const item = scope[i];
+    if (item instanceof Binding) item.stop();
+    else if (item.element !== undefined) ɵunlinkCraftReplayTarget(item);
+    else if (item instanceof Structure) {
+      item.stop();
+      item.release();
+    } else if (Array.isArray(item)) dispose(item);
+    else item.destroy(); // un injecteur de composant
+  }
+  scope.length = 0;
+}
+
+function repeatedItem(lieu: Lieu) {
+  const row = lieu.row;
+  if (row === undefined) return undefined;
+  return typeof row.key === 'string' || typeof row.key === 'number'
+    ? { track: row.key, index: row.position }
+    : { index: row.position };
+}
+
+function listen(el: any, v: any, name: string, handler: any) {
+  const ctx = curCtx;
+  const lieu = curLieu;
+  el.addEventListener(name, (event: any) => {
+    const interaction: any = {
+      event,
+      eventName: name,
+      element: el,
+      elementTag: v.tag,
+      elementName: v.localName,
+      componentName: lieu.component,
+      interactionName: interactionName(
+        name,
+        v.tag,
+        v.localName,
+        lieu.component,
+      ),
+      repeatedItem: repeatedItem(lieu),
+    };
+    const hooks = ɵinjectCraftDomEventHooks(ctx.injector);
+    ɵcraftBatch(() =>
+      runInCraftContext(ctx.injector, () =>
+        executeDomEventHooks(hooks, interaction, () => {
+          const result = call(handler, [event], ctx);
+          if (isYieldableMethod(result)) call(result, [event], ctx);
+        }),
+      ),
+    );
+  });
+}
+
+function mountElement(v: any, id: any, parent: any, before: any) {
+  const el = document.createElement(v.tag);
+  // Le lien élément -> adresse, délié par `dispose`. Ni le chemin ni
+  // l'empreinte ne sont calculés ici.
+  curScope.push(ɵlinkCraftReplayTarget(el, id, curLieu.stable, tree));
+  const props = v.props;
+  if (props !== null)
+    for (const key in props) {
+      const value = props[key];
+      if (key === 'class') {
+        if (typeof value === 'function') bind(CLASS, el, null, value);
+        else el.className = value;
+      } else if (typeof value === 'function') {
+        if (EVENTS.has(key)) listen(el, v, key, value);
+        else bind(ATTR, el, key, value);
+      } else if (key === 'attrs')
+        for (const name in value) setAttribute(el, name, value[name]);
+      else setAttribute(el, key, value);
+    }
+  const children = v.children;
+  if (v.localName !== undefined) el.setAttribute('data-craft-name', v.localName);
+  if (children !== undefined && children !== null) mount(children, id, el, null);
+  parent.insertBefore(el, before);
+}
+
+function mountComponent(v: any, id: any, parent: any, before: any) {
+  const def = v.component[CRAFT_COMPONENT];
+  if (def.composition !== undefined || def.service.length > 0)
+    throw new Error('sonde : composant composé non pris en charge');
+  const prevLieu = curLieu;
+  curLieu = { component: def.name, stable: prevLieu.stable, row: prevLieu.row };
+  try {
+    if (def.meta.providers === undefined) {
+      mount(def.template(v.props), id, parent, before);
+      return;
+    }
+    const prev = curCtx;
+    const injector = ɵcreateCraftChildInjector(
+      [...provideHostName(`component:${def.name}`), ...def.meta.providers],
+      prev.injector,
+      'CraftComponent',
+    );
+    curCtx = makeCtx(injector);
+    try {
+      injector.run(() => mount(def.template(v.props), id, parent, before));
+    } finally {
+      curCtx = prev;
+    }
+    // Après les enfants : `dispose` libère les liaisons avant l'injecteur.
+    curScope.push(injector);
+  } finally {
+    curLieu = prevLieu;
+  }
+}
+
+/** Mêmes segments que `childNodeContext` (render-context.ts). */
+function mount(children: any, id: any, parent: any, before: any) {
+  const nodes: readonly any[] = normalizeChildren(children);
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    switch (node.kind) {
+      case 'text':
+        parent.insertBefore(document.createTextNode(node.value), before);
+        break;
+      case 'reactive-text': {
+        const text = document.createTextNode('');
+        bind(TEXT, text, null, node.binding);
+        parent.insertBefore(text, before);
+        break;
+      }
+      case 'element':
+        mountElement(node, childIdentity(id, i), parent, before);
+        break;
+      case 'component':
+        mountComponent(
+          node,
+          childIdentity(id, node.component[CRAFT_COMPONENT].name, i),
+          parent,
+          before,
+        );
+        break;
+      case 'for':
+        mountFor(node, childIdentity(id, `for:${node.sourceName ?? i}`), parent, before);
+        break;
+      case 'if':
+        mountBranch(node, childIdentity(id, `if:${node.conditionName}`), parent, before, pickIf);
+        break;
+      case 'match':
+        mountBranch(node, childIdentity(id, i), parent, before, pickMatch);
+        break;
+      default:
+        throw new Error('sonde : nœud ' + node.kind + ' non pris en charge');
+    }
+  }
+}
+
+type Range = { first: any; last: any };
+
+/** Monte `v` avant `before` et note une plage dont les deux bouts ne bougent plus. */
+function mountRange(v: any, id: any, parent: any, before: any, range: Range) {
+  const prev = before === null ? parent.lastChild : before.previousSibling;
+  mount(v, id, parent, before);
+  const first = prev === null ? parent.firstChild : prev.nextSibling;
+  const last = before === null ? parent.lastChild : before.previousSibling;
+  if (first === last && first !== null && first.nodeType === 1) {
+    range.first = range.last = first;
+    return;
+  }
+  // Plage vide, multiple ou commençant par une structure : le premier nœud
+  // peut changer, une borne de début le fixe. Le dernier ne change jamais.
+  const empty = first === before;
+  const start = document.createComment('');
+  parent.insertBefore(start, first);
+  range.first = start;
+  range.last = empty ? start : last;
+}
+
+function removeRange(parent: any, range: Range) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.removeChild(node);
+    if (node === last) break;
+    node = next;
+  }
+  range.first = range.last = null;
+}
+
+function moveRange(parent: any, range: Range, before: any) {
+  let node = range.first;
+  const last = range.last;
+  for (;;) {
+    const next = node.nextSibling;
+    parent.insertBefore(node, before);
+    if (node === last) break;
+    node = next;
+  }
+}
+
+function scoped(scope: any[], ctx: Ctx, lieu: Lieu, fn: () => void) {
+  const prevScope = curScope;
+  const prevCtx = curCtx;
+  const prevLieu = curLieu;
+  curScope = scope;
+  curCtx = ctx;
+  curLieu = lieu;
+  try {
+    fn();
+  } finally {
+    curScope = prevScope;
+    curCtx = prevCtx;
+    curLieu = prevLieu;
+  }
+}
+
+/**
+ * Un effet de structure : `read` est suivie, `commit` ne l'est pas et ses
+ * écritures sont publiées d'un coup.
+ */
+function structure<T>(
+  ctx: Ctx,
+  read: () => T,
+  commit: (value: T) => void,
+  release: () => void,
+) {
+  const stop = ɵcraftDetachedEffect(() => {
+    const value = read();
+    ɵcraftBatch(() =>
+      craftUntracked(() => ctx.injector.run(() => commit(value))),
+    );
+  });
+  curScope.push(new Structure(stop, release));
+}
+
+// if / match : une branche à la fois.
+
+const pickIf = (v: any, ctx: Ctx) =>
+  evaluate(v.condition, ctx) ? v.whenTrue : v.whenFalse;
+const pickMatch = (v: any, ctx: Ctx) =>
+  v.handlers[evaluate(v.source, ctx)[v.key]];
+
+function mountBranch(v: any, id: any, parent: any, before: any, pick: any) {
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const ctx = curCtx;
+  const lieu = curLieu;
+  const range: Range = { first: null, last: null };
+  const scope: any[] = [];
+  let current: any;
+  structure(
+    ctx,
+    () => pick(v, ctx),
+    (next: any) => {
+      if (next === current) return;
+      current = next;
+      if (range.first !== null) {
+        dispose(scope);
+        removeRange(parent, range);
+      }
+      if (next !== undefined && next !== null)
+        scoped(scope, ctx, lieu, () =>
+          mountRange(next(), id, parent, end, range),
+        );
+    },
+    () => dispose(scope),
+  );
+}
+
+// for : lignes à clé, une portée et un signal d'élément par ligne.
+
+type Row = Range & {
+  key: any;
+  item: any;
+  index: any;
+  scope: any[];
+  lieu: Lieu;
+  /** Lue par l'interaction au moment du geste, tenue à jour à chaque passe. */
+  position: number;
+};
+type Rows = {
+  v: any;
+  id: any;
+  lieu: Lieu;
+  parent: any;
+  end: any;
+  rows: Map<any, Row>;
+  order: Row[];
+};
+
+const rowIdentity = (id: any, key: unknown) =>
+  childIdentity(
+    id,
+    `item:${DECALE === 'lignes' ? Number(key) + 1 : String(key)}`,
+  );
+/** Une ligne montée à la position égale à sa clé est adressée par position. */
+const rowLieu = (lieu: Lieu, key: unknown, index: number, row: any): Lieu => ({
+  component: lieu.component,
+  stable: DECALE === 'stables' || (lieu.stable && String(key) !== String(index)),
+  row,
+});
+
+function mountFor(v: any, id: any, parent: any, before: any) {
+  if (v.empty !== undefined || v.schedule !== undefined)
+    throw new Error('sonde : forNode avec empty ou schedule');
+  const source = v.source;
+  const wantsIndex = v.itemTemplate.length > 1;
+  if (typeof source !== 'function') {
+    // Liste fixe : ni borne, ni signal, ni portée ; l'identité, elle, reste.
+    const lieu = curLieu;
+    for (let i = 0; i < source.length; i++) {
+      const key = v.track(source[i], i);
+      curLieu = rowLieu(lieu, key, i, { key, position: i });
+      mount(
+        v.itemTemplate(
+          ɵsettledValueReader(source[i]),
+          wantsIndex ? ɵsettledValueReader(i) : undefined,
+        ),
+        rowIdentity(id, key),
+        parent,
+        before,
+      );
+    }
+    curLieu = lieu;
+    return;
+  }
+  const end = document.createComment('');
+  parent.insertBefore(end, before);
+  const ctx = curCtx;
+  const state: Rows = {
+    v,
+    id,
+    lieu: curLieu,
+    parent,
+    end,
+    rows: new Map(),
+    order: [],
+  };
+  structure(
+    ctx,
+    () => evaluate(source, ctx) as readonly any[],
+    (list) => reconcile(state, list, ctx),
+    () => {
+      for (let i = 0; i < state.order.length; i++)
+        dispose(state.order[i].scope);
+    },
+  );
+}
+
+function reconcile(state: Rows, list: readonly any[], ctx: Ctx) {
+  const { v, id, lieu, parent, end } = state;
+  const old = state.rows;
+  const track = v.track;
+  const wantsIndex = v.itemTemplate.length > 1;
+  const length = list.length;
+  const order: Row[] = new Array(length);
+  const rows = new Map<any, Row>();
+  let created = 0;
+  for (let i = 0; i < length; i++) {
+    const item = list[i];
+    const key = track(item, i);
+    let row = old.get(key);
+    if (row === undefined) {
+      row = {
+        key,
+        item: ɵcraftPrivateCell(item),
+        index: wantsIndex ? ɵcraftPrivateCell(i) : null,
+        first: null,
+        last: null,
+        scope: [],
+        lieu,
+        position: i,
+      };
+      row.lieu = rowLieu(lieu, key, i, row);
+      created++;
+    } else {
+      old.delete(key);
+      row.item.set(item);
+      row.position = i;
+      if (row.index !== null) row.index.set(i);
+    }
+    rows.set(key, row);
+    order[i] = row;
+  }
+  // Ce qui reste dans `old` a quitté la liste.
+  for (const row of old.values()) {
+    dispose(row.scope);
+    removeRange(parent, row);
+  }
+  // Les nouvelles lignes sont montées dans l'ordre de la liste, chacune avant
+  // la première ligne déjà montée qui la suit.
+  if (created > 0) {
+    const anchors: any[] = new Array(length);
+    let anchor = end;
+    for (let i = length - 1; i >= 0; i--) {
+      const row = order[i];
+      if (row.first === null) anchors[i] = anchor;
+      else anchor = row.first;
+    }
+    for (let i = 0; i < length; i++) {
+      const row = order[i];
+      if (row.first !== null) continue;
+      scoped(row.scope, ctx, row.lieu, () =>
+        mountRange(
+          v.itemTemplate(
+            ɵsettledReader(row.item),
+            row.index === null ? undefined : ɵsettledReader(row.index),
+          ),
+          rowIdentity(id, row.key),
+          parent,
+          anchors[i],
+          row,
+        ),
+      );
+    }
+  }
+  // Puis chaque plage est remise à sa place, de la fin vers le début.
+  let next = end;
+  for (let i = length - 1; i >= 0; i--) {
+    const row = order[i];
+    if (row.last.nextSibling !== next) moveRange(parent, row, next);
+    next = row.first;
+  }
+  state.rows = rows;
+  state.order = order;
+}
+
+// -- Démarrage ---------------------------------------------------------------
+
+const ROOT = { debugName: 'ProbeRoot' };
+
+export const provideCraftRootComponent = (root: any) => ({
+  provide: ROOT,
+  useValue: root,
+});
+
+export function bootstrapCraft(options: {
+  host: any;
+  config: { providers: readonly any[] };
+  mode?: any;
+}) {
+  const platform = createBrowserPlatform(window);
+  // Recopie de `ɵcreateCraftApplicationInjector` (component/bootstrap.ts).
+  const injector: any = ɵcreateCraftChildInjector(
+    [
+      ...ɵgetCraftRootDefaultProviders(),
+      provideCraftRuntimeMode(options.mode ?? 'production'),
+      provideComponentRegister(createComponentRegister()),
+      ...options.config.providers,
+      provideCraftPlatform(platform),
+    ] as any,
+    createCraftInjector([]),
+    'CraftApp',
+  );
+  const started = injector
+    .get(ɵCRAFT_APP_START, [])
+    .map((initializer: any) => runInCraftContext(injector, initializer));
+  if (ɵappStartCompletion(started) !== undefined)
+    throw new Error('sonde : démarrage asynchrone non pris en charge');
+  const scope: any[] = [];
+  const root: any = injector.get(ROOT as any);
+  tree = ɵcreateCraftReplayTargetTree();
+  const name = root[CRAFT_COMPONENT].name;
+  scoped(
+    scope,
+    makeCtx(injector),
+    { component: name, stable: true, row: undefined },
+    () =>
+      injector.run(() =>
+        mountComponent(
+          { component: root, props: {} },
+          createCraftRenderIdentity([name, 0]),
+          options.host,
+          null,
+        ),
+      ),
+  );
+  return {
+    injector,
+    ready: Promise.resolve(),
+    destroy() {
+      dispose(scope);
+      options.host.textContent = '';
+      platform.history.dispose();
+      injector.destroy();
+    },
+  };
+}

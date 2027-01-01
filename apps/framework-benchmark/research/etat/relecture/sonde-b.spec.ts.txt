@@ -1,0 +1,57 @@
+// @ts-nocheck
+import { it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import * as K from '../index';
+import { CraftInjector, runInCraftContext, inject, effect, DestroyRef, untracked, CraftToken } from './host/craft-compat';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftSignal, craftBatch, craftComputed as rawComputed, ɵcreateReserve, ɵholdReserve, ɵrunInReserve, ɵwakeReserves } from './host/craft-signal';
+import { state } from './state';
+import { craftMethod } from './craft-method';
+import { craftComputed } from './craft-computed';
+import { craftExpose } from './craft-primitive-gen';
+import { craftUse } from './craft-use';
+import { craftService, ɵHOST_TAG_LIST, ɵinjectHostName } from './craft-service';
+import { withProviders } from './with-providers';
+import { provideFnWrapper, provideFnWrapObserver } from './fn-wrapper';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
+import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+import { provideReactiveReadObserver } from './reactive-read';
+import { insertSelect } from './insert-select';
+import { mutation } from './mutation';
+import { query } from './query';
+import { asyncProcess } from './async-process';
+const o = {};
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + (e.name??'') + ' ' + (e.message??e); } };
+const essai = (k, f) => { o[k] = lu(f) ?? null; };
+const mk = (providers = []) => CraftInjector.create({ providers });
+const dans = (f, providers) => { const i = mk(providers); return runInCraftContext(i, () => f(i)); };
+const mets = function* ({ set }) { yield* craftMethod('mets', (v) => set(v)); };
+const contexte = () => { const c = injectStateMethodRuntimeContext(); return c ? [c.kind, c.get(), String(c.originalSource).replace(/\s+/g,' ')] : null; };
+const bye = (l, n) => inject(DestroyRef).onDestroy(() => l.push(n));
+
+
+it('sonde', async () => {
+  essai('D3 ordre : craftMethod libre puis etat frere', () => { const l=[]; const i=mk(); runInCraftContext(i,()=>{ const a=craftUse(craftMethod('a',function*(){bye(l,'methode a')})); craftUse(state('p',0,function*(){ bye(l,'etat p'); })); a(); bye(l,'proprietaire'); }); i.destroy(); return l; });
+  essai('O1 observateur de lecture', () => { const l=[]; const ob=provideReactiveReadObserver((e)=>{l.push(e)}); return dans(() => { const n=craftUse(state('d',{a:1},function*({state,set}){ yield* craftComputed('double',function*(){return (yield* state())}); yield* craftExpose('brut',craftSignal(3)); yield* craftExpose('obj',{s:craftSignal(4)}); })); for (const m of ['hasException','exceptions','hasSchema','double','brut','asReadonly']) lu(()=>craftUse(n[m]())); craftUse(n()); craftUse(n.obj.s()); const c=craftUse(craftComputed('ext',function*(){return [yield* n(), yield* n.brut(), yield* n.hasException(), yield* n.double()]})); craftUse(c()); return l.map(x=>JSON.stringify(x,(k,v)=>typeof v==='function'?'fn':v)); }, [ob]); });
+  essai('C3 service demande dans une insertion et une methode', () => dans(() => { const vu=[]; const {Fn}=craftService({name:'Fn',providedIn:'function'},function*(){ vu.push(inject(ɵHOST_TAG_LIST).join('/').replace(/#\d+/g,'#')); yield* craftMethod('f',()=>{vu.push(['f',contexte(),inject(ɵHOST_TAG_LIST).join('/').replace(/#\d+/g,'#')])}); yield* state('interne',0,function*(){ yield* craftMethod('g',()=>{vu.push(['g',contexte()?.[1]])}); }); }); const n=craftUse(state('n',7,function*(){ const s=yield* Fn(); yield* craftMethod('m',function*(){ const t=yield* Fn(); vu.push(['meme',s===t]); t.f(); t.interne.g(); s.f(); }); })); n.m(); n.m(); return [vu,ɵinjectCraftPrimitiveRegistry().list().map(e=>e.address),ɵinjectCraftMethodReplayRegistry().addresses()]; }));
+  essai('C4 insertSelect et instantane', () => dans((inj) => { const l=[]; const n=craftUse(state('compteur',{value:0,autre:1},insertSelect('value',function*({update}){ yield* craftMethod('plus',()=>{ l.push(contexte(),inject(ɵHOST_TAG_LIST)); update(x=>x+1); }); }))); const s=n.selectValue(); craftUse(s.plus()); return [l,Object.keys(n),craftUse(n()),lu(()=>JSON.stringify(ɵinjectAppSnapshotRegistry().snapshot())),ɵinjectCraftMethodReplayRegistry().addresses(),ɵinjectCraftPrimitiveRegistry().list().map(e=>e.address)]; }));
+  essai('P1 service fourni sur l’etat par withProviders : contexte vu par ses methodes', () => dans(() => { const vu=[]; const {S,provideS}=craftService({name:'S',providedIn:'toProvide'},function*(){ yield* craftMethod('f',()=>{vu.push(['f',contexte(),inject(ɵHOST_TAG_LIST).join('/').replace(/#\d+/g,'#')])}); }); const n=craftUse(state('n',7,function*(){ const s=yield* S(); yield* craftMethod('m',()=>{ s.f(); vu.push(['m',contexte()?.[1]]); }); }).pipe(withProviders(()=>[provideS()]))); n.m(); return vu; }));
+  essai('P2 fournisseur a fabrique sur l’etat', () => dans(() => { const vu=[]; const T=new CraftToken('T'); const n=craftUse(state('n',7,function*(){ const f=inject(T); yield* craftMethod('m',()=>{ craftUse(f()); }); }).pipe(withProviders(()=>[{provide:T,useFactory:()=>craftUse(craftMethod('t',function*(){vu.push(contexte())}))}]))); n.m(); return vu; }));
+  essai('P3 enveloppe globale voit le contexte dans un service fourni sur l’etat', () => { const l=[]; const inst=provideFnWrapper('I understand the risk of runtime DI',function*(f,self,args){ l.push([contexte()?.[1]??null,lu(()=>inject(ɵHOST_TAG_LIST).join('/').replace(/#\d+/g,'#'))]); return yield* f.apply(self,args); }); return dans(()=>{ const {S,provideS}=craftService({name:'S',providedIn:'toProvide'},function*(){ yield* craftMethod('f',function*(){}); }); const n=craftUse(state('n',7,function*(){ const s=yield* S(); yield* craftMethod('m',function*(){ yield* s.f(); }); }).pipe(withProviders(()=>[provideS()]))); n.m(); return l; },[inst]); });
+  essai('T1 CraftTestBed : service global appelle un service au nettoyage', () => { const l=[]; CraftTestBed.resetTestingModule(); const {Journal}=craftService({name:'Journal',providedIn:'global'},function*(){ yield* state('lignes',[],function*({update}){ yield* craftMethod('ajoute',x=>update(a=>[...a,x])); }); yield* craftMethod('fin',()=>{}); }); CraftTestBed.runInCraftContext(()=>{ const j=craftUse(Journal()); inject(DestroyRef).onDestroy(()=>l.push(lu(()=>{ j.lignes.ajoute('x'); return craftUse(j.lignes()); }))); effect(()=>{l.push(craftUse(j.lignes()).length)}); }); CraftTestBed.resetTestingModule(); return l; });
+  essai('A1 egalite : relances d’un effet lisant n et n.exceptions', () => dans(() => { const l=[]; const n=craftUse(state('n',0,mets)); effect(()=>l.push([craftUse(n()),craftUse(n.exceptions()).list.length])); craftUse(n.mets(1)); craftUse(n.mets(1)); craftBatch(()=>{craftUse(n.mets(2));craftUse(n.mets(1))}); return l; }));
+  essai('A2 lecture seule : asReadonly, identite, longueur', () => dans(() => { const n=craftUse(state('n',0,mets)); const r=n.asReadonly; return [typeof r, lu(()=>craftUse(n.asReadonly()())), lu(()=>n.asReadonly()===n), lu(()=>n.asReadonly()===n.asReadonly()), n.length, n.name, Reflect.ownKeys(n).map(String), String(n).slice(0,40)]; }));
+  essai('A3 effet qui ecrit et relit, trois effets', () => dans(() => { const l=[]; const n=craftUse(state('n',0,mets)); const m=craftUse(state('m',0,mets)); effect(()=>{ const v=craftUse(n()); l.push('A'+v); if(v<3) craftUse(m.mets(v+10)); }); effect(()=>l.push('B'+craftUse(m())+craftUse(n()))); effect(()=>{ l.push('C'+craftUse(m())); if(craftUse(m())===11) craftUse(n.mets(2)); }); l.push('|'); craftUse(n.mets(1)); return l; }));
+  essai('A4 effets imbriques et arret', () => dans(() => { const l=[]; const n=craftUse(state('n',0,mets)); const e=effect(()=>{ l.push('ext'+craftUse(n())); effect(()=>l.push('int'+craftUse(n()))); }); craftUse(n.mets(1)); e.destroy?.(); craftUse(n.mets(2)); return l; }));
+  essai('A5 cycle : message', () => dans(() => { const a=craftUse(state('a',0,function*({update}){yield* craftMethod('plus',()=>update(x=>x+1))})); const t=craftSignal(0); effect(()=>{ if(t()) { craftUse(a()); untracked(()=>craftUse(a.plus())); } }); const b=craftUse(state('b',a,mets)); return [lu(()=>{t.set(1);return 'pas de cycle'}),craftUse(a()),craftUse(b())]; }));
+  essai('A6 ecouteur qui ecrit dans l’etat observe', () => dans(() => { const reg=ɵinjectCraftPrimitiveRegistry(); const l=[]; const a=craftUse(state('a',0,mets)), b=craftUse(state('b',0,mets)); reg.onChange(x=>{ l.push(x); if(x.includes(':a')) craftUse(b.mets(craftUse(a())*10)); }); effect(()=>l.push('b='+craftUse(b()))); craftUse(a.mets(1)); return l; }));
+  essai('A7 ecouteur qui leve', () => dans(() => { const reg=ɵinjectCraftPrimitiveRegistry(); const l=[]; const a=craftUse(state('a',0,mets)); reg.onChange(()=>{throw new Error('ecouteur')}); l.push(lu(()=>craftUse(a.mets(1)))??null); l.push(craftUse(a())); return l; }));
+  essai('A8 onChange pose pendant un computed puis relance', () => dans(() => { const reg=ɵinjectCraftPrimitiveRegistry(); const l=[]; const a=craftUse(state('a',0,mets)); const s=craftSignal(0); const c=rawComputed(()=>{ s(); if(!l.length){l.push('pose');reg.onChange(x=>l.push(x));} return s(); }); c(); craftUse(a.mets(1)); s.set(1); c(); craftUse(a.mets(2)); return l; }));
+  essai('A9 onChange pose dans un effet qui s’arrete', () => dans(() => { const reg=ɵinjectCraftPrimitiveRegistry(); const l=[]; const a=craftUse(state('a',0,mets)); const e=effect(()=>{ untracked(()=>reg.onChange(x=>l.push(x))); }); craftUse(a.mets(1)); e.destroy?.(); craftUse(a.mets(2)); return l; }));
+  essai('A10 nœuds : jeter un etat, exceptions apres destruction', () => { const i=mk(); let n; runInCraftContext(i,()=>{ n=craftUse(state('n',1,mets)); }); i.destroy(); return [lu(()=>craftUse(n())),lu(()=>craftUse(n.hasException())),lu(()=>craftUse(n.exceptions())),lu(()=>craftUse(n.hasSchema())),lu(()=>{n.mets(3);return craftUse(n())})]; });
+  essai('N1 state : generateur pilote a la main', () => dans(() => { const g=state('n',0,mets); const a=g.next(); const b=g.next(); const g2=state('q',0); g2.next(); const t=lu(()=>g2.throw(new Error('jete'))); const g3=state('r',0); const r=g3.return(5); return [Object.keys(a.value).sort(),Reflect.ownKeys(a.value).map(String).sort(),a.value.name,a.value.ref===b.value,a.done,b.done,t,r,typeof a.value.resolve, Reflect.ownKeys(g).map(String)]; }));
+  essai('N2 utilisation double', () => dans(() => { const g=state('n',0,mets); craftUse(g); return lu(()=>craftUse(g))===undefined; }));
+  writeFileSync(process.env.SORTIE, JSON.stringify(o, (k,v)=>typeof v==='function'?'[fn]':typeof v==='symbol'?String(v):v===undefined?'undef':v, 1));
+});

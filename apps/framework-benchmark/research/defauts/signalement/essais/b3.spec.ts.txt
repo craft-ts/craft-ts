@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+// Relecture d'une condition qui lit une query sous pendingNode, et matchNode
+// dont la valeur change sans changer de cas.
+import { craftSignal, craftEffect, query } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, ifNode, matchNode, pendingNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const delay = () => new Promise<void>((r) => setTimeout(r, 5));
+it('condition sur une query, sous pendingNode', async () => {
+  for (const env of ['test', 'production']) {
+    vi.stubEnv('NODE_ENV', env);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const name = craftSignal('Ada'); const step = craftSignal(1); let loads = 0; let conditions = 0; let failure = '';
+    const Writer: any = (craftComponent as any)('QWriter' + env, function* (): any { yield* craftEffect('qw' + env, () => { name.set('Grace'); }); return span('liste'); });
+    const Page: any = (craftComponent as any)('QPage' + env, function* (): any {
+      const users: any = yield* (query as any)('users', { params: () => name(), loader: async ({ params }: any) => { loads++; await delay(); return [{ id: '1', name: params }]; } });
+      return div([
+        (div as any)([(ifNode as any)('has', function* (): any { conditions++; return step() > 1 && (yield* users.settledValue()).length > 0; }, () => Writer({}), () => span('rien'))]).pipe((pendingNode as any)()),
+        span(function* (): any { return ' | ' + (yield* users.status()); }),
+      ]);
+    });
+    const view: any = await (renderCraftComponent as any)(Page);
+    const t = () => JSON.stringify(view.nativeElement.textContent);
+    await delay(); await delay(); await view.flush?.();
+    const avant = t(); const c0 = conditions;
+    try { step.set(2); } catch (e) { failure = String((e as Error).message).slice(0, 120); }
+    const juste = t(); const c1 = conditions;
+    await delay(); await delay(); await delay(); await view.flush?.();
+    const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]')).length;
+    console.log(`@@ query | NODE_ENV=${env} | avant ${avant} | juste après step=2 ${juste} | une fois rechargée ${t()} | chargements=${loads} conditions: montage=${c0}, après step=2 → ${c1}, après rechargement → ${conditions}; messages=${msgs} erreurs console=${errors.mock.calls.length} levée=${JSON.stringify(failure)}`);
+    warn.mockRestore(); errors.mockRestore(); view.destroy();
+  }
+  vi.unstubAllEnvs();
+}, 60000);
+it('matchNode: même cas, autre valeur', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const step = craftSignal(1); const state = craftSignal<{ _tag: 'a' | 'b'; label: string }>({ _tag: 'b', label: 'x' });
+  const W: any = (craftComponent as any)('MWriter', function* (): any { yield* craftEffect('mw', () => { state.set({ _tag: 'a', label: 'nouveau' }); }); return span('w'); });
+  const Page: any = (craftComponent as any)('MPage', function* (): any {
+    return div([(matchNode as any).exhaustive(() => (step() > 1 ? (state()._tag === 'b' ? { _tag: 'a', label: 'ancien' } : state()) : { _tag: 'b', label: '' }), '_tag', { a: (e: any) => [span('A:' + e.label + ' '), W({})], b: () => span('B') })]);
+  });
+  const view: any = await (renderCraftComponent as any)(Page);
+  step.set(2);
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]')).length;
+  console.log(`@@ matchNode même cas | affiché=${JSON.stringify(view.element.textContent)} attendu="A:nouveau w" | messages=${msgs}`);
+  warn.mockRestore(); view.destroy();
+}, 60000);

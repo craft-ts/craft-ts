@@ -1,0 +1,2 @@
+export const s = $state({ x: 1, d: 0 });
+export const cfg = { mode: '', montages: 0, conditions: 0 };

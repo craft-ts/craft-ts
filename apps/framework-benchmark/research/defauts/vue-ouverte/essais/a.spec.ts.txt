@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { craftComputed, craftBatch } from '../../../../libs/core/src/lib/host/craft-signal';
+import { it } from 'vitest';
+import * as C0 from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const { craftComponent, div, ifNode, forNode, span, matchNode } = C0 as any;
+const render: any = renderCraftComponent;
+const cond = (v: () => any) => function* () { return v(); };
+let n = 0;
+const comp = (f: any) => (craftComponent as any)('R' + ++n, f);
+async function go(name: string, root: () => any, ops: [string, () => void][], info = () => '') {
+  const t: string[] = []; let v: any;
+  try { v = await render(comp(() => root())); t.push(v.element.textContent + ' ' + info()); }
+  catch (e) { console.log('@@ ' + name + ': MOUNT ERR ' + String(e).slice(0, 200) + ' ' + info()); return; }
+  for (const [label, o] of ops) {
+    let err = '';
+    try { o(); } catch (e) { err = ' ERR ' + String(e).slice(0, 200); }
+    await 0; t.push(label + ' -> ' + v.element.textContent + ' ' + info() + err);
+  }
+  try { v.destroy(); } catch (e) { t.push('DESTROY ERR ' + String(e).slice(0, 100)); }
+  console.log('@@ ' + name + ': ' + t.join(' | '));
+}
+it('essais', async () => {
+  for (const kind of ['function']) for (const via of ['computed', 'direct']) {
+    const x = craftSignal(1), log = craftSignal<number[]>([]); let writes = 0, tpl = 0;
+    const has = craftComputed(() => log().length >= 0);
+    const Child = comp(function* (inp: any): any { yield* craftEffect('w', () => { inp.opts(); writes++; log.update((l: number[]) => [...l, 1]); }); return span('open'); });
+    const same = {};
+    await go(`A inline ${kind} input, ${via} condition whose value never changes`, () => div([ifNode('b', cond(() => x() > 1 && (via === 'computed' ? has() : log().length >= 0)), () => { tpl++; return Child({ opts: kind === 'object' ? { a: 1 } : kind === 'function' ? () => 1 : same }); }, () => span('closed'))]),
+      [['x=2', () => x.set(2)], ['x=3', () => x.set(3)]], () => `writes=${writes} tpl=${tpl}`); }
+  { // after a cycle was reported, a mount without a write
+    const x = craftSignal(1), t = craftSignal(0); 
+    const A = comp(function* (): any { yield* craftEffect('w', () => { t.update((v: number) => v + 1); }); return span('a'); });
+    const B = comp(function* (): any { yield* craftEffect('w', () => { t.update((v: number) => v + 1); }); return span('b'); });
+    const mk = () => { const d = craftSignal(0); const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); });
+      return () => div([ifNode('q', cond(() => d() === 0), () => W({}), () => span('closed'))]); };
+    await go('B0 fresh mount before any cycle', mk(), []);
+    const d2 = craftSignal(0); const W2 = comp(function* (): any { yield* craftEffect('w', () => d2.set(1)); return span('open'); });
+    const v = await render(comp(() => div([ifNode('c', cond(() => x() > 1 && t() % 2 === 0), () => A({}), () => x() > 1 ? B({}) : span('z')), ifNode('unrelated', cond(() => x() > 1 && d2() === 0), () => W2({}), () => span('closed'))])));
+    try { x.set(2); } catch (e) { console.log('@@ B cycle: ' + String(e).slice(0, 80)); }
+    console.log('@@ B unrelated sibling: ' + v.element.textContent + ' d2=' + d2());
+    await go('B1 fresh unrelated page mounted after the cycle', mk(), []);
+    try { x.set(3 as any); } catch { /* cycle */ }
+  }
+  { // toggling cleanup
+    const x = craftSignal(1), d = craftSignal(0); let m = 0;
+    const W = comp(function* (): any { m++; yield* craftEffect('w', (onCleanup: any) => { d.set(1); onCleanup(() => d.set(0)); }); return span('open'); });
+    await go('C cleanup gives the value back', () => div([ifNode('q', cond(() => x() > 1 && d() === 0), () => W({}), () => span('closed'))]), [['x=2', () => x.set(2)], ['x=1', () => x.set(1)]], () => 'mounts=' + m); }
+  { // open counter: legit content registering itself, cleanup unregisters
+    const x = craftSignal(1), reg = craftSignal<number[]>([]); let m = 0, tpl = 0;
+    const W = comp(function* (): any { const id = ++m; yield* craftEffect('w', (onCleanup: any) => { reg.update((r: number[]) => [...r, id]); onCleanup(() => reg.update((r: number[]) => r.filter((k) => k !== id))); }); return span('w' + id); });
+    await go('D registration', () => div([ifNode('q', cond(() => x() > 1), () => { tpl++; return div(['n' + reg().length, W({}), W({}), W({})]); }, () => span('closed'))]), [['x=2', () => x.set(2)], ['x=3', () => x.set(3)], ['x=1', () => x.set(1)], ['x=2', () => x.set(2)]], () => `mounts=${m} tpl=${tpl} reg=${reg().length}`); }
+  { // batch
+    const x = craftSignal(1), d = craftSignal(0), e = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w', () => craftBatch(() => { d.set(1); e.set(1); })); return span('open'); });
+    await go('E batch', () => div([ifNode('q', cond(() => x() > 1 && d() === 0 && e() === 0), () => W({}), () => span('closed'))]), [['x=2', () => craftBatch(() => { x.set(3); x.set(2); })]]); }
+  { // second pass throws
+    const x = craftSignal(1), d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w', () => d.set(1)); return span('open'); });
+    await go('F second pass throws', () => div([ifNode('q', cond(() => { if (d() === 1 && x() === 2) throw new Error('boom'); return x() > 1; }), () => W({}), () => span('closed')), span(() => 'x' + x())]), [['x=2', () => x.set(2)], ['x=3', () => x.set(3)], ['x=1', () => x.set(1)]]); }
+  { // destroyed during its run, then a later sibling writes
+    const x = craftSignal(1), shut = craftSignal(0), d = craftSignal(0); let m = 0, dead = 0, tpl = 0;
+    const W = comp(function* (): any { m++; yield* craftEffect('w', (c: any) => { shut.set(1); c(() => dead++); }); return span('open'); });
+    const V = comp(function* (): any { m++; yield* craftEffect('w', (c: any) => { d.update((v: number) => v + 1); c(() => dead++); }); return span('V'); });
+    await go('G outer closes, sibling writes', () => div([ifNode('o', cond(() => shut() === 0), () => div([ifNode('i', cond(() => x() > 1 && d() >= 0), () => { tpl++; return div([W({}), V({}), ifNode('z', cond(() => d() >= 0), () => V({}))]); })]), () => span('outer-closed'))]), [['x=2', () => x.set(2)], ['x=3', () => x.set(3)]], () => `mounts=${m} dead=${dead} tpl=${tpl}`);
+    console.log('@@ G after destroy mounts=' + m + ' dead=' + dead); }
+}, 60000);

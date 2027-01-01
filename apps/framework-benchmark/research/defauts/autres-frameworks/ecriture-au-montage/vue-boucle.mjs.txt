@@ -1,0 +1,12 @@
+import { app, tick } from './dom.mjs';
+const { createApp, h, ref, watchEffect, nextTick } = await import('vue');
+const d = ref(0); let montages = 0; const vus = [];
+const w = console.warn; console.warn = (...a) => vus.push(a.map(String).join(' ').replace(/\s+/g, ' ').slice(0, 260));
+const mk = (t) => ({ setup() { montages++; watchEffect(() => { d.value = d.value + 1; }); return () => h('span', t); } });
+const A = mk('A'), B = mk('B');
+const Root = { setup() { return () => h('div', [d.value % 2 === 0 ? h(A, { key: 'a' }) : h(B, { key: 'b' })]); } };
+const el = app(); const a = createApp(Root); a.config.errorHandler = (e) => vus.push('errorHandler: ' + String(e?.message ?? e).slice(0, 200));
+try { a.mount(el); await nextTick(); await tick(); } catch (e) { vus.push('levée: ' + String(e?.message ?? e).slice(0, 200)); }
+console.warn = w;
+console.log('montages', montages, 'affiché', JSON.stringify(el.textContent), 'd', d.value);
+for (const l of [...new Set(vus)].slice(0, 4)) console.log(' -', l);

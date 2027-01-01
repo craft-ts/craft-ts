@@ -1,0 +1,9 @@
+{
+  "name": "coeur-solid",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@solidjs/router": "1.0.3",
+    "solid-js": "1.9.18"
+  }
+}

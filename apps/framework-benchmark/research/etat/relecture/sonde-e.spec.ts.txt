@@ -1,0 +1,19 @@
+// @ts-nocheck
+/** @vitest-environment jsdom */
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftTestBed } from '@craft-ts/core/testing';
+import { state, craftMethod, craftService, craftUse, withProviders, craftSignal } from '@craft-ts/core';
+import * as K from '@craft-ts/core';
+import * as I from '@craft-ts/core/internal';
+import { craftComponent, div, button, ifNode, span } from '../index';
+import { DestroyRef, inject, effect } from '../../../core/src/lib/host/craft-compat';
+const o={};
+const essai=(k,f)=>{try{o[k]=f()??null}catch(e){o[k]='ERR '+e.message}};
+it('sonde',()=>{
+  for (const fin of ['fixture','testbed']) essai('K1 composant, fin par '+fin,()=>{ const l=[]; const s=craftSignal(0); CraftTestBed.resetTestingModule();
+    const Bas=craftComponent('Bas'+fin,function*(){ inject(DestroyRef).onDestroy(()=>l.push('composant Bas 1')); const n=yield* state('n',0,function*({update}){ inject(DestroyRef).onDestroy(()=>l.push('etat n')); yield* craftMethod('a',()=>{inject(DestroyRef).onDestroy(()=>l.push('methode a'));update(x=>x+1)}); yield* craftMethod('b',()=>{inject(DestroyRef).onDestroy(()=>l.push('methode b'))}); }); inject(DestroyRef).onDestroy(()=>{l.push('composant Bas 2');}); return div({class:'bas'},[button('b',{*click(){yield* n.b()}},'b'),button('a',{*click(){yield* n.a()}},'a'),span({},function*(){return String(yield* n())})]); });
+    const Haut=craftComponent('Haut'+fin,function*(){ const v=yield* state('v',0,function*(){ inject(DestroyRef).onDestroy(()=>l.push('etat v')); }); inject(DestroyRef).onDestroy(()=>l.push('composant Haut')); return div({},[Bas()]); });
+    const f=CraftTestBed.createComponent(Haut); const [b,a]=f.nativeElement.querySelectorAll('button'); b.click(); a.click(); l.push(f.nativeElement.textContent); if(fin==='fixture') f.destroy(); else CraftTestBed.resetTestingModule(); l.push('fini'); CraftTestBed.resetTestingModule(); return l; });
+  writeFileSync(process.env.SORTIE,JSON.stringify(o,null,1));
+});

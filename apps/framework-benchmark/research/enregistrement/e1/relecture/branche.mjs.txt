@@ -1,0 +1,9 @@
+import * as o from './outils.mjs';
+const nom='conditionFausse';
+const c=await o.construire('complet-'+nom,'complet',[],{source:nom}),r=await o.construire('rapide-'+nom,'rapide',[],{source:nom});
+o.PARCOURS.b=[['loc',o.clic('loc')],['inc',o.clic('inc')],['loc bis',o.clic('loc')],['inc bis',o.clic('inc')]];
+for(const v of [c,r]){const x=await o.enregistrer(v,'b');const j=await o.rejouer(c,x);console.log(v.label,x.lectures.map(l=>l.dom.match(/s \d+/)[0]).join(','),'rejeu',j.jouees+'/'+j.etapes,'dom differents',j.domDifferents,'ecarts',j.ecarts,'alertes',j.alertes,'passe',j.passe);}
+// adresse d'URL, sur la page E1
+const C=await o.construire('complet','complet'),V=await o.construire('rapide','rapide');
+for(const v of [C,V]){const {page,fermer}=await o.ouvrir(v);const u=[];for(const n of ['nav-brouillon','nav-commandes','nav-brouillon']){await o.clic(n)(page);await page.waitForTimeout(150);u.push(new URL(page.url()).pathname+new URL(page.url()).search);}await page.goBack();await page.waitForTimeout(150);u.push(new URL(page.url()).pathname);console.log(v.label,u.join(' '));await fermer();}
+await o.browser.close();await o.fermerServeurs();

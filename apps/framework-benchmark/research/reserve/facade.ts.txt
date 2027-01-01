@@ -1,0 +1,20 @@
+
+// Ajouté par prepare.mjs : la mise en réserve est un choix explicite, fait ici
+// côté « application », pour ces conditions et ces sources seulement.
+import { ifNode as ifNodeDuMoteur } from './lib/if-node';
+import { forNode as forNodeDuMoteur } from './lib/for-node';
+
+const EN_RESERVE = new Set<string>(__ZONES__);
+const marquer = (node: any, nom: unknown) => {
+  if (typeof nom === 'string' && EN_RESERVE.has(nom.split('.').at(-1)!))
+    node.reserve = true;
+  return node;
+};
+export const ifNode: any = (...args: any[]) => {
+  const node = (ifNodeDuMoteur as any)(...args);
+  return marquer(node, node.conditionName);
+};
+export const forNode: any = (...args: any[]) => {
+  const node = (forNodeDuMoteur as any)(...args);
+  return marquer(node, node.sourceName);
+};

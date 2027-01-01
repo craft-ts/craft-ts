@@ -1,0 +1,56 @@
+// Entrée navigateur de la page dormante : chargée au premier geste par l'écouteur.
+// Imite `apps/demo/src/main.ts`, avec `startCraft` (hydratation) au lieu de
+// `bootstrapCraft`. Copié par `preparer.mjs` sous `tmp/` (d'où les chemins).
+import 'virtual:craft-style.css';
+import { startCraft } from '@craft-ts/component';
+import { appConfig } from '../../../apps/demo/src/app/app.config';
+import { startDemoTypecheckIndicator } from '../../../apps/demo/src/demo-typecheck-indicator';
+
+const GARDE_MS = 10_000;
+
+declare global {
+  interface Window {
+    __divergences?: string[];
+    __reveilMs?: number;
+  }
+}
+
+/**
+ * Résout quand l'hydratation est finie, c'est-à-dire quand le script de transfert
+ * quitte le document : la route étant paresseuse, `startCraft` rend la main avant.
+ */
+export function reveiller(): Promise<void> {
+  return new Promise((resoudre, rejeter) => {
+    const debut = performance.now();
+    const transfert = document.getElementById('__CRAFT_TRANSFER__');
+    const divergences: string[] = [];
+    window.__divergences = divergences;
+    let fini = false;
+    const terminer = () => {
+      if (fini || transfert?.isConnected) return;
+      fini = true;
+      observateur.disconnect();
+      clearTimeout(garde);
+      window.__reveilMs = performance.now() - debut;
+      resoudre();
+    };
+    const observateur = new MutationObserver(terminer);
+    observateur.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+    const garde = setTimeout(() => {
+      observateur.disconnect();
+      rejeter(new Error(`réveil non terminé après ${GARDE_MS} ms`));
+    }, GARDE_MS);
+    startDemoTypecheckIndicator();
+    startCraft({
+      config: appConfig,
+      mode: 'production',
+      onMismatch: (erreur) => {
+        divergences.push(erreur.message);
+      },
+    });
+    terminer();
+  });
+}

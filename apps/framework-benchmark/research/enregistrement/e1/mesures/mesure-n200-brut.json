@@ -1,0 +1,727 @@
+{
+  "passes": 15,
+  "n": 200,
+  "navigateur": "159.0.8154.112",
+  "brut": [
+    {
+      "passe": 0,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 116.5,
+      "brouillon": 136.40000000037253,
+      "retour": 60.299999999813735
+    },
+    {
+      "passe": 0,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 89.79999999981374,
+      "brouillon": 114,
+      "retour": 47.60000000009313
+    },
+    {
+      "passe": 0,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 93.90000000037253,
+      "brouillon": 114.60000000009313,
+      "retour": 45.59999999962747
+    },
+    {
+      "passe": 0,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 138.59999999962747,
+      "brouillon": 253.10000000009313,
+      "retour": 124.29999999981374
+    },
+    {
+      "passe": 0,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 126.09999999962747,
+      "brouillon": 133.89999999990687,
+      "retour": 59.09999999962747
+    },
+    {
+      "passe": 0,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 114.1999999997206,
+      "brouillon": 130.1999999997206,
+      "retour": 62
+    },
+    {
+      "passe": 1,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 86.29999999981374,
+      "brouillon": 116.90000000037253,
+      "retour": 48
+    },
+    {
+      "passe": 1,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 86.10000000009313,
+      "brouillon": 116,
+      "retour": 47.5
+    },
+    {
+      "passe": 1,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 107.5,
+      "brouillon": 131,
+      "retour": 59.39999999990687
+    },
+    {
+      "passe": 1,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 110.39999999990687,
+      "brouillon": 125.8000000002794,
+      "retour": 59
+    },
+    {
+      "passe": 1,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 132.79999999981374,
+      "brouillon": 127.3000000002794,
+      "retour": 58.700000000186265
+    },
+    {
+      "passe": 1,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 152.6999999997206,
+      "brouillon": 146.70000000018626,
+      "retour": 76
+    },
+    {
+      "passe": 2,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 108.70000000018626,
+      "brouillon": 127.5,
+      "retour": 57.60000000009313
+    },
+    {
+      "passe": 2,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 87.60000000009313,
+      "brouillon": 114.60000000009313,
+      "retour": 47.5
+    },
+    {
+      "passe": 2,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 91.29999999981374,
+      "brouillon": 123.39999999990687,
+      "retour": 48.5
+    },
+    {
+      "passe": 2,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 132,
+      "brouillon": 140.39999999990687,
+      "retour": 74.10000000009313
+    },
+    {
+      "passe": 2,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 107.90000000037253,
+      "brouillon": 127.79999999981374,
+      "retour": 58.1999999997206
+    },
+    {
+      "passe": 2,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 109.40000000037253,
+      "brouillon": 130.5,
+      "retour": 60.5
+    },
+    {
+      "passe": 3,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 91.5,
+      "brouillon": 123.29999999981374,
+      "retour": 48.5
+    },
+    {
+      "passe": 3,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 92.8000000002794,
+      "brouillon": 115.10000000009313,
+      "retour": 49.39999999990687
+    },
+    {
+      "passe": 3,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 110.60000000009313,
+      "brouillon": 129.79999999981374,
+      "retour": 59.5
+    },
+    {
+      "passe": 3,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 125.70000000018626,
+      "brouillon": 134.6999999997206,
+      "retour": 62.40000000037253
+    },
+    {
+      "passe": 3,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 109.59999999962747,
+      "brouillon": 126.40000000037253,
+      "retour": 58.1999999997206
+    },
+    {
+      "passe": 3,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 136.20000000018626,
+      "brouillon": 148,
+      "retour": 77
+    },
+    {
+      "passe": 4,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 111.10000000009313,
+      "brouillon": 126.5,
+      "retour": 56.89999999990687
+    },
+    {
+      "passe": 4,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 89.60000000009313,
+      "brouillon": 118.10000000009313,
+      "retour": 49.39999999990687
+    },
+    {
+      "passe": 4,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 87.89999999990687,
+      "brouillon": 114.40000000037253,
+      "retour": 50.1999999997206
+    },
+    {
+      "passe": 4,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 135.79999999981374,
+      "brouillon": 140.89999999990687,
+      "retour": 73.10000000009313
+    },
+    {
+      "passe": 4,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 113.1999999997206,
+      "brouillon": 142.89999999990687,
+      "retour": 60.200000000186265
+    },
+    {
+      "passe": 4,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 105.6999999997206,
+      "brouillon": 125.5,
+      "retour": 61.5
+    },
+    {
+      "passe": 5,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 88.3000000002794,
+      "brouillon": 118,
+      "retour": 48.700000000186265
+    },
+    {
+      "passe": 5,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 85.39999999990687,
+      "brouillon": 110.60000000009313,
+      "retour": 46.8000000002794
+    },
+    {
+      "passe": 5,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 105.70000000018626,
+      "brouillon": 132.20000000018626,
+      "retour": 58.799999999813735
+    },
+    {
+      "passe": 5,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 111.70000000018626,
+      "brouillon": 126.20000000018626,
+      "retour": 60
+    },
+    {
+      "passe": 5,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 109.5,
+      "brouillon": 135.5,
+      "retour": 60.299999999813735
+    },
+    {
+      "passe": 5,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 134.39999999990687,
+      "brouillon": 149.5,
+      "retour": 69.60000000009313
+    },
+    {
+      "passe": 6,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 107.60000000009313,
+      "brouillon": 126.89999999990687,
+      "retour": 57.3000000002794
+    },
+    {
+      "passe": 6,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 84.3000000002794,
+      "brouillon": 112.20000000018626,
+      "retour": 47.299999999813735
+    },
+    {
+      "passe": 6,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 91.09999999962747,
+      "brouillon": 112.70000000018626,
+      "retour": 45.40000000037253
+    },
+    {
+      "passe": 6,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 132.6999999997206,
+      "brouillon": 138.70000000018626,
+      "retour": 70.20000000018626
+    },
+    {
+      "passe": 6,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 107.60000000009313,
+      "brouillon": 124.29999999981374,
+      "retour": 57.299999999813735
+    },
+    {
+      "passe": 6,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 110.1999999997206,
+      "brouillon": 124.8000000002794,
+      "retour": 58
+    },
+    {
+      "passe": 7,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 82.5,
+      "brouillon": 113.5,
+      "retour": 46.700000000186265
+    },
+    {
+      "passe": 7,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 87.39999999990687,
+      "brouillon": 114,
+      "retour": 48.39999999990687
+    },
+    {
+      "passe": 7,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 115.10000000009313,
+      "brouillon": 128.79999999981374,
+      "retour": 59.40000000037253
+    },
+    {
+      "passe": 7,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 109.5,
+      "brouillon": 125.60000000009313,
+      "retour": 61.5
+    },
+    {
+      "passe": 7,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 108.39999999990687,
+      "brouillon": 124.5,
+      "retour": 59.700000000186265
+    },
+    {
+      "passe": 7,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 134.6999999997206,
+      "brouillon": 141.6999999997206,
+      "retour": 72.20000000018626
+    },
+    {
+      "passe": 8,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 111.09999999962747,
+      "brouillon": 127.6999999997206,
+      "retour": 60.799999999813735
+    },
+    {
+      "passe": 8,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 85.20000000018626,
+      "brouillon": 112.60000000009313,
+      "retour": 47.09999999962747
+    },
+    {
+      "passe": 8,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 85.1999999997206,
+      "brouillon": 113.5,
+      "retour": 49
+    },
+    {
+      "passe": 8,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 135.5,
+      "brouillon": 141.8000000002794,
+      "retour": 75.79999999981374
+    },
+    {
+      "passe": 8,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 110.20000000018626,
+      "brouillon": 125.39999999990687,
+      "retour": 58.39999999990687
+    },
+    {
+      "passe": 8,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 110.79999999981374,
+      "brouillon": 137.89999999990687,
+      "retour": 58.200000000186265
+    },
+    {
+      "passe": 9,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 89.8000000002794,
+      "brouillon": 115.1999999997206,
+      "retour": 51.6999999997206
+    },
+    {
+      "passe": 9,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 87,
+      "brouillon": 117.79999999981374,
+      "retour": 47.39999999990687
+    },
+    {
+      "passe": 9,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 107.10000000009313,
+      "brouillon": 128.39999999990687,
+      "retour": 57.60000000009313
+    },
+    {
+      "passe": 9,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 110.20000000018626,
+      "brouillon": 128.39999999990687,
+      "retour": 60.10000000009313
+    },
+    {
+      "passe": 9,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 112.79999999981374,
+      "brouillon": 131.10000000009313,
+      "retour": 62.60000000009313
+    },
+    {
+      "passe": 9,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 135.79999999981374,
+      "brouillon": 143.1999999997206,
+      "retour": 74.90000000037253
+    },
+    {
+      "passe": 10,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 109.1999999997206,
+      "brouillon": 127.29999999981374,
+      "retour": 57.8000000002794
+    },
+    {
+      "passe": 10,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 84.89999999990687,
+      "brouillon": 111.89999999990687,
+      "retour": 46.8000000002794
+    },
+    {
+      "passe": 10,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 88.09999999962747,
+      "brouillon": 112.3000000002794,
+      "retour": 46.3000000002794
+    },
+    {
+      "passe": 10,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 139.70000000018626,
+      "brouillon": 144.89999999990687,
+      "retour": 72.79999999981374
+    },
+    {
+      "passe": 10,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 112.10000000009313,
+      "brouillon": 128.5,
+      "retour": 57.10000000009313
+    },
+    {
+      "passe": 10,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 111.3000000002794,
+      "brouillon": 125.60000000009313,
+      "retour": 58.59999999962747
+    },
+    {
+      "passe": 11,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 86.79999999981374,
+      "brouillon": 128,
+      "retour": 47.89999999990687
+    },
+    {
+      "passe": 11,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 87.39999999990687,
+      "brouillon": 112.5,
+      "retour": 47.60000000009313
+    },
+    {
+      "passe": 11,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 111.1999999997206,
+      "brouillon": 127.60000000009313,
+      "retour": 59.5
+    },
+    {
+      "passe": 11,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 112.10000000009313,
+      "brouillon": 128.70000000018626,
+      "retour": 59.60000000009313
+    },
+    {
+      "passe": 11,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 113.1999999997206,
+      "brouillon": 136.40000000037253,
+      "retour": 59.89999999990687
+    },
+    {
+      "passe": 11,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 136.89999999990687,
+      "brouillon": 143.10000000009313,
+      "retour": 72.59999999962747
+    },
+    {
+      "passe": 12,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 109.09999999962747,
+      "brouillon": 127.90000000037253,
+      "retour": 58.89999999990687
+    },
+    {
+      "passe": 12,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 88.79999999981374,
+      "brouillon": 114.5,
+      "retour": 47.10000000009313
+    },
+    {
+      "passe": 12,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 86,
+      "brouillon": 113.59999999962747,
+      "retour": 47.1999999997206
+    },
+    {
+      "passe": 12,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 132.09999999962747,
+      "brouillon": 144.8000000002794,
+      "retour": 71.1999999997206
+    },
+    {
+      "passe": 12,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 110.60000000009313,
+      "brouillon": 125.90000000037253,
+      "retour": 58
+    },
+    {
+      "passe": 12,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 146.10000000009313,
+      "brouillon": 184,
+      "retour": 58.89999999990687
+    },
+    {
+      "passe": 13,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 88.3000000002794,
+      "brouillon": 113.5,
+      "retour": 48.1999999997206
+    },
+    {
+      "passe": 13,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 86.79999999981374,
+      "brouillon": 115.60000000009313,
+      "retour": 47.10000000009313
+    },
+    {
+      "passe": 13,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 118.79999999981374,
+      "brouillon": 135.5,
+      "retour": 55.39999999990687
+    },
+    {
+      "passe": 13,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 114.20000000018626,
+      "brouillon": 122.60000000009313,
+      "retour": 59.5
+    },
+    {
+      "passe": 13,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 109.89999999990687,
+      "brouillon": 125.39999999990687,
+      "retour": 57.5
+    },
+    {
+      "passe": 13,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 136.29999999981374,
+      "brouillon": 140.20000000018626,
+      "retour": 71.29999999981374
+    },
+    {
+      "passe": 14,
+      "variante": "complet",
+      "sonde": false,
+      "demarrage": 109.6999999997206,
+      "brouillon": 129.09999999962747,
+      "retour": 58.799999999813735
+    },
+    {
+      "passe": 14,
+      "variante": "rapide",
+      "sonde": false,
+      "demarrage": 86,
+      "brouillon": 114.5,
+      "retour": 48
+    },
+    {
+      "passe": 14,
+      "variante": "rapide-copie",
+      "sonde": false,
+      "demarrage": 87.20000000018626,
+      "brouillon": 110.60000000009313,
+      "retour": 47.700000000186265
+    },
+    {
+      "passe": 14,
+      "variante": "complet",
+      "sonde": true,
+      "demarrage": 134.10000000009313,
+      "brouillon": 140.09999999962747,
+      "retour": 68.8000000002794
+    },
+    {
+      "passe": 14,
+      "variante": "rapide",
+      "sonde": true,
+      "demarrage": 107.5,
+      "brouillon": 124.5,
+      "retour": 65.39999999990687
+    },
+    {
+      "passe": 14,
+      "variante": "rapide-copie",
+      "sonde": true,
+      "demarrage": 105.39999999990687,
+      "brouillon": 126.10000000009313,
+      "retour": 58.299999999813735
+    }
+  ]
+}

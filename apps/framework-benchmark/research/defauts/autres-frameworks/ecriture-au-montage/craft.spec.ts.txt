@@ -1,0 +1,24 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, ifNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent;
+let n = 0;
+const tick = () => new Promise((r) => setTimeout(r, 5));
+it('craft', async () => {
+  for (const ecriture of ['corps', 'craftEffect', 'microtâche']) for (const premier of [false, true]) {
+    const x = craftSignal(premier ? 2 : 1), d = craftSignal(0); let conditions = 0, montages = 0;
+    const Child: any = (craftComponent as any)('Child' + ++n, function* (): any {
+      montages++;
+      if (ecriture === 'corps') d.set(1);
+      if (ecriture === 'craftEffect') yield* craftEffect('w' + n, () => { d.set(1); });
+      if (ecriture === 'microtâche') queueMicrotask(() => d.set(1));
+      return span('open');
+    });
+    const Root: any = (craftComponent as any)('Root' + ++n, () => div([ifNode('b', function* () { conditions++; return x() > 1 && d() === 0; }, () => Child({}), () => span('closed')), span(() => ' d' + d())]));
+    let err = ''; let view: any;
+    try { view = await render(Root); if (!premier) x.set(2); await tick(); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 120); }
+    console.log(`@@ CraftTS main | écriture dans ${ecriture}, ${premier ? 'premier montage' : 'ouverture plus tard'} | affiché=${JSON.stringify(view?.element.textContent)} conditions=${conditions} montages=${montages}${err}`);
+  }
+});

@@ -1,0 +1,64 @@
+// Vérification rapide : zustand 5 + persist (localStorage synchrone) + hydrateRoot.
+// Question : pendant l'hydratation React, que voit l'affichage (hook) et que contient le magasin (getState) ?
+const React = require('react')
+const { renderToString } = require('react-dom/server')
+const { create } = require('zustand')
+const { persist, createJSONStorage } = require('zustand/middleware')
+
+const makeStore = () =>
+  create(
+    persist(
+      (set) => ({ bears: 0, add: () => set((s) => ({ bears: s.bears + 1 })) }),
+      { name: 'bears', storage: createJSONStorage(() => globalThis.localStorage) },
+    ),
+  )
+
+const log = []
+const makeApp = (useStore, label) =>
+  function App() {
+    const bears = useStore((s) => s.bears)
+    log.push(`${label} rendu: ${bears}`)
+    return React.createElement('p', null, `${bears} bears`)
+  }
+
+// --- "serveur" : pas de localStorage
+const origWarn = console.warn
+console.warn = () => {}
+const serverStore = makeStore()
+console.warn = origWarn
+const html = renderToString(React.createElement(makeApp(serverStore, 'serveur')))
+console.log('HTML serveur :', html)
+
+// --- "client" : jsdom + localStorage avec une valeur gardée
+const { JSDOM } = require('jsdom')
+const dom = new JSDOM(`<!doctype html><div id="root">${html}</div>`, { url: 'http://localhost/' })
+globalThis.window = dom.window
+globalThis.document = dom.window.document
+globalThis.localStorage = dom.window.localStorage
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+localStorage.setItem('bears', JSON.stringify({ state: { bears: 5 }, version: 0 }))
+
+const { hydrateRoot } = require('react-dom/client')
+const clientStore = makeStore()
+console.log('magasin client avant hydratation, getState().bears =', clientStore.getState().bears)
+console.log('getInitialState().bears =', clientStore.getInitialState().bears)
+
+const errors = []
+const origError = console.error
+console.error = (...a) => errors.push('console.error: ' + String(a[0]).slice(0, 160))
+
+;(async () => {
+  await React.act(async () => {
+    hydrateRoot(document.getElementById('root'), React.createElement(makeApp(clientStore, 'client')), {
+      onRecoverableError: (e) => errors.push('onRecoverableError: ' + String(e.message).slice(0, 160)),
+    })
+    // écriture « ancienne valeur + 1 » faite pendant la fenêtre (avant la fin de l'hydratation)
+    clientStore.getState().add()
+    console.log('après add() pendant la fenêtre, getState().bears =', clientStore.getState().bears)
+  })
+  console.error = origError
+  console.log(log.join('\n'))
+  console.log('DOM final :', document.getElementById('root').innerHTML)
+  console.log('localStorage :', localStorage.getItem('bears'))
+  console.log('erreurs / avertissements :', errors.length ? errors : 'aucun')
+})()

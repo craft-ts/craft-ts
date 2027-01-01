@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect, craftComputed, state, insertForm, CraftFieldDirective, provideCraftProduction, mutation } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, forNode, ifNode, input, span, button } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent;
+let n = 0;
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const comp = (f: any): any => (craftComponent as any)('C' + ++n, f);
+async function cas(nom: string, page: () => { root: any; ops?: (() => void)[]; attendu?: string; options?: any }) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let err = ''; let view: any; let attendu: string | undefined;
+  try { const p = page(); attendu = p.attendu; view = await render(typeof p.root === 'function' && p.root.length === 0 && !p.root.ɵcomp ? comp(function* (): any { return yield* p.root(); }) : p.root, p.options); for (const o of p.ops ?? []) o(); await tick(); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 200); }
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  warn.mockRestore();
+  const el = view?.nativeElement ?? view?.element;
+  console.log(`@@ ${nom} | affiché=${JSON.stringify(el?.textContent)}${attendu !== undefined ? ' attendu=' + JSON.stringify(attendu) : ''} | messages=${msgs.length}${msgs[0] ? ' | ' + [...new Set(msgs.map((m) => m.slice(15, 80)))].slice(0, 3).join(' || ') : ''}${err}`);
+  try { view?.destroy(); } catch {}
+}
+const cond = (f: () => boolean) => function* () { return f(); };
+it('computed', async () => {
+  await cas('A1 computed filtrant: le bloc lit hasItems, le contenu ajoute un item', () => {
+    const items = craftSignal<number[]>([1]);
+    const Child = comp(function* (): any { yield* craftEffect('w' + n, () => { items.set([1, 2]); }); return span('liste'); });
+    return { root: function* (): any { const hasItems = craftComputed(() => items().length > 0); return div([ifNode('b', cond(() => hasItems()), () => Child({}), () => span('vide'))]); }, attendu: 'liste' };
+  });
+  await cas('B3 à travers un computed: bloc lit c=d*2, contenu écrit d', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    return { root: function* (): any { const c = craftComputed(() => d() * 2); return div([ifNode('b', cond(() => c() === 0), () => W({}), () => span('closed'))]); }, attendu: 'closed' };
+  });
+  await cas('B6 200 lignes atteintes', () => {
+    const d = craftSignal(0); let k = 0;
+    const W = comp(function* (): any { d.set(++k); return span('w'); });
+    return { root: function* (): any { return div(forNode(() => Array.from({ length: 200 }, (_, i) => i), { track: (v: number) => v } as any, (() => [span('T' + d()), W({})]) as any)); } };
+  });
+  await cas('B6b un même ifNode dans 50 instances d\'un composant', () => {
+    const d = craftSignal(0); let k = 0;
+    const W = comp(function* (): any { d.set(++k); return span('w'); });
+    const Card = comp(function* (): any { return div([ifNode('b', cond(() => d() >= 0), () => W({}), () => span('x'))]); });
+    return { root: function* (): any { return div(Array.from({ length: 50 }, () => Card({}))); } };
+  });
+}, 60000);
+it('listes', async () => {
+  await cas('C1 forNode dont la source ne se stabilise pas (8 passages)', () => {
+    const L = craftSignal([1]);
+    const Row = comp(function* (): any { yield* craftEffect('w' + n, () => { if (L().length < 30) L.set([...L(), L().length + 1]); }); return span('r'); });
+    return { root: function* (): any { return div(forNode(() => L(), { track: (v: number) => v } as any, (() => Row({})) as any)); }, attendu: 'r'.repeat(30) };
+  });
+  await cas('C2 forNode dans une ligne: la liste interne se rattrape, la ligne externe est atteinte', () => {
+    const inner = craftSignal(['a']); const d = craftSignal(0);
+    const Row = comp(function* (): any { yield* craftEffect('w' + n, () => { if (inner().length === 1) inner.set(['a', 'b']); d.set(5); }); return span('i'); });
+    return { root: function* (): any { return div(forNode(() => [1], { track: (v: number) => v } as any, (() => [span('T' + d() + ' '), forNode(() => inner(), { track: (v: string) => v } as any, (() => Row({})) as any)]) as any)); }, attendu: 'T5 ii' };
+  });
+  await cas('C3 liste rattrapée puis ifNode atteint juste après (le drapeau de module ne fuit pas)', () => {
+    const L = craftSignal(['a']); const d = craftSignal(0);
+    const Row = comp(function* (): any { yield* craftEffect('w' + n, () => { if (L().length === 1) L.set(['a', 'b']); }); return span('r'); });
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    return { root: function* (): any { return div([forNode(() => L(), { track: (v: string) => v } as any, (() => Row({})) as any), ifNode('b', cond(() => d() === 0), () => W({}), () => span('closed'))]); }, attendu: 'rrclosed' };
+  });
+  await cas('C4 liste dont une ligne lève après avoir réécrit la source, puis ifNode atteint', () => {
+    const L = craftSignal(['a']); const d = craftSignal(0);
+    const Row = comp(function* (): any { yield* craftEffect('w' + n, () => { if (L().length === 1) L.set(['a', 'b']); }); throw new Error('ligne cassée'); });
+    return { root: function* (): any { return div([forNode(() => L(), { track: (v: string) => v } as any, (() => Row({})) as any)]); } };
+  });
+  await cas('C4b après C4: un ifNode atteint signale encore', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    return { root: function* (): any { return div([ifNode('b', cond(() => d() === 0), () => W({}), () => span('closed'))]); }, attendu: 'closed' };
+  });
+}, 60000);
+it('formulaire', async () => {
+  await cas('F1 champ conditionnel: le bloc lit la valeur du formulaire, monte un input lié', () => {
+    return { root: function* (): any {
+      const zoom: any = yield* (state as any)('zoom', 300, (insertForm as any)());
+      return div([ifNode('show', function* (): any { return (yield* zoom()) > 0; }, () => (input as any)('level', { type: 'number', min: '0', max: '500', required: true }).pipe((CraftFieldDirective as any)(zoom.form)), () => span('caché'))]);
+    } };
+  });
+  await cas('F2 le bloc lit valid() du champ, monte un input lié avec des validateurs de gabarit', () => {
+    return { root: function* (): any {
+      const zoom: any = yield* (state as any)('zoom', 300, (insertForm as any)());
+      return div([ifNode('show', function* (): any { return yield* zoom.form.valid(); }, () => (input as any)('level', { type: 'number', min: '0', max: '200', required: true }).pipe((CraftFieldDirective as any)(zoom.form)), () => span('invalide'))]);
+    } };
+  });
+}, 60000);
+it('mode production choisi au démarrage, NODE_ENV=test', async () => {
+  await cas('D1 provideCraftProduction() + ifNode atteint', () => {
+    const d = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(1); }); return span('open'); });
+    const Page = comp(function* (): any { return div([ifNode('b', cond(() => d() === 0), () => W({}), () => span('closed'))]); });
+    return { root: Object.assign(Page, { ɵcomp: true }), options: { providers: [provideCraftProduction()] }, attendu: 'closed' };
+  });
+}, 60000);

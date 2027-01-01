@@ -1,0 +1,73 @@
+// @ts-nocheck
+// Sonde P0 : ce que la page reçoit à la place de `@craft-ts/core` dans les
+// variantes `nus` et `plancher`. Tout le cœur, sauf `state` et `craftMethod`
+// hors des services : un signal d'alien-signals et des fonctions simples.
+// Seule la page importe ce fichier ; les bibliothèques gardent le vrai cœur.
+import { signal } from 'alien-signals';
+import {
+  craftMethod as vraieMethode,
+  craftService as vraiService,
+  state as vraiEtat,
+} from '@craft-ts/core';
+
+export * from '@craft-ts/core';
+
+/** Plus de zéro pendant le corps d'un service : ses états restent les vrais. */
+let services = 0;
+
+export const craftService = (options, fabrique) =>
+  vraiService(options, function* (...args) {
+    services++;
+    try {
+      return yield* fabrique(...args);
+    } finally {
+      services--;
+    }
+  });
+
+/** Ce que `yield*` attend : fini au premier `next()`, avec sa valeur. */
+class Fini {
+  done = true;
+  constructor(value) {
+    this.value = value;
+  }
+  next() {
+    return this;
+  }
+  [Symbol.iterator]() {
+    return this;
+  }
+}
+const RIEN = new Fini(undefined);
+
+/** Le lecteur de l'état en cours de création : il reçoit les méthodes. */
+let cible;
+
+export function state(nom, depart, insertion) {
+  if (services > 0) return vraiEtat(nom, depart, insertion);
+  const valeur = signal(depart);
+  const lire = function* () {
+    return valeur();
+  };
+  const avant = cible;
+  cible = lire;
+  try {
+    const corps = insertion({
+      update(calcul) {
+        valeur(calcul(valeur()));
+        return RIEN;
+      },
+    });
+    if (!corps.next().done) throw new Error(`sonde : insertion de « ${nom} »`);
+  } finally {
+    cible = avant;
+  }
+  return new Fini(lire);
+}
+
+/** La méthode est la fonction de la page, telle quelle. */
+export function craftMethod(nom, methode) {
+  if (services > 0) return vraieMethode(nom, methode);
+  cible[nom] = methode;
+  return RIEN;
+}

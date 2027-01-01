@@ -1,0 +1,8 @@
+<script>
+  import { untrack } from 'svelte';
+  import { s, cfg } from './state.svelte.js';
+  let { nom } = $props();
+  cfg.montages++;
+  $effect(() => { if (cfg.montages <= 300) s.d = untrack(() => s.d) + 1; });
+</script>
+{nom}{cfg.montages > 300 ? '!' : ''}

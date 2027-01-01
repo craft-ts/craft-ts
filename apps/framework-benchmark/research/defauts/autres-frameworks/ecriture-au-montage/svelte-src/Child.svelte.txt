@@ -1,0 +1,11 @@
+<script>
+  import { onMount } from 'svelte';
+  import { s, cfg } from './state.svelte.js';
+  cfg.montages++;
+  const valeur = cfg.valeur ?? 1;
+  if (cfg.mode === 'corps') s.d = valeur;
+  if (cfg.mode === '$effect') $effect(() => { s.d = valeur; });
+  if (cfg.mode === '$effect.pre') $effect.pre(() => { s.d = valeur; });
+  if (cfg.mode === 'onMount') onMount(() => { s.d = valeur; });
+</script>
+open

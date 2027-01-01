@@ -1,0 +1,114 @@
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -57,6 +57,8 @@ import type { InsertionOutputs } from './craft-primitive-gen';
+ import {
+   ɵcreateInsertionInjector,
+   ɵexecuteInsertion,
++  ɵinsertionMethodRuntimeContextToken,
++  type InsertionMethodRuntimeContext,
+ } from './insertion-runtime';
+ import {
+   createYieldableInsertionMethod,
+@@ -697,15 +699,49 @@ function createStateRef<StateType>(
+       assertInCraftContext(state);
+       return inject(CraftInjector);
+     })());
++  // A single insertion runs in the state's own injector, which then carries the
++  // method runtime context itself. Not when something else resolves from that
++  // injector: services provided on the state, a factory. Neither may see it.
++  let contextOfMethod: InsertionMethodRuntimeContext | undefined;
++  const ownsInsertion =
++    insertions.length === 1 &&
++    extraProviders.length === 0 &&
++    (isYieldableReactiveValue(rawConfig) || !isGeneratorFunction(rawConfig));
+   let injector: CraftInjector | undefined;
+   const getInjector = () => {
+     injector ??= ɵcreateHostTaggedInjector(
+       getBaseInjector(),
+       `state:${name}`,
+-      extraProviders,
++      ownsInsertion
++        ? [
++            {
++              provide: ɵinsertionMethodRuntimeContextToken(),
++              useValue: ((method) =>
++                contextOfMethod!(method)) as InsertionMethodRuntimeContext,
++            },
++          ]
++        : extraProviders,
+     );
+     return injector;
+   };
++  // What the state itself wraps (a source, a plain function) never saw it.
++  const createMemberInjector = (
++    hostName: string,
++    providers: readonly Provider[] = [],
++  ) =>
++    ɵcreateHostTaggedInjector(
++      getInjector(),
++      hostName,
++      ownsInsertion
++        ? [
++            {
++              provide: ɵinsertionMethodRuntimeContextToken(),
++              useValue: undefined,
++            },
++            ...providers,
++          ]
++        : providers,
++    );
+   // A Craft reader is a generator function too, but it is a source to follow,
+   // not a factory to run once. Followed read-only: the state never writes into
+   // what it was derived from.
+@@ -853,11 +889,11 @@ function createStateRef<StateType>(
+           { ...acc.exposedInsertionsOutput } as Record<string, unknown>,
+         ) as {},
+       } as InsertionStateFactoryContext<StateType, {}>;
+-      const insertionInjector = ɵcreateInsertionInjector(
+-        getInjector(),
+-        (method) =>
+-          ɵprovideStateMethodRuntimeContext(insertionContext as never, method),
+-      );
++      contextOfMethod = (method) =>
++        ɵprovideStateMethodRuntimeContext(insertionContext as never, method);
++      const insertionInjector = ownsInsertion
++        ? getInjector()
++        : ɵcreateInsertionInjector(getInjector(), contextOfMethod);
+       const nextRawInsertions = ɵexecuteInsertion(
+         insert as (context: unknown) => unknown,
+         [insertionContext],
+@@ -877,10 +913,7 @@ function createStateRef<StateType>(
+         (exposedAcc, [key, value]) => {
+           if (isSource$(value)) {
+             const localSource = value;
+-            const sourceInjector = ɵcreateHostTaggedInjector(
+-              getInjector(),
+-              `source:${key}`,
+-            );
++            const sourceInjector = createMemberInjector(`source:${key}`);
+             const wrappedEmit = runInCraftContext(sourceInjector, () =>
+               injectFnWrapper()((payload: unknown) =>
+                 localSource.emit(payload as never),
+@@ -940,16 +973,12 @@ function createStateRef<StateType>(
+             !isYieldableReactiveValue(value) &&
+             !isNonYieldableInsertionMethod(value)
+           ) {
+-            const methodInjector = ɵcreateHostTaggedInjector(
+-              getInjector(),
+-              `method:${key}`,
+-              [
+-                ɵprovideStateMethodRuntimeContext(
+-                  insertionContext as never,
+-                  value as (...args: never[]) => unknown,
+-                ),
+-              ],
+-            );
++            const methodInjector = createMemberInjector(`method:${key}`, [
++              ɵprovideStateMethodRuntimeContext(
++                insertionContext as never,
++                value as (...args: never[]) => unknown,
++              ),
++            ]);
+             const wrappedFn = runInCraftContext(methodInjector, () =>
+               injectFnWrapper()(value as (...args: unknown[]) => unknown),
+             );

@@ -1,0 +1,10 @@
+import { app, tick } from './dom.mjs';
+const { mount, flushSync } = await import('svelte');
+const { s, cfg } = await import('./svelte-build/state.svelte.js');
+const Root = (await import('./svelte-build/Root.svelte.mjs')).default;
+cfg.mode = process.argv[2]; s.x = 2;
+const el = app(); mount(Root, { target: el }); flushSync(); await tick(50); flushSync();
+console.log(`@@ Svelte 5.63.0 | ${cfg.mode}, premier montage | après 50 ms : ${el.textContent.trim()} | conditions=${cfg.conditions}`);
+s.x = 3; flushSync(); await tick(10);
+console.log(`@@ Svelte 5.63.0 | ${cfg.mode}, premier montage | après une autre écriture (x=3) : ${el.textContent.trim()} | conditions=${cfg.conditions}`);
+process.exit(0);

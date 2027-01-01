@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+// Seconde passe : signalement resserré sur ifNode et matchNode.
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, forNode, ifNode, matchNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent;
+let n = 0;
+const tick = () => new Promise((r) => setTimeout(r, 5));
+const comp = (f: any, nom = 'C'): any => (craftComponent as any)(nom + ++n, f);
+async function cas(nom: string, page: () => { root: any; ops?: (() => void)[]; attendu?: string; note?: () => string }) {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let err = ''; let view: any; let p: any;
+  try { p = page(); view = await render(p.root); for (const o of p.ops ?? []) o(); await tick(); } catch (e) { err = ' ERREUR ' + String((e as Error).message).slice(0, 200); }
+  const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  warn.mockRestore();
+  const el = view?.nativeElement ?? view?.element;
+  console.log(`@@ ${nom} | NODE_ENV=${process.env.NODE_ENV} | affiché=${JSON.stringify(el?.textContent)}${p?.attendu !== undefined ? ' attendu=' + JSON.stringify(p.attendu) : ''} | messages=${msgs.length}${p?.note ? ' | ' + p.note() : ''}${msgs.map((m) => '\n@@      ' + m.slice(15, 150)).join('')}${err}`);
+  try { view?.destroy(); } catch {}
+}
+it('seconde passe', async () => {
+  await cas('T0 témoin: le contenu ferme la condition', () => {
+    const step = craftSignal(1), written = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { written.set(1); }); return span('open'); });
+    return { root: comp(function* (): any { return div([ifNode('show', function* (): any { return step() > 1 && written() === 0; }, () => W({}), () => span('closed'))]); }, 'Temoin'), ops: [() => step.set(2)], attendu: 'closed' };
+  });
+  await cas('T1 descripteur périmé: la condition capture une valeur lue par le corps du composant, le contenu l\'écrit', () => {
+    const step = craftSignal(1), limit = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { limit.set(1); }); return span('open'); });
+    let rendus = 0;
+    return { root: comp(function* (): any { rendus++; const lim = limit(); return div([ifNode('show', function* (): any { return step() > 1 && lim === 0; }, () => W({}), () => span('closed'))]); }, 'Perime'), ops: [() => step.set(2)], attendu: 'closed', note: () => `rendus du composant=${rendus} limit=${limit()}` };
+  });
+  await cas('T1m même chose pour un matchNode', () => {
+    const step = craftSignal(1), limit = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { limit.set(1); }); return span('open'); });
+    return { root: comp(function* (): any { const lim = limit(); return div([(matchNode as any).exhaustive(() => (step() > 1 && lim === 0 ? 'open' : 'closed'), { open: () => W({}), closed: () => span('closed') })]); }, 'PerimeMatch'), ops: [() => step.set(2)], attendu: 'closed' };
+  });
+  await cas('T3 passager: une liste dans le contenu tient un lot ouvert; le corps du composant lit aussi l\'état écrit', () => {
+    const step = craftSignal(1), written = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { written.set(1); }); return span('open'); });
+    let rendus = 0;
+    return { root: comp(function* (): any { rendus++; const w = written(); return div([ifNode('show', function* (): any { return step() > 1 && written() === 0; }, () => [forNode(() => ['x'], { track: (v: string) => v } as any, (() => span('r ')) as any), W({})], () => span('closed ' + w))]); }, 'Passager'), ops: [() => step.set(2)], attendu: 'closed 1', note: () => `rendus du composant=${rendus}` };
+  });
+  await cas('T3b même chose sans la liste', () => {
+    const step = craftSignal(1), written = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { written.set(1); }); return span('open'); });
+    let rendus = 0;
+    return { root: comp(function* (): any { rendus++; const w = written(); return div([ifNode('show', function* (): any { return step() > 1 && written() === 0; }, () => W({}), () => span('closed ' + w))]); }, 'SansListe'), ops: [() => step.set(2)], attendu: 'closed 1', note: () => `rendus du composant=${rendus}` };
+  });
+  await cas('T4 deux matchNode en retard dans le même composant', () => {
+    const step = craftSignal(1), a = craftSignal(0), b = craftSignal(0);
+    const WA = comp(function* (): any { yield* craftEffect('w' + n, () => { a.set(1); }); return span('A-open '); });
+    const WB = comp(function* (): any { yield* craftEffect('w' + n, () => { b.set(1); }); return span('B-open'); });
+    return { root: comp(function* (): any { return div([
+      (matchNode as any).exhaustive(() => (step() > 1 && a() === 0 ? 'open' : 'closed'), { open: () => WA({}), closed: () => span('A-closed ') }),
+      (matchNode as any).exhaustive(() => (step() > 1 && b() === 0 ? 'on' : 'off'), { on: () => WB({}), off: () => span('B-closed') }),
+    ]); }, 'DeuxMatch'), ops: [() => step.set(2)], attendu: 'A-closed B-closed' };
+  });
+  await cas('T4b deux ifNode de même nom dans le même composant', () => {
+    const step = craftSignal(1), a = craftSignal(0), b = craftSignal(0);
+    const WA = comp(function* (): any { yield* craftEffect('w' + n, () => { a.set(1); }); return span('A-open '); });
+    const WB = comp(function* (): any { yield* craftEffect('w' + n, () => { b.set(1); }); return span('B-open'); });
+    return { root: comp(function* (): any { return div([
+      div([ifNode('open', function* (): any { return step() > 1 && a() === 0; }, () => WA({}), () => span('A-closed '))]),
+      div([ifNode('open', function* (): any { return step() > 1 && b() === 0; }, () => WB({}), () => span('B-closed'))]),
+    ]); }, 'DeuxIf'), ops: [() => step.set(2)], attendu: 'A-closed B-closed' };
+  });
+  await cas('T5 relecture: nombre d\'évaluations de la condition quand l\'écriture ne change pas le résultat', () => {
+    const step = craftSignal(1), written = craftSignal(0); let conditions = 0;
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { written.set(1); }); return span('open'); });
+    return { root: comp(function* (): any { return div([ifNode('show', function* (): any { conditions++; return step() > 1 && written() < 5; }, () => W({}), () => span('closed'))]); }, 'Compte'), ops: [() => step.set(2)], attendu: 'open', note: () => `évaluations=${conditions}` };
+  });
+  await cas('T6 la relecture lève: rien n\'est dit, rien ne sort', () => {
+    const step = craftSignal(1), written = craftSignal(0);
+    const W = comp(function* (): any { yield* craftEffect('w' + n, () => { written.set(1); }); return span('open'); });
+    return { root: comp(function* (): any { return div([ifNode('show', function* (): any { if (written() > 0) throw new Error('condition cassée'); return step() > 1; }, () => W({}), () => span('closed'))]); }, 'Leve'), ops: [() => step.set(2)] };
+  });
+}, 60000);

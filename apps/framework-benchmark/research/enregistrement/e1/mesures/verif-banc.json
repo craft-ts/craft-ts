@@ -1,0 +1,41 @@
+{
+  "passe": true,
+  "controles": [
+    "ok    C0 échelle 1 : le mode rapide ne monte rien par l'interpréteur (repères 1230 / 0)",
+    "ok    C0 échelle 1 : 50 états, 124326 adresses, 0 états différents",
+    "ok    C0 échelle 2 : le mode rapide ne monte rien par l'interpréteur (repères 2060 / 0)",
+    "ok    C0 échelle 2 : 50 états, 230015 adresses, 0 états différents",
+    "ok    C1 entier : 32 gestes, 39 événements dom, 39 adresses, 0 gestes différents, 0 différences, 0 hors numéros d’instance",
+    "ok    C1 entier-corr : 32 gestes, 39 événements dom, 101 adresses, 0 gestes différents, 0 différences, 0 hors numéros d’instance",
+    "ok    C1 stable : 27 gestes, 33 événements dom, 33 adresses, 0 gestes différents, 0 différences, 0 hors numéros d’instance",
+    "ok    C1 stable-corr : 27 gestes, 33 événements dom, 87 adresses, 0 gestes différents, 0 différences, 0 hors numéros d’instance",
+    "ok    C2 session complet : 37/37 étapes, 0 DOM différents, cibles 33 résolues 0 introuvables 0 ambiguës, 0 alertes, 0 restaurations",
+    "ok    C2 session rapide : 37/37 étapes, 0 DOM différents, cibles 33 résolues 0 introuvables 0 ambiguës, 0 alertes, 0 restaurations",
+    "ok    C3 même relevé pour les deux sessions : 43/43, 6 cibles instables, 10 alertes, 5 restaurations, 0 DOM différents",
+    "ok    C4a moteur décalé : C0 échoue (50/50 états)",
+    "ok    C4a moteur décalé : C1 échoue (22 gestes différents, 22 différences hors rangs)",
+    "ok    C4a moteur décalé : le rejeu échoue (6/37, 1 écarts, 22 DOM différents)",
+    "ok    C4b adresse du voisin : 6/37, 22 DOM différents, 1 écarts",
+    "ok    C4c adresse inconnue : DOM juste (repli par sélecteur), vue seulement par 1 alerte et 1 cible introuvable",
+    "ok    C4d toutes les lignes stables : C0 échoue (50/50 états)",
+    "ok    C5 minifié vers non minifié : 37/37, 0 DOM différents, 0 alertes, 0 gestes différents, 0 différences hors rangs"
+  ],
+  "c1": {
+    "entier": {
+      "differences": 0,
+      "gestesDifferents": 0
+    },
+    "entier-corr": {
+      "differences": 0,
+      "gestesDifferents": 0
+    },
+    "stable": {
+      "differences": 0,
+      "gestesDifferents": 0
+    },
+    "stable-corr": {
+      "differences": 0,
+      "gestesDifferents": 0
+    }
+  }
+}

@@ -1,0 +1,1434 @@
+{
+  "gestes": {
+    "entier": 32,
+    "stable": 27
+  },
+  "c0": {
+    "echelle1": {
+      "etats": 50,
+      "adressesComparees": 124326,
+      "etatsDifferents": 0,
+      "differences": [],
+      "parEtape": [
+        {
+          "etape": "mount",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:toggle-one",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:counter",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:filter",
+          "elements": 2054,
+          "stable resolved=": 1527,
+          "unstable unstable-identity": 527
+        },
+        {
+          "etape": "banc:filter",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:sort",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:sort",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:tab",
+          "elements": 1820,
+          "stable resolved=": 1252,
+          "unstable unstable-identity": 568
+        },
+        {
+          "etape": "banc:tab",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:theme",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:theme",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:toggle-menu",
+          "elements": 2588,
+          "stable resolved=": 1996,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:toggle-menu",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:read-all",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:density",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:density",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:noop",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "banc:remount",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "chip pending",
+          "elements": 1879,
+          "stable resolved=": 1343,
+          "unstable unstable-identity": 536
+        },
+        {
+          "etape": "chip all",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "sort score",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "sort score again",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "sort joined",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "star row 1",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "view row 3",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "flag row 2",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "view row 3 again",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "search type",
+          "elements": 2581,
+          "stable resolved=": 1989,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "search clear",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "menu open",
+          "elements": 2588,
+          "stable resolved=": 1996,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "menu close",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "density",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "reset",
+          "elements": 2579,
+          "stable resolved=": 1987,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "bell",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "like card",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "pin card",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "unpin card",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "check task",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "like doing",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "pin review",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "check review",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "tab notes",
+          "elements": 1461,
+          "stable resolved=": 1250,
+          "unstable unstable-identity": 211
+        },
+        {
+          "etape": "tab files",
+          "elements": 1819,
+          "stable resolved=": 1251,
+          "unstable unstable-identity": 568
+        },
+        {
+          "etape": "download",
+          "elements": 1819,
+          "stable resolved=": 1251,
+          "unstable unstable-identity": 568
+        },
+        {
+          "etape": "tab board",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "edit text",
+          "elements": 2577,
+          "stable resolved=": 1985,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "edit textarea",
+          "elements": 2577,
+          "stable resolved=": 1985,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "edit select",
+          "elements": 2577,
+          "stable resolved=": 1985,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "checkbox",
+          "elements": 2577,
+          "stable resolved=": 1985,
+          "unstable unstable-identity": 592
+        },
+        {
+          "etape": "clear required",
+          "elements": 2578,
+          "stable resolved=": 1986,
+          "unstable unstable-identity": 592
+        }
+      ],
+      "reperesMoteur": {
+        "complet": 1230,
+        "rapide": 0
+      }
+    },
+    "echelle2": {
+      "etats": 50,
+      "adressesComparees": 230015,
+      "etatsDifferents": 0,
+      "differences": [],
+      "parEtape": [
+        {
+          "etape": "mount",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:toggle-one",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:counter",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:filter",
+          "elements": 3538,
+          "stable resolved=": 2500,
+          "unstable unstable-identity": 1038
+        },
+        {
+          "etape": "banc:filter",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:sort",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:sort",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:tab",
+          "elements": 3285,
+          "stable resolved=": 2195,
+          "unstable unstable-identity": 1090
+        },
+        {
+          "etape": "banc:tab",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:theme",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:theme",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:toggle-menu",
+          "elements": 4797,
+          "stable resolved=": 3659,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:toggle-menu",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:read-all",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:density",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:density",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:noop",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "banc:remount",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "chip pending",
+          "elements": 3388,
+          "stable resolved=": 2362,
+          "unstable unstable-identity": 1026
+        },
+        {
+          "etape": "chip all",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "sort score",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "sort score again",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "sort joined",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "star row 1",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "view row 3",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "flag row 2",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "view row 3 again",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "search type",
+          "elements": 4790,
+          "stable resolved=": 3652,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "search clear",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "menu open",
+          "elements": 4797,
+          "stable resolved=": 3659,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "menu close",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "density",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "reset",
+          "elements": 4788,
+          "stable resolved=": 3650,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "bell",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "like card",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "pin card",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "unpin card",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "check task",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "like doing",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "pin review",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "check review",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "tab notes",
+          "elements": 2566,
+          "stable resolved=": 2193,
+          "unstable unstable-identity": 373
+        },
+        {
+          "etape": "tab files",
+          "elements": 3284,
+          "stable resolved=": 2194,
+          "unstable unstable-identity": 1090
+        },
+        {
+          "etape": "download",
+          "elements": 3284,
+          "stable resolved=": 2194,
+          "unstable unstable-identity": 1090
+        },
+        {
+          "etape": "tab board",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "edit text",
+          "elements": 4786,
+          "stable resolved=": 3648,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "edit textarea",
+          "elements": 4786,
+          "stable resolved=": 3648,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "edit select",
+          "elements": 4786,
+          "stable resolved=": 3648,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "checkbox",
+          "elements": 4786,
+          "stable resolved=": 3648,
+          "unstable unstable-identity": 1138
+        },
+        {
+          "etape": "clear required",
+          "elements": 4787,
+          "stable resolved=": 3649,
+          "unstable unstable-identity": 1138
+        }
+      ],
+      "reperesMoteur": {
+        "complet": 2060,
+        "rapide": 0
+      }
+    }
+  },
+  "c1": {
+    "entier": {
+      "evenements": {
+        "complet": 78,
+        "rapide": 77
+      },
+      "parSorteRapide": {
+        "performance": 1,
+        "dom": 39,
+        "primitive": 32,
+        "storage": 1,
+        "scroll": 4
+      },
+      "evenementsDom": {
+        "complet": 39,
+        "rapide": 39
+      },
+      "adressesComparees": {
+        "complet": 39,
+        "rapide": 39
+      },
+      "gestesDifferents": 0,
+      "differences": 2,
+      "differencesHorsRangsInstance": 0,
+      "listeDifferences": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "complet": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "rapide": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        }
+      ],
+      "gestes": 32,
+      "domDifferents": 0
+    },
+    "entier-corr": {
+      "evenements": {
+        "complet": 204,
+        "rapide": 203
+      },
+      "parSorteRapide": {
+        "performance": 1,
+        "hover": 62,
+        "dom": 39,
+        "craft": 64,
+        "primitive": 32,
+        "storage": 1,
+        "scroll": 4
+      },
+      "evenementsDom": {
+        "complet": 39,
+        "rapide": 39
+      },
+      "adressesComparees": {
+        "complet": 101,
+        "rapide": 101
+      },
+      "gestesDifferents": 0,
+      "differences": 2,
+      "differencesHorsRangsInstance": 0,
+      "listeDifferences": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#32 / state:user#1",
+          "complet": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#18 / state:user#1",
+          "rapide": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        }
+      ],
+      "gestes": 32,
+      "domDifferents": 0
+    },
+    "stable": {
+      "evenements": {
+        "complet": 66,
+        "rapide": 66
+      },
+      "parSorteRapide": {
+        "performance": 1,
+        "dom": 33,
+        "primitive": 27,
+        "storage": 1,
+        "scroll": 4
+      },
+      "evenementsDom": {
+        "complet": 33,
+        "rapide": 33
+      },
+      "adressesComparees": {
+        "complet": 33,
+        "rapide": 33
+      },
+      "gestesDifferents": 0,
+      "differences": 2,
+      "differencesHorsRangsInstance": 0,
+      "listeDifferences": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "complet": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "rapide": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        }
+      ],
+      "gestes": 27,
+      "domDifferents": 0
+    },
+    "stable-corr": {
+      "evenements": {
+        "complet": 174,
+        "rapide": 174
+      },
+      "parSorteRapide": {
+        "performance": 1,
+        "hover": 54,
+        "dom": 33,
+        "craft": 54,
+        "primitive": 27,
+        "storage": 1,
+        "scroll": 4
+      },
+      "evenementsDom": {
+        "complet": 33,
+        "rapide": 33
+      },
+      "adressesComparees": {
+        "complet": 87,
+        "rapide": 87
+      },
+      "gestesDifferents": 0,
+      "differences": 2,
+      "differencesHorsRangsInstance": 0,
+      "listeDifferences": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#32 / state:user#1",
+          "complet": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#18 / state:user#1",
+          "rapide": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        }
+      ],
+      "gestes": 27,
+      "domDifferents": 0
+    }
+  },
+  "c2": {
+    "complet": {
+      "gestes": 27,
+      "etapes": 37,
+      "jouees": 37,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "cibles": {
+        "resolved": 33,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 0,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [],
+      "passe": true,
+      "octetsSession": 715337
+    },
+    "rapide": {
+      "gestes": 27,
+      "etapes": 37,
+      "jouees": 37,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "cibles": {
+        "resolved": 33,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 0,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [],
+      "passe": true,
+      "octetsSession": 715180
+    }
+  },
+  "c3": {
+    "complet": {
+      "gestes": 32,
+      "etapes": 43,
+      "jouees": 43,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 10,
+      "restaurations": 5,
+      "cibles": {
+        "resolved": 33,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 6,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "40 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "43 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        }
+      ],
+      "passe": false
+    },
+    "rapide": {
+      "gestes": 32,
+      "etapes": 43,
+      "jouees": 43,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 10,
+      "restaurations": 5,
+      "cibles": {
+        "resolved": 33,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 6,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "39 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "42 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        }
+      ],
+      "passe": false
+    }
+  },
+  "c4": {
+    "decale": {
+      "c0": {
+        "etats": 50,
+        "adressesComparees": 124326,
+        "etatsDifferents": 50,
+        "differences": [
+          {
+            "etape": "mount",
+            "adresses": 2513,
+            "domEgal": true
+          },
+          {
+            "etape": "banc:toggle-one",
+            "adresses": 2513,
+            "domEgal": true
+          },
+          {
+            "etape": "banc:counter",
+            "adresses": 2513,
+            "domEgal": true
+          },
+          {
+            "etape": "banc:filter",
+            "adresses": 1988,
+            "domEgal": true
+          },
+          {
+            "etape": "banc:filter",
+            "adresses": 2513,
+            "domEgal": true
+          }
+        ],
+        "exemple": {
+          "etape": "mount",
+          "complet": "a 24b351cf5f1011f3/ stable resolved=",
+          "autre": "a d6da22d6184e4d52/ stable ambiguous"
+        }
+      },
+      "c1": {
+        "evenements": {
+          "complet": 66,
+          "rapide": 66
+        },
+        "parSorteRapide": {
+          "performance": 1,
+          "dom": 33,
+          "primitive": 27,
+          "storage": 1,
+          "scroll": 4
+        },
+        "evenementsDom": {
+          "complet": 33,
+          "rapide": 33
+        },
+        "adressesComparees": {
+          "complet": 33,
+          "rapide": 33
+        },
+        "gestesDifferents": 22,
+        "differences": 24,
+        "differencesHorsRangsInstance": 22,
+        "listeDifferences": [
+          {
+            "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+            "complet": {
+              "id": 7,
+              "name": "Grace Hopper",
+              "role": "admin"
+            }
+          },
+          {
+            "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+            "rapide": {
+              "id": 7,
+              "name": "Grace Hopper",
+              "role": "admin"
+            }
+          },
+          {
+            "path": "events.0.payload.replayTarget.componentPath.0",
+            "complet": "f51bfc5017f644a4",
+            "rapide": "bb5092562b2ef362"
+          },
+          {
+            "path": "events.3.payload.replayTarget.componentPath.0",
+            "complet": "58831508f9082eec",
+            "rapide": "bb5092562b2ef362"
+          },
+          {
+            "path": "events.11.payload.replayTarget.componentPath.0",
+            "complet": "638b3dbfdac613bb",
+            "rapide": "e1c4a2e0e0058bb4"
+          },
+          {
+            "path": "events.13.payload.replayTarget.componentPath.0",
+            "complet": "7e679b99933b71f5",
+            "rapide": "890ac2e2e9fac0f6"
+          },
+          {
+            "path": "events.15.payload.replayTarget.componentPath.0",
+            "complet": "4ae5b0b62bf85e82",
+            "rapide": "07e57726cdc0cde2"
+          },
+          {
+            "path": "events.17.payload.replayTarget.componentPath.0",
+            "complet": "7e679b99933b71f5",
+            "rapide": "890ac2e2e9fac0f6"
+          },
+          {
+            "path": "events.34.payload.replayTarget.componentPath.0",
+            "complet": "dfc0d2a035a5e304",
+            "rapide": "3e4645191aba74e5"
+          },
+          {
+            "path": "events.36.payload.replayTarget.componentPath.0",
+            "complet": "ca6413267b1d3692",
+            "rapide": "8f6a32be30d91c72"
+          },
+          {
+            "path": "events.38.payload.replayTarget.componentPath.0",
+            "complet": "48ebbae91cbcb6ed",
+            "rapide": "3674b2ab1b686367"
+          },
+          {
+            "path": "events.39.payload.replayTarget.componentPath.0",
+            "complet": "48ebbae91cbcb6ed",
+            "rapide": "3674b2ab1b686367"
+          },
+          {
+            "path": "events.41.payload.replayTarget.componentPath.0",
+            "complet": "d7aeb13e48690582",
+            "rapide": "552eb802d0a5bede"
+          },
+          {
+            "path": "events.43.payload.replayTarget.componentPath.0",
+            "complet": "7c2527f4c7d425f0",
+            "rapide": "552eb802d0a5bede"
+          },
+          {
+            "path": "events.45.payload.replayTarget.componentPath.0",
+            "complet": "ffdb847f180561f3",
+            "rapide": "552eb802d0a5bede"
+          },
+          {
+            "path": "events.47.payload.replayTarget.componentPath.0",
+            "complet": "8e8ee6d331c7bb27",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.49.payload.replayTarget.componentPath.0",
+            "complet": "8e8ee6d331c7bb27",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.50.payload.replayTarget.componentPath.0",
+            "complet": "5dd024b8b41e072c",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.52.payload.replayTarget.componentPath.0",
+            "complet": "7db045a9c125e905",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.53.payload.replayTarget.componentPath.0",
+            "complet": "7db045a9c125e905",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.55.payload.replayTarget.componentPath.0",
+            "complet": "5dd024b8b41e072c",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.56.payload.replayTarget.componentPath.0",
+            "complet": "f2c4fcab8c1ec69f",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.57.payload.replayTarget.componentPath.0",
+            "complet": "f2c4fcab8c1ec69f",
+            "rapide": "3c28034b93734547"
+          },
+          {
+            "path": "events.59.payload.replayTarget.componentPath.0",
+            "complet": "cf2ba5d75ffb8733",
+            "rapide": "3c28034b93734547"
+          }
+        ]
+      },
+      "c2": {
+        "gestes": 27,
+        "etapes": 37,
+        "jouees": 6,
+        "domDifferents": [
+          "star row 1",
+          "view row 3",
+          "flag row 2",
+          "view row 3 again",
+          "search type",
+          "search clear",
+          "menu open",
+          "menu close",
+          "density",
+          "reset",
+          "bell",
+          "like doing",
+          "pin review",
+          "check review",
+          "tab notes",
+          "tab files",
+          "tab board",
+          "edit text",
+          "edit textarea",
+          "edit select",
+          "checkbox",
+          "clear required"
+        ],
+        "gestesSansPas": [
+          "view row 3",
+          "flag row 2",
+          "view row 3 again",
+          "search type",
+          "search clear",
+          "menu open",
+          "menu close",
+          "density",
+          "reset",
+          "bell",
+          "like doing",
+          "pin review",
+          "check review",
+          "tab notes",
+          "tab files",
+          "tab board",
+          "edit text",
+          "edit textarea",
+          "edit select",
+          "checkbox",
+          "clear required"
+        ],
+        "ecarts": 1,
+        "erreurs": 0,
+        "alertes": 2,
+        "restaurations": 0,
+        "cibles": {
+          "resolved": 4,
+          "missing": 2,
+          "ambiguous": 0,
+          "unstable-identity": 0,
+          "foreign-runtime": 0,
+          "autreQueSelecteur": 1
+        },
+        "journal": [
+          {
+            "type": "alerte",
+            "m": "[Cible retrouvée par sélecteur] FilterChip:button:chip:click (#mount > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(3)) : adresse Craft introuvable, action déclenchée sur l’élément du sélecteur enregistré."
+          },
+          {
+            "type": "alerte",
+            "m": "[Cible retrouvée par sélecteur] FilterChip:button:chip:click (#mount > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(1)) : adresse Craft introuvable, action déclenchée sur l’élément du sélecteur enregistré."
+          }
+        ],
+        "premierEcart": "{\"eventId\":\"event-my9u00en-b635us\",\"expected\":{\"component:App#15 / service:Page#16 / state:model / state:model#1\":{\"revision\":6,\"theme\":\"light\",\"unread\":7,\"search\":\"\",\"menuOpen\":false,\"tab\":\"board\",\"status\":\"all\",\"sortKey\":\"joined\",\"sortDir\":\"asc\",\"compact\":false,\"selected\":null,\"people\":[{\"id\":0,\"name\":\"Ada Lovelace\",\"email\":\"ada.lovelace0@example.com\",\"role\":\"admin\",\"status\":\"suspended\",\"score\":8,\"joined\":\"2019-04-06\",\"tags\":[\"support\",\"support\"],\"starred\":false,\"flagged\":false},{\"id\":1,\"name\":\"Alan Thompson\",\"email\":\"alan.thompson1@example.com\",\"role\":\"viewer\",\"status\":\"active\",\"score\":100,",
+        "passe": false
+      }
+    },
+    "voisin": {
+      "gestes": 27,
+      "etapes": 37,
+      "jouees": 6,
+      "domDifferents": [
+        "star row 1",
+        "view row 3",
+        "flag row 2",
+        "view row 3 again",
+        "search type",
+        "search clear",
+        "menu open",
+        "menu close",
+        "density",
+        "reset",
+        "bell",
+        "like doing",
+        "pin review",
+        "check review",
+        "tab notes",
+        "tab files",
+        "tab board",
+        "edit text",
+        "edit textarea",
+        "edit select",
+        "checkbox",
+        "clear required"
+      ],
+      "gestesSansPas": [
+        "view row 3",
+        "flag row 2",
+        "view row 3 again",
+        "search type",
+        "search clear",
+        "menu open",
+        "menu close",
+        "density",
+        "reset",
+        "bell",
+        "like doing",
+        "pin review",
+        "check review",
+        "tab notes",
+        "tab files",
+        "tab board",
+        "edit text",
+        "edit textarea",
+        "edit select",
+        "checkbox",
+        "clear required"
+      ],
+      "ecarts": 1,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "cibles": {
+        "resolved": 6,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 0,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 1
+      },
+      "journal": [],
+      "premierEcart": "{\"eventId\":\"event-my9tznpo-ntm0px\",\"expected\":{\"component:App#15 / service:Page#16 / state:model / state:model#1\":{\"revision\":6,\"theme\":\"light\",\"unread\":7,\"search\":\"\",\"menuOpen\":false,\"tab\":\"board\",\"status\":\"all\",\"sortKey\":\"joined\",\"sortDir\":\"asc\",\"compact\":false,\"selected\":null,\"people\":[{\"id\":0,\"name\":\"Ada Lovelace\",\"email\":\"ada.lovelace0@example.com\",\"role\":\"admin\",\"status\":\"suspended\",\"score\":8,\"joined\":\"2019-04-06\",\"tags\":[\"support\",\"support\"],\"starred\":false,\"flagged\":false},{\"id\":1,\"name\":\"Alan Thompson\",\"email\":\"alan.thompson1@example.com\",\"role\":\"viewer\",\"status\":\"active\",\"score\":100,",
+      "passe": false
+    },
+    "inconnue": {
+      "gestes": 27,
+      "etapes": 37,
+      "jouees": 37,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 1,
+      "restaurations": 0,
+      "cibles": {
+        "resolved": 32,
+        "missing": 1,
+        "ambiguous": 0,
+        "unstable-identity": 0,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Cible retrouvée par sélecteur] IconButton:button:iconPress:click (#mount > div:nth-of-type(1) > div:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(2) > table:nth-of-type(1) > tbody:nth-of-type(1) > tr:nth-of-type(1) > td:nth-of-type(8) > button:nth-of-type(2)) : adresse Craft introuvable, action déclenchée sur l’élément du sélecteur enregistré."
+        }
+      ],
+      "passe": false
+    },
+    "toutesStables": {
+      "etats": 50,
+      "adressesComparees": 124326,
+      "etatsDifferents": 50,
+      "differences": [
+        {
+          "etape": "mount",
+          "adresses": 592,
+          "domEgal": true
+        },
+        {
+          "etape": "banc:toggle-one",
+          "adresses": 592,
+          "domEgal": true
+        },
+        {
+          "etape": "banc:counter",
+          "adresses": 592,
+          "domEgal": true
+        },
+        {
+          "etape": "banc:filter",
+          "adresses": 527,
+          "domEgal": true
+        },
+        {
+          "etape": "banc:filter",
+          "adresses": 592,
+          "domEgal": true
+        }
+      ],
+      "exemple": {
+        "etape": "mount",
+        "complet": "span 08b9c85701140f33/ unstable unstable-identity",
+        "autre": "span 08b9c85701140f33/ stable resolved="
+      }
+    }
+  },
+  "c5": {
+    "c1": {
+      "evenements": {
+        "complet": 66,
+        "rapide": 66
+      },
+      "parSorteRapide": {
+        "performance": 1,
+        "dom": 33,
+        "primitive": 27,
+        "storage": 1,
+        "scroll": 4
+      },
+      "evenementsDom": {
+        "complet": 33,
+        "rapide": 33
+      },
+      "adressesComparees": {
+        "complet": 33,
+        "rapide": 33
+      },
+      "gestesDifferents": 0,
+      "differences": 2,
+      "differencesHorsRangsInstance": 0,
+      "listeDifferences": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "complet": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "rapide": {
+            "id": 7,
+            "name": "Grace Hopper",
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "c2": {
+      "gestes": 27,
+      "etapes": 37,
+      "jouees": 37,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "cibles": {
+        "resolved": 33,
+        "missing": 0,
+        "ambiguous": 0,
+        "unstable-identity": 0,
+        "foreign-runtime": 0,
+        "autreQueSelecteur": 0
+      },
+      "journal": [],
+      "passe": true
+    }
+  }
+}

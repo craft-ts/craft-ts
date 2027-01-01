@@ -1,0 +1,61 @@
+import { CraftPrimitiveRegistryState as Old } from './old-registry';
+import { CraftPrimitiveRegistryState as New } from './new-registry';
+const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+type Inst = { base: string; o: { v: unknown; a: string; release(): void }; n: { v: unknown; a: string; release(): void } };
+const flush = () => new Promise<void>((r) => queueMicrotask(() => queueMicrotask(r)));
+const mk = (reg: any, base: string, init: unknown) => {
+  const cell: any = { v: init, a: '' };
+  const parts = base.split(' / ');
+  Object.assign(cell, (({ address, release }: any) => ({ a: address, release }))(reg.register(base, { kind: 'state', name: parts.at(-1)!, hostTags: parts.slice(0, -1), read: () => cell.v, write: (v: unknown) => { cell.v = v; } })));
+  return cell;
+};
+async function run(seed: number, mode: 'monotone' | 'any', withSnap: boolean) {
+  const r = rng(seed); const below = (n: number) => Math.floor(r() * n);
+  const o = new Old() as any, n = new New() as any;
+  const given = new Set<string>(); const live: Inst[] = []; const snaps: any[] = [];
+  let host = 3; let addrDiff = 0; let hostlessDiff = 0; let valDiff = 0; let dup = 0; let first = '';
+  const anyBases = ['state:x', 'service:S / state:x', 'component:A / state:x', 'component:Row#1 / state:x','component:Row#2 / state:x','component:Row#3 / state:x','component:App#1 / component:Row#2 / state:x','component:App#2 / component:Row#2 / state:x','component:App#7 / service:S / state:x', 'component:Row#10 / state:y'];
+  for (let i = 0; i < 120; i++) {
+    const k = below(20);
+    if (k < 8) {
+      const base = mode === 'monotone' ? (below(3) ? `component:Row#${++host} / state:x` : ['state:x', 'service:S / state:x'][below(2)])
+        : anyBases[below(anyBases.length)];
+      const init = `i${i}`; const inst = { base, o: mk(o, base, init), n: mk(n, base, init) };
+      if (given.has(inst.n.a)) dup++; given.add(inst.n.a); live.push(inst);
+      if (inst.o.a !== inst.n.a) { addrDiff++; if (!/#\d/.test(base)) hostlessDiff++; }
+    } else if (k < 15) { if (live.length) { const [x] = live.splice(below(live.length), 1); x.o.release(); x.n.release(); if (!below(4)) { x.o.release(); x.n.release(); } } }
+    else if (k < 16 && live.length) { const x = live[below(live.length)]; x.o.v = x.n.v = `w${i}`; }
+    else if (withSnap && k === 16) snaps.push([o.capture(), n.capture()]);
+    else if (withSnap && k === 17 && snaps.length) { const [a, b] = snaps[below(snaps.length)]; o.restore(a); n.restore(b); }
+    else if (withSnap && k === 18 && snaps.length) { const [a, b] = snaps[below(snaps.length)]; o.prime(a); n.prime(b); if (below(2)) await flush(); }
+    else if (withSnap && k === 19) { o.clearReplaySnapshots(); n.clearReplaySnapshots(); }
+    for (const x of live) if (x.o.v !== x.n.v) { valDiff++; first ||= `seed ${seed} step ${i} old ${x.o.a}=${x.o.v} new ${x.n.a}=${x.n.v}`; x.n.v = x.o.v; }
+  }
+  await flush();
+  return { addrDiff, hostlessDiff, valDiff, dup, first, occ: n.occurrences.size, liveBases: new Set(live.map((x) => x.base)).size, retired: n.retired.size, occOld: o.occurrences.size };
+}
+it('differential', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  for (const mode of ['monotone', 'any'] as const) for (const snap of [false, true]) {
+    const t: any = { addrDiff: 0, hostlessDiff: 0, valDiff: 0, dup: 0, over: 0, seqAddr: 0, maxRetired: 0 }; const firsts: string[] = [];
+    for (let s = 1; s <= 3000; s++) { const x = await run(s, mode, snap); for (const k of ['addrDiff', 'hostlessDiff', 'valDiff', 'dup'] as const) t[k] += x[k]; if (x.addrDiff) t.seqAddr++; if (x.occ > x.liveBases) t.over++; t.maxRetired = Math.max(t.maxRetired, x.retired); if (x.first) firsts.push(x.first); }
+    console.log(mode, 'snap', snap, JSON.stringify(t), firsts.slice(0, 4));
+  }
+}, 600000);
+it('growth', () => {
+  for (const C of [Old, New]) { const g = new C() as any; const out: number[] = []; for (let c = 0; c < 20; c++) { const l = []; for (let h = 1; h <= 500; h++) l.push(mk(g, `component:Row#${c * 500 + h} / state:q`, 0)); l.forEach((x) => x.release()); if (c % 5 === 4) out.push(g.occurrences.size, g.retired?.size ?? -1); } console.log('growth', out.join(' ')); }
+});
+it('accordion replayed on a fresh page', () => {
+  for (const C of [Old, New]) {
+    const g = new C() as any; const b = (h: number) => `component:Row#${h} / state:note`;
+    mk(g, b(3), 'c').release(); // open then close row 3
+    const r1 = mk(g, b(1), 'one'), r2 = mk(g, b(2), 'two');
+    const snap = g.capture();
+    const f = new C() as any; const f1 = mk(f, b(1), ''), f2 = mk(f, b(2), ''); f.restore(snap);
+    const h = new C() as any; h.restore(snap); const h1 = mk(h, b(1), ''), h2 = mk(h, b(2), '');
+    console.log('accordion', C === Old ? 'old' : 'new', r1.a, r2.a, '| restore:', [f1.v, f2.v], 'restore first:', [h1.v, h2.v]);
+    const d = new C() as any; mk(d, b(3), 'c').release(); mk(d, b(1), 'first'); mk(d, b(1), 'second'); const s2 = d.capture();
+    const e = new C() as any; const e1 = mk(e, b(1), ''), e2 = mk(e, b(1), ''); e.restore(s2);
+    console.log('  same name twice in a row', Object.keys(s2), [e1.v, e2.v]);
+  }
+});

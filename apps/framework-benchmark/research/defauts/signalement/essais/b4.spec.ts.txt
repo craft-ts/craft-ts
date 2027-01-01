@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+// Relecture d'une condition qui lit une query sous pendingNode, et matchNode
+// dont la valeur change sans changer de cas.
+import { craftSignal, craftEffect, query } from '@craft-ts/core';
+import { it, vi } from 'vitest';
+import { craftComponent, div, ifNode, matchNode, pendingNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+const delay = () => new Promise<void>((r) => setTimeout(r, 5));
+it('condition qui dépend de la valeur rechargée', async () => {
+  for (const env of ['test', 'production']) {
+    vi.stubEnv('NODE_ENV', env);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const name = craftSignal('Ada'); const step = craftSignal(1); let loads = 0; let conditions = 0; let failure = '';
+    const Writer: any = (craftComponent as any)('VWriter' + env, function* (): any { yield* craftEffect('vw' + env, () => { name.set('Grace'); }); return span('liste'); });
+    const Page: any = (craftComponent as any)('VPage' + env, function* (): any {
+      const users: any = yield* (query as any)('users', { params: () => name(), loader: async ({ params }: any) => { loads++; await delay(); return [{ id: '1', name: params }]; } });
+      return div([
+        (div as any)([(ifNode as any)('has', function* (): any { conditions++; return step() > 1 && (yield* users.settledValue())[0].name === 'Ada'; }, () => Writer({}), () => span('rien'))]).pipe((pendingNode as any)()),
+        span(function* (): any { return ' | ' + (yield* users.status()); }),
+      ]);
+    });
+    const view: any = await (renderCraftComponent as any)(Page);
+    const t = () => JSON.stringify(view.nativeElement.textContent);
+    await delay(); await delay(); await view.flush?.();
+    const avant = t(); const c0 = conditions;
+    try { step.set(2); } catch (e) { failure = String((e as Error).message).slice(0, 120); }
+    const juste = t(); const c1 = conditions;
+    await delay(); await delay(); await delay(); await view.flush?.();
+    const msgs = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]')).length;
+    console.log(`@@ query-valeur | NODE_ENV=${env} | avant ${avant} | juste après step=2 ${juste} | une fois rechargée ${t()} | chargements=${loads} conditions: montage=${c0}, après step=2 → ${c1}, après rechargement → ${conditions}; messages=${msgs} erreurs console=${errors.mock.calls.length} levée=${JSON.stringify(failure)}`);
+    warn.mockRestore(); errors.mockRestore(); view.destroy();
+  }
+  vi.unstubAllEnvs();
+}, 60000);
+

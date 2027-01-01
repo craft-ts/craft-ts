@@ -1,0 +1,8 @@
+import { build } from 'vite';
+const ici = '/home/user/craft-ts/tmp/enregistrement/relecture';
+for (const mode of ['complet', 'rapide']) {
+  const lib = (p) => `${ici}/racines/mini-${mode}/libs/${p}`;
+  await build({ configFile: false, root: `${ici}/mini`, logLevel: 'error',
+    resolve: { alias: { '@craft-ts/core/testing': lib('core/src/testing.ts'), '@craft-ts/core/devtools': lib('core/src/devtools.ts'), '@craft-ts/core/internal': lib('core/src/internal.ts'), '@craft-ts/core': lib('core/src/index.ts'), '@craft-ts/component': lib('component/src/index.ts'), '@craft-ts/style': lib('style/src/index.ts') } },
+    build: { outDir: `${ici}/dist/mini-${mode}`, emptyOutDir: false, minify: false } });
+}

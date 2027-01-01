@@ -1,0 +1,44 @@
+// @ts-nocheck
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+const VA = process.env.VA ?? 'main', VB = process.env.VB, TA = process.env.TA === '1', TB = process.env.TB === '1', ECR = process.env.ECR === '1', VUES = process.env.VUES !== '0', EXC = process.env.EXC !== '0', LOTS = process.env.LOTS !== '0', NB = +(process.env.NB ?? 20000), CAT = (process.env.CAT ?? 'lus,runs').split(',');
+const charge = async (v) => { const b = '/tmp/claude-0/s/797446161097/scratchpad/wt-registre/tmp/etat-prod/v/' + v + '/libs/core/src/lib/'; const p = [];
+  for (const f of ['host/craft-compat', 'host/craft-signal', 'state', 'craft-method', 'craft-computed', 'craft-use']) p.push(await import(/* @vite-ignore */ b + f + '.ts'));
+  return Object.assign({}, ...p.map((m) => ({ ...m })), { rawC: p[1].craftComputed, craftComputed: p[4].craftComputed, CraftInjector: p[0].CraftInjector, untracked: p[0].untracked }); };
+const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => typeof v === 'number' && v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair ' + v }] } } };
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e.message ?? e).slice(0, 50); } };
+const tour = async () => { for (let k = 0; k < 3; k++) await Promise.resolve(); };
+async function joue(L, P, tard) {
+  const ordre = [], runs = P.effets.map(() => []), lus = []; const i = L.CraftInjector.create({ providers: [] });
+  const ins = function* ({ set, state, update }) { yield* L.craftMethod('mets', (v) => set(v)); yield* L.craftMethod('plus', (v) => update((x) => (typeof x === 'number' ? x + v : v))); yield* L.craftComputed('dbl', function* () { return (yield* state()) * 2; }); };
+  let src; const E = [];
+  L.runInCraftContext(i, () => {
+    src = L.craftSignal(0); P.etats.forEach((t, k) => E.push(L.craftUse(L.state('e' + k, t === 'derive' ? src.asReadonly() : t === 'suit' && k ? E[k - 1] : t === 'schema' ? { $self: 0, schema: pair } : t === 'schemaD' ? { $self: src.asReadonly(), schema: pair } : 0, ins))));
+  });
+  if (tard) await tour();
+  L.runInCraftContext(i, () => {
+    const lit = ([k, m]) => lu(() => { const e = E[k]; if (!e) return; const u = L.craftUse; return m === 'n' ? u(e()) : m === 'dbl' ? u(e.dbl()) : m === 'exc' ? u(e.exceptions()).list.length : m === 'has' ? u(e.hasException()) : u(e.hasSchema()); });
+    const ecrit = ([k, v]) => lu(() => { if (k === 'src') src.set(+v); else if (String(v).startsWith('+')) L.craftUse(E[k]?.plus(+String(v).slice(1))); else L.craftUse(E[k]?.mets(v)); });
+    const vues = {}; const eff = [];
+    P.effets.forEach((e, id) => { let nb = 0; const f = () => L.effect(() => { const v = []; for (const x of e.lit) { v.push(lit(x)); if (e.cond && !v[0]) break; } ordre.push(id); runs[id].push(v.join('/')); if (e.ecrit && nb++ < 4) e.ecrit.forEach(ecrit); }); eff.push(lu(() => e.vue ? L.ɵrunInReserve((vues[id] = L.ɵcreateReserve()), f) : f())); });
+    const op = (q) => { if (q[0] === 'ecrit') ecrit(q[1]); else if (q[0] === 'lit') lus.push(lit(q[1])); else if (q[0] === 'lot') lu(() => L.craftBatch(() => q[1].forEach(op))); else if (q[0] === 'garde') vues[q[1]] && lu(() => L.ɵholdReserve(vues[q[1]])); else if (q[0] === 'reveil') vues[q[1]] && lu(() => L.ɵwakeReserves([vues[q[1]]])); else if (q[0] === 'stop') eff[q[1]]?.destroy?.(); };
+    for (const q of P.ops) { ordre.push('|'); op(q); }
+    ordre.push('fin'); E.forEach((_, k) => (EXC ? ['n', 'dbl', 'exc', 'has'] : ['n', 'dbl']).forEach((m) => lus.push(lit([k, m]))));
+  }); i.destroy(); return { lus, runs, ordre: ordre.join(' ') };
+}
+function tire(g) { const r = rng(g), n = (k) => Math.floor(r() * k); const nE = 1 + n(2); const types = EXC ? ['ecrit', 'schema', 'schema', 'derive', 'suit', 'schemaD'] : ['ecrit', 'ecrit', 'derive', 'suit'];
+  const etats = Array.from({ length: nE }, () => types[n(types.length)]); const mem = EXC ? ['n', 'dbl', 'exc', 'has'] : ['n', 'dbl']; const l = () => [n(nE), mem[n(mem.length)]]; const e = () => [n(5) === 0 ? 'src' : n(nE), process.env.UPD === '1' && n(3) === 0 ? ['+1', '+2', '+-1', '+-2'][n(4)] : n(4)];
+  const effets = Array.from({ length: 1 + n(4) }, () => ({ lit: Array.from({ length: 1 + n(3) }, l), cond: n(4) === 0, vue: VUES && n(4) === 0, ecrit: ECR && n(3) === 0 ? Array.from({ length: 1 + n(2) }, e) : null }));
+  const simple = () => (n(3) ? ['ecrit', e()] : ['lit', l()]); const op = () => { const a = n(10); return a < 5 ? simple() : a < 7 ? (LOTS ? ['lot', Array.from({ length: 1 + n(4) }, simple)] : simple()) : a === 7 && VUES ? ['garde', n(effets.length)] : a === 8 && VUES ? ['reveil', n(effets.length)] : a === 9 && n(3) === 0 ? ['stop', n(effets.length)] : simple(); };
+  return { etats, effets, ops: Array.from({ length: 10 }, op) }; }
+it('df', async () => { const A = await charge(VA), B = await charge(VB); const out = { n: 0, ordre: 0, ex: [] };
+  const diff = async (P, cats = CAT) => { const a = await joue(A, P, TA), b = await joue(B, P, TB); return cats.some((c) => JSON.stringify(a[c]) !== JSON.stringify(b[c])); };
+  const reduit = async (P) => { let chg = true; const essaie = async (Q) => { if (await diff(Q)) { P = Q; chg = true; } };
+    while (chg) { chg = false;
+      for (let k = P.ops.length - 1; k >= 0; k--) await essaie({ ...P, ops: P.ops.filter((_, j) => j !== k) });
+      for (let k = P.effets.length - 1; k >= 0; k--) { const e = P.effets[k]; if (e.lit.length || e.ecrit) await essaie({ ...P, effets: P.effets.map((x, j) => (j === k ? { ...x, lit: [], ecrit: null, vue: false, cond: false } : x)) }); if (P.effets[k].ecrit) await essaie({ ...P, effets: P.effets.map((x, j) => (j === k ? { ...x, ecrit: null } : x)) }); if (P.effets[k].vue) await essaie({ ...P, effets: P.effets.map((x, j) => (j === k ? { ...x, vue: false } : x)) }); } }
+    return P; };
+  const vus = new Set();
+  for (let g = 1; g <= NB; g++) { const P = tire(g * 7919 + 300007); if (await diff(P)) { out.n++; if (out.ex.length < 12) { const Q = await reduit(P); const s = JSON.stringify(Q); if (!vus.has(s)) { vus.add(s); out.ex.push([s, await joue(A, Q, TA), await joue(B, Q, TB)]); } } } else if (await diff(P, ['ordre'])) out.ordre++; }
+  out.ex.sort((x, y) => x[0].length - y[0].length); writeFileSync(process.env.SORTIE, JSON.stringify(out)); }, 900000);

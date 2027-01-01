@@ -1,0 +1,231 @@
+diff --git a/libs/core/src/lib/craft-primitive-registry.spec.ts b/libs/core/src/lib/craft-primitive-registry.spec.ts
+index 8a69bc35..f91487b5 100644
+--- a/libs/core/src/lib/craft-primitive-registry.spec.ts
++++ b/libs/core/src/lib/craft-primitive-registry.spec.ts
+@@ -739,3 +739,155 @@ describe('registering next to live primitives', () => {
+     expect(register(users(1)).read()).toBe('recorded');
+   });
+ });
++
++describe('forgetting the bases of destroyed hosts', () => {
++  afterEach(() => vi.restoreAllMocks());
++
++  const users = (host: number) => `component:Users#${host} / state:users`;
++
++  function setup() {
++    const { injector } = setupCraftServiceTest();
++    const registry = injector.run(() => craftUse(CraftPrimitiveRegistry()));
++    const register = (base: string) =>
++      registry.register(base, {
++        kind: 'state',
++        name: 'users',
++        hostTags: base.split(' / ').slice(0, -1),
++        read: () => undefined,
++        write: () => undefined,
++      });
++    return { injector, register };
++  }
++
++  /** The keys naming `name` that the maps written during `work` still hold. */
++  function keptKeys(name: string, work: () => void): number {
++    const set = vi.spyOn(Map.prototype, 'set');
++    work();
++    const writes = set.mock.calls.map(([key], index) => ({
++      key: String(key),
++      map: set.mock.contexts[index],
++    }));
++    set.mockRestore();
++    const kept = new Map<unknown, Set<string>>();
++    for (const { key, map } of writes) {
++      if (!key.includes(name) || !(map instanceof Map) || !map.has(key)) {
++        continue;
++      }
++      kept.set(map, (kept.get(map) ?? new Set()).add(key));
++    }
++    return [...kept.values()].reduce((total, keys) => total + keys.size, 0);
++  }
++
++  it('keeps no more after 200 instances than after one', () => {
++    const after = (instances: number) => {
++      const { register } = setup();
++      return keptKeys('state:users', () => {
++        for (let host = 1; host <= instances; host++) {
++          register(users(host)).release();
++        }
++      });
++    };
++    // The spy sees the registry work: a zero here would prove nothing.
++    const { register } = setup();
++    expect(keptKeys('state:users', () => register(users(1)))).toBeGreaterThan(
++      0,
++    );
++
++    expect(after(200)).toBe(after(1));
++  });
++
++  it('keeps no more after 200 real hosts than after one', () => {
++    const { Row } = craftService(
++      { name: 'Row', providedIn: 'function' },
++      function* () {
++        yield* state('users', 'a');
++      },
++    );
++    const after = (hosts: number) => {
++      const { injector } = setup();
++      return keptKeys('state:users', () => {
++        for (let index = 0; index < hosts; index++) {
++          const host = injector.run(() =>
++            ɵcreateHostTaggedInjector(injector, 'component:Page', [], {
++              instanced: true,
++            }),
++          );
++          host.run(() => craftUse(Row()));
++          host.destroy();
++        }
++      });
++    };
++
++    expect(after(200)).toBe(after(1));
++  });
++
++  it('numbers as before: on after a release, from 1 for a new host', () => {
++    const { register } = setup();
++    const theme = 'service:Settings / state:theme';
++    const visit = (base: string) => {
++      const { address, release } = register(base);
++      release();
++      return address;
++    };
++
++    expect(
++      [
++        theme,
++        theme,
++        users(1),
++        users(1),
++        users(2),
++        theme,
++        users(9),
++        users(10),
++      ].map(visit),
++    ).toEqual([
++      `${theme}#1`,
++      `${theme}#2`,
++      `${users(1)}#1`,
++      `${users(1)}#2`,
++      `${users(2)}#1`,
++      `${theme}#3`,
++      `${users(9)}#1`,
++      `${users(10)}#1`,
++    ]);
++  });
++
++  it('never hands out an address twice, whatever is released', () => {
++    // A numbered host, a host that has no number, no host, and hosts nested
++    // under one another: each base comes back at random, dead or alive.
++    const bases = [
++      'state:users',
++      'service:Settings / state:users',
++      ...[1, 2, 3, 9, 10, 11].map(users),
++      ...[1, 2, 3, 4].map(
++        (row) =>
++          `component:App#${1 + (row % 2)} / component:Row#${row} / service:Counter / state:users`,
++      ),
++    ];
++    for (let seed = 1; seed <= 200; seed++) {
++      let current = seed;
++      const below = (limit: number) => {
++        current = (Math.imul(current, 1664525) + 1013904223) >>> 0;
++        return Math.floor((current / 2 ** 32) * limit);
++      };
++      const { register } = setup();
++      const live: Array<() => void> = [];
++      const given = new Set<string>();
++      for (let step = 1; step <= 200; step++) {
++        // Mostly growing first, then mostly emptying.
++        if (live.length > 0 && below(5) < (step > 100 ? 3 : 2)) {
++          live.splice(below(live.length), 1).forEach((release) => release());
++          continue;
++        }
++        const { address, release } = register(bases[below(bases.length)]);
++        expect(
++          given.has(address),
++          `seed ${seed}, step ${step}: ${address} was already given`,
++        ).toBe(false);
++        given.add(address);
++        live.push(release);
++      }
++    }
++  });
++});
+diff --git a/libs/core/src/lib/craft-primitive-registry.ts b/libs/core/src/lib/craft-primitive-registry.ts
+index 3ef0b566..7fb7759e 100644
+--- a/libs/core/src/lib/craft-primitive-registry.ts
++++ b/libs/core/src/lib/craft-primitive-registry.ts
+@@ -173,7 +173,13 @@ export type CraftPrimitiveRestoreMetadata = Readonly<
+ class CraftPrimitiveRegistryState {
+   private readonly entries = new Map<string, CraftPrimitiveEntry>();
+   private readonly changeListeners = new Set<(address: string) => void>();
++  /** The last number given under each base, until its instance is released. */
+   private readonly occurrences = new Map<string, number>();
++  /** What the bases forgotten since had reached, by declaration. */
++  private readonly retired = new Map<
++    string,
++    Readonly<{ host: number; occurrence: number }>
++  >();
+   private readonly primedValues = new Map<string, unknown>();
+   /** Every address the server rendered, by declaration, while they matter. */
+   private readonly primedInstances = new Map<string, Set<string>>();
+@@ -215,6 +221,11 @@ class CraftPrimitiveRegistryState {
+    * after the instance holding it is destroyed. A snapshot captured against
+    * `…#2` can therefore never be restored into a different primitive that
+    * happened to take the freed slot — it simply finds nothing.
++   *
++   * A base names its host instance, so most bases never come back: the counter
++   * of a released one is dropped, and its declaration keeps the highest host
++   * and number dropped. A base of a later host was never seen and starts at 1;
++   * any other one goes on above that number.
+    */
+   register(
+     base: string,
+@@ -223,7 +234,12 @@ class CraftPrimitiveRegistryState {
+     readonly address: string;
+     readonly release: () => void;
+   } {
+-    const occurrence = (this.occurrences.get(base) ?? 0) + 1;
++    const declaration = ɵnormalizePrimitiveAddress(base);
++    const host = lastHostOrdinal(base);
++    const retired = this.retired.get(declaration);
++    const occurrence =
++      (this.occurrences.get(base) ??
++        (retired && host <= retired.host ? retired.occurrence : 0)) + 1;
+     this.occurrences.set(base, occurrence);
+     const address = `${base}#${occurrence}`;
+     const registered: CraftPrimitiveEntry = {
+@@ -274,6 +290,14 @@ class CraftPrimitiveRegistryState {
+       release: () => {
+         if (this.entries.get(address) === registered) {
+           this.entries.delete(address);
++          if (this.occurrences.get(base) === occurrence) {
++            this.occurrences.delete(base);
++            const known = this.retired.get(declaration);
++            this.retired.set(declaration, {
++              host: Math.max(host, known?.host ?? 0),
++              occurrence: Math.max(occurrence, known?.occurrence ?? 0),
++            });
++          }
+           // A recorded value belongs to this primitive instance's lifetime.
+           // Keeping it after teardown would match the same ordinal-free
+           // address when a route recreates its component and resurrect stale
+@@ -536,6 +560,11 @@ class CraftPrimitiveRegistryState {
+   }
+ }
+ 
++/** The ordinal of the innermost numbered host of a base, 0 without one. */
++function lastHostOrdinal(base: string): number {
++  return Number(/.*#(\d+)/.exec(base)?.[1] ?? 0);
++}
++
+ /**
+  * The identity of a primitive across two lifetimes: its host chain and name,
+  * without the creation ordinals. It names a declaration, not an instance.

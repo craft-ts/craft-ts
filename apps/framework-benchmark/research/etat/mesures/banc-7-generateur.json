@@ -1,0 +1,279 @@
+{
+  "n": 1000,
+  "passes": 0,
+  "tours": 9,
+  "variantes": ["7-generateur"],
+  "navigateur": "159.0.8154.112",
+  "comptes": {
+    "7-generateur": {
+      "absents": ["composants"],
+      "parCas": {
+        "nu": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 5.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 1.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 2.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 0.002,
+              "injecteurs_etiquetes": 0.002,
+              "onDestroy_destroyRef": 3.004,
+              "onDestroy_injecteur": 0.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "generateurs_pilotes": 1,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 7449,
+            "apresUsage": 7504,
+            "apresDestruction": 254
+          }
+        },
+        "insertion": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 5.002,
+              "new Map": 7.012,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 3.002,
+              "Object.defineProperties": 10,
+              "Object.assign": 3.002,
+              "etats": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "injecteurs": 2.002,
+              "injecteurs_etiquetes": 1.002,
+              "onDestroy_destroyRef": 5.004,
+              "onDestroy_injecteur": 1.002,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 1,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 5
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "composants": "absent"
+            },
+            "rappeler": {
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 9211,
+            "apresUsage": 9270,
+            "apresDestruction": 286
+          }
+        },
+        "methode": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 5.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11385,
+            "apresUsage": 11517,
+            "apresDestruction": 410
+          }
+        },
+        "deux": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 7.003,
+              "new Map": 11.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 17.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 7.003,
+              "etats": 1,
+              "methodes": 2,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 2,
+              "injecteurs": 4.003,
+              "injecteurs_etiquetes": 3.003,
+              "onDestroy_destroyRef": 11.006,
+              "onDestroy_injecteur": 3.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 3,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 7
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 4,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 13460,
+            "apresUsage": 13593,
+            "apresDestruction": 419
+          }
+        },
+        "derive": {
+          "comptes": {
+            "creer": {
+              "new Proxy": 6.003,
+              "new Map": 9.014,
+              "new Set": 1.002,
+              "new WeakMap": 0.001,
+              "Object.defineProperty": 10.003,
+              "Object.defineProperties": 10,
+              "Object.assign": 5.003,
+              "etats": 1,
+              "methodes": 1,
+              "entrees_registre": 1,
+              "normalisations_adresse": 3,
+              "methodes_rejeu": 1,
+              "injecteurs": 3.003,
+              "injecteurs_etiquetes": 2.003,
+              "onDestroy_destroyRef": 8.006,
+              "onDestroy_injecteur": 2.003,
+              "effets_crees": 1,
+              "lecteurs_instantane": 1,
+              "recherches_enveloppe": 2,
+              "generateurs_pilotes": 2,
+              "composants": "absent",
+              "facades": 6
+            },
+            "lire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "relire": {
+              "generateurs_pilotes": 1,
+              "composants": "absent"
+            },
+            "appeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "rappeler": {
+              "generateurs_pilotes": 2,
+              "composants": "absent"
+            },
+            "detruire": {
+              "normalisations_adresse": 1,
+              "effets_arretes": 1,
+              "composants": "absent"
+            }
+          },
+          "octetsParEtat": {
+            "vivants": 11684,
+            "apresUsage": 11827,
+            "apresDestruction": 441
+          }
+        }
+      }
+    }
+  },
+  "chargeMachine": {
+    "debut": [2.91, 3.92, 4],
+    "fin": [2.91, 3.92, 4]
+  }
+}

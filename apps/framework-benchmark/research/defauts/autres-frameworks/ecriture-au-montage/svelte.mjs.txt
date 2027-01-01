@@ -1,0 +1,31 @@
+import { app, tick, out, journal } from './dom.mjs';
+const { mount, flushSync, VERSION } = await import('svelte');
+const { s, cfg } = await import('./svelte-build/state.svelte.js');
+const nom = 'Svelte ' + VERSION;
+const [cas, a, b] = process.argv.slice(2);
+const settle = async () => { try { flushSync(); } catch (e) { throw e; } await tick(); flushSync(); await tick(); };
+async function fermer(mode, premier) {
+  const Root = (await import('./svelte-build/Root.svelte.mjs')).default;
+  cfg.mode = mode; s.x = premier ? 2 : 1;
+  const j = journal(); const el = app(); let err = '';
+  try { mount(Root, { target: el }); await settle(); if (!premier) { s.x = 2; await settle(); } } catch (e) { err = ' ERREUR ' + String(e.message).replace(/\s+/g, ' ').slice(0, 170); }
+  j.rendre();
+  out(nom, `écriture dans ${mode}, ${premier ? 'premier montage' : 'ouverture plus tard'}`, el.textContent.trim(), `conditions=${cfg.conditions} montages=${cfg.montages}${err}${j.log.length ? ' | ' + j.log[0].replace(/\s+/g, ' ') : ''}`);
+}
+async function texte(mode) {
+  const Root = (await import('./svelte-build/RootT.svelte.mjs')).default;
+  cfg.mode = mode; cfg.valeur = 20; const el = app(); let err = '';
+  try { mount(Root, { target: el }); await settle(); s.x = 2; await settle(); } catch (e) { err = ' ERREUR ' + String(e.message).replace(/\s+/g, ' ').slice(0, 150); }
+  out(nom, `texte du bloc, écriture dans ${mode}`, el.textContent.trim(), err);
+}
+async function boucle() {
+  const Root = (await import('./svelte-build/RootL.svelte.mjs')).default;
+  const j = journal(); const el = app(); let err = '';
+  try { mount(Root, { target: el }); for (let i = 0; i < 400 && cfg.montages <= 300; i++) await settle(); } catch (e) { err = String(e.message).replace(/\s+/g, ' ').slice(0, 200); }
+  j.rendre();
+  out(nom, 'deux branches qui se rouvrent ($effect)', el.textContent.trim(), `montages=${cfg.montages}${cfg.montages > 300 ? ' (arrêté par ma borne de 300)' : ''} ${err ? 'ERREUR ' + err : ''} | ${j.log[0]?.replace(/\s+/g, ' ') ?? 'aucun avertissement'}`);
+}
+if (cas === 'fermer') await fermer(a, b === 'premier');
+if (cas === 'texte') await texte(a);
+if (cas === 'boucle') await boucle();
+process.exit(0);

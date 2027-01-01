@@ -1,0 +1,33 @@
+// Construction navigateur : celle de la démo, avec `reveil.ts` pour entrée.
+// La racine reste celle de la démo (`craftStyle` y cherche les feuilles).
+// Copié par `preparer.mjs` sous `tmp/chargement/dormante-travail/`.
+import * as path from 'node:path';
+import { mergeConfig } from 'vite';
+import base from '../../../apps/demo/vite.config';
+
+const travail = import.meta.dirname;
+const libs = path.resolve(travail, '../../../libs');
+
+export default mergeConfig(base, {
+  resolve: {
+    alias: [
+      // Aucun tsconfig ne couvre `tmp/` : sans ces alias, rien ne se résout.
+      {
+        find: /^@craft-ts\/component$/,
+        replacement: `${libs}/component/src/index.ts`,
+      },
+      { find: /^@craft-ts\/core$/, replacement: `${libs}/core/src/index.ts` },
+    ],
+  },
+  cacheDir: `${travail}/cache-client`,
+  build: {
+    outDir: `${travail}/client`,
+    emptyOutDir: true,
+    manifest: true,
+    rollupOptions: {
+      input: `${travail}/reveil.ts`,
+      // Sans cela, l'export `reveiller` disparaît.
+      preserveEntrySignatures: 'strict',
+    },
+  },
+});

@@ -1,0 +1,1787 @@
+{
+  "determinisme complet 1": {
+    "ev": {
+      "complet": 77,
+      "rapide": 77
+    },
+    "dom": 39,
+    "gestesDiff": 0,
+    "diff": 0,
+    "horsRangs": 0,
+    "ex": []
+  },
+  "determinisme complet corr": {
+    "ev": {
+      "complet": 203,
+      "rapide": 203
+    },
+    "dom": 39,
+    "gestesDiff": 0,
+    "diff": 0,
+    "horsRangs": 0,
+    "ex": []
+  },
+  "determinisme rapide 1": {
+    "ev": {
+      "complet": 77,
+      "rapide": 77
+    },
+    "dom": 39,
+    "gestesDiff": 0,
+    "diff": 0,
+    "horsRangs": 0,
+    "ex": []
+  },
+  "determinisme rapide corr": {
+    "ev": {
+      "complet": 203,
+      "rapide": 203
+    },
+    "dom": 39,
+    "gestesDiff": 0,
+    "diff": 0,
+    "horsRangs": 0,
+    "ex": []
+  },
+  "deux gestes meme tache": {
+    "gestes": [
+      "sort+sort",
+      "star+flag",
+      "filtre+etoile",
+      "onglet+onglet",
+      "menu x3"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 24,
+        "rapide": 24
+      },
+      "dom": 11,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "11/11",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 11
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "11/11",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 11
+      }
+    },
+    "memeReleve": true
+  },
+  "gestes enchaines sans attente": {
+    "gestes": ["bloc0", "bloc1", "bloc2", "bloc3"],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 26,
+        "rapide": 26
+      },
+      "dom": 12,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "12/12",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 12
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "12/12",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 12
+      }
+    },
+    "memeReleve": true
+  },
+  "liens": {
+    "gestes": ["nav", "bell", "pied", "menu", "entree menu"],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 22,
+        "rapide": 22
+      },
+      "dom": 2,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "3/3",
+      "dom": [],
+      "sansPas": ["nav", "pied", "entree menu"],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 2
+      },
+      "journal": []
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "3/3",
+      "dom": [],
+      "sansPas": ["nav", "pied", "entree menu"],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 2
+      },
+      "journal": []
+    },
+    "memeReleve": true
+  },
+  "clavier et libelle": {
+    "gestes": ["enter champ", "enter bouton", "libelle"],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 10,
+        "rapide": 10
+      },
+      "dom": 3,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "6/6",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 3
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "6/6",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 3
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 1": {
+    "gestes": [
+      "click button.btn btn--ghost Pin#220",
+      "click button.chip Active19#40",
+      "select:2 select.control ParisBerlinLisbonRem#263",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "click button.btn btn--primary Save#273",
+      "dbl button.bell ♪7#7",
+      "dbl button.tab Notes#113",
+      "click button.bell ♪#7",
+      "click button.btn btn--ghost Density#48",
+      "click button.chip is-active Active19#44",
+      "click button.tab Files#112",
+      "click button.btn btn--ghost Density#48",
+      "click button.bell ♪#7",
+      "clavier:Space button.icon-btn View#57",
+      "click button.btn btn--primary Save#174",
+      "clavier:Space button.icon-btn Star#73",
+      "fill:Zoe input.control #172",
+      "click button.chip Pending12#45",
+      "click button.chip Active19#44",
+      "click button.bell ♪#7",
+      "click button.tab Notes#113",
+      "click button.icon-btn is-active Star#73",
+      "click button.sort-header__btn Role#50",
+      "click button.sort-header__btn Role▲#50",
+      "fill:a b input.control #116",
+      "clavier:Space button.sort-header__btn Score#52",
+      "click button.chip All40#43",
+      "click button.tab Files#175",
+      "taper:x79 input.search__input #6",
+      "clavier:Space button.chip Pending12#46",
+      "clavier:Space button.tab Notes#93",
+      "click button.tab is-active Notes#93",
+      "click button.tab Files#92",
+      "fill: input.search__input #6",
+      "click button.user-menu__toggle GHGrace Hopper#8"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 107,
+        "rapide": 107
+      },
+      "dom": 44,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "66/66",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 44
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "66/66",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 44
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 2": {
+    "gestes": [
+      "fill:Zoe input.control #319",
+      "click button.btn btn--secondary Like#225",
+      "click input.control control--check #329",
+      "dbl button.sort-header__btn Role#46",
+      "fill: textarea.control control--area #331",
+      "taper:x78 input.control #318",
+      "click button.chip Active19#40",
+      "taper:x59 input.control #264",
+      "fill:Zoe textarea.control control--area #258",
+      "select:1 select.control ParisBerlinLisbonRem#263",
+      "click button.tab Files#108",
+      "click input.control control--check #167",
+      "click button.tab is-active Files#108",
+      "click button.btn btn--secondary Reset#43",
+      "dbl button.icon-btn View#101",
+      "click button.bell ♪7#7",
+      "click button.chip is-active All40#39",
+      "fill:Zoe input.search__input #6",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "dbl button.tab is-active Files#176",
+      "clavier:Space button.icon-btn View#154",
+      "click input.control control--check #235",
+      "click button.tab Board#175",
+      "dbl button.btn btn--secondary Like#251",
+      "click button.tab is-active Board#175",
+      "click button.tab Files#176",
+      "click button.sort-header__btn Role▼#51",
+      "taper:x64 input.search__input #6",
+      "click button.bell ♪#8",
+      "select:1 select.control ParisBerlinLisbonRem#232",
+      "click button.chip Pending12#46",
+      "select:0 select.control DesignEngineeringSup#146",
+      "click button.tab Notes#93",
+      "click button.chip is-active Pending12#46",
+      "click input.control control--check #106"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 126,
+        "rapide": 126
+      },
+      "dom": 57,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 57
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 57
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 3": {
+    "gestes": [
+      "click button.bell ♪7#7",
+      "fill:Zoe input.control #322",
+      "select:1 select.control ParisBerlinLisbonRem#326",
+      "dbl button.chip is-active All40#39",
+      "click button.chip is-active All40#39",
+      "clavier:Space button.chip is-active All40#39",
+      "click button.chip Suspended9#42",
+      "click button.chip is-active Suspended9#42",
+      "dbl button.bell ♪#7",
+      "clavier:Space button.chip Active19#40",
+      "fill:a b input.search__input #6",
+      "clavier:Space input.control control--check #267",
+      "click button.btn btn--secondary Like#202",
+      "click button.sort-header__btn Joined#50",
+      "dbl button.sort-header__btn Status#48",
+      "clavier:Space button.chip All40#40",
+      "click button.bell ♪#8",
+      "select:1 select.control ParisBerlinLisbonRem#327",
+      "click button.sort-header__btn Status▼#48",
+      "clavier:Space button.bell ♪#8",
+      "clavier:Space button.btn btn--primary Save#333",
+      "select:0 select.control DesignEngineeringSup#325",
+      "click button.bell ♪#8",
+      "click input. #306",
+      "click input. #264",
+      "click button.chip Pending12#42",
+      "clavier:Space button.tab is-active Board#87",
+      "taper:x12 textarea.control control--area #238",
+      "fill:a b input.search__input #6",
+      "taper:x81 input.control #236",
+      "click button.sort-header__btn Name#46",
+      "clavier:Space button.tab Notes#89",
+      "select:2 select.control DesignEngineeringSup#97",
+      "click button.bell ♪#8",
+      "click button.chip is-active Pending12#42"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 115,
+        "rapide": 115
+      },
+      "dom": 53,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "71/71",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 53
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "71/71",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 53
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 4": {
+    "gestes": [
+      "click button.icon-btn Star#102",
+      "click button.btn btn--primary Save#332",
+      "click button.btn btn--secondary Like#297",
+      "clavier:Space button.icon-btn is-active Star#102",
+      "select:0 select.control ParisBerlinLisbonRem#326",
+      "click button.chip Active19#40",
+      "click button.btn btn--ghost Density#44",
+      "click button.icon-btn Star#72",
+      "click button.icon-btn is-active Star#72",
+      "click button.chip Pending12#41",
+      "clavier:Space button.chip is-active Pending12#41",
+      "click button.tab Files#87",
+      "clavier:Space button.btn btn--ghost Density#44",
+      "fill:a b input.search__input #6",
+      "taper:x32 input.control #143",
+      "taper:x22 input.search__input #6",
+      "click button.btn btn--ghost Cancel#151",
+      "click button.btn btn--secondary Reset#44",
+      "dbl button.btn btn--primary Save#234",
+      "click button.btn btn--secondary Reset#44",
+      "clavier:Space button.chip Active19#41",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "dbl input.control control--check #172",
+      "dbl button.user-menu__toggle GHGrace Hopper#9",
+      "taper:x16 input.control #170",
+      "click input.control control--check #172",
+      "dbl button.chip is-active Active19#45",
+      "click button.sort-header__btn Name▲#50",
+      "select:0 select.control DesignEngineeringSup#167",
+      "click button.chip is-active Active19#45",
+      "taper:x68 textarea.control control--area #164",
+      "select:2 select.control DesignEngineeringSup#167",
+      "click button.btn btn--ghost Density#49",
+      "click button.sort-header__btn Joined#54",
+      "clavier:Space button.btn btn--ghost Density#49"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 129,
+        "rapide": 129
+      },
+      "dom": 58,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 58
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 58
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 5": {
+    "gestes": [
+      "select:1 select.control ParisBerlinLisbonRem#326",
+      "click button.chip is-active All40#39",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "click button.tab Notes#176",
+      "fill: textarea.control control--area #181",
+      "dbl button.btn btn--secondary Reset#47",
+      "taper:x47 textarea.control control--area #181",
+      "clavier:Space button.chip Suspended9#46",
+      "taper:x55 input.search__input #6",
+      "select:0 select.control DesignEngineeringSup#92",
+      "taper:x47 input.search__input #6",
+      "click button.chip is-active Suspended9#47",
+      "dbl button.chip is-active Suspended9#47",
+      "select:1 select.control ParisBerlinLisbonRem#94",
+      "click button.tab is-active Notes#84",
+      "click button.tab is-active Notes#84",
+      "click button.icon-btn View#55",
+      "taper:x33 input.search__input #6",
+      "dbl button.tab Files#83",
+      "dbl button.chip is-active Suspended9#47",
+      "fill:a b input.control #132",
+      "click button.chip is-active Suspended9#47",
+      "click button.sort-header__btn Score#53",
+      "select:0 select.control DesignEngineeringSup#137",
+      "dbl button.btn btn--primary Save#145",
+      "click button.icon-btn is-active View#73",
+      "click button.tab is-active Files#83",
+      "taper:x62 input.search__input #6",
+      "dbl input.control control--check #142",
+      "fill:a b input.control #132",
+      "click button.icon-btn Flag#78",
+      "click button.icon-btn Star#59",
+      "dbl input.control control--check #142",
+      "click button.icon-btn is-active Star#59",
+      "dbl button.btn btn--ghost Cancel#146"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 134,
+        "rapide": 134
+      },
+      "dom": 65,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": ["fill: textarea.control control--area #181"],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      },
+      "journal": []
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "80/80",
+      "dom": [],
+      "sansPas": ["fill: textarea.control control--area #181"],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      },
+      "journal": []
+    },
+    "memeReleve": true
+  },
+  "marche stable 6": {
+    "gestes": [
+      "click button.chip is-active All40#39",
+      "click button.sort-header__btn Joined#49",
+      "click button.btn btn--primary Save#332",
+      "fill:a b textarea.control control--area #321",
+      "click button.sort-header__btn Status#47",
+      "click button.sort-header__btn Role#46",
+      "clavier:Space button.icon-btn Flag#97",
+      "click button.tab is-active Board#170",
+      "clavier:Space button.chip is-active All40#39",
+      "click button.btn btn--ghost Pin#283",
+      "taper:x81 input.search__input #6",
+      "select:1 select.control ParisBerlinLisbonRem#327",
+      "fill:a b input.control #318",
+      "select:0 select.control DesignEngineeringSup#325",
+      "click input.control control--check #330",
+      "click button.btn btn--secondary Like#274",
+      "taper:x63 input.control #321",
+      "dbl button.user-menu__toggle GHGrace Hopper#9",
+      "click button.btn btn--ghost Pin#245",
+      "click button.icon-btn is-active Flag#98",
+      "click button.btn btn--ghost Unpin#284",
+      "clavier:Space button.tab Files#172",
+      "taper:x35 input.control #222",
+      "click button.chip Active19#41",
+      "click button.tab is-active Files#109",
+      "click button.icon-btn View#102",
+      "clavier:Space button.tab Board#108",
+      "clavier:Space button.chip All40#40",
+      "taper:x50 textarea.control control--area #332",
+      "click button.btn btn--ghost Pin#281",
+      "fill:Zoe input.search__input #6",
+      "click button.tab is-active Board#171",
+      "taper:x2 textarea.control control--area #322",
+      "clavier:Space button.tab Notes#173",
+      "taper:x53 input.control #179"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 135,
+        "rapide": 135
+      },
+      "dom": 58,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "86/86",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 58
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "86/86",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 58
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 7": {
+    "gestes": [
+      "click button.tab Notes#172",
+      "taper:x79 input.control #173",
+      "dbl button.tab is-active Notes#172",
+      "clavier:Space button.bell ♪7#7",
+      "select:1 select.control ParisBerlinLisbonRem#182",
+      "click button.icon-btn Flag#61",
+      "dbl button.chip Active19#40",
+      "click button.tab is-active Notes#109",
+      "click button.icon-btn is-active Flag#55",
+      "taper:x67 textarea.control control--area #124",
+      "fill: input.search__input #6",
+      "click button.tab is-active Notes#109",
+      "clavier:Space button.icon-btn Star#75",
+      "select:0 select.control DesignEngineeringSup#117",
+      "click button.sort-header__btn Role#46",
+      "click button.bell ♪#7",
+      "click button.btn btn--ghost Cancel#126",
+      "click button.chip is-active Active19#40",
+      "click button.sort-header__btn Status#47",
+      "taper:x38 input.control #111",
+      "fill: input.search__input #6",
+      "click button.tab Board#107",
+      "click button.tab is-active Board#107",
+      "clavier:Space button.tab is-active Board#107",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "click button.chip is-active Active19#44",
+      "click button.chip is-active Active19#44",
+      "click button.btn btn--secondary Reset#47",
+      "click button.tab is-active Board#174",
+      "click button.chip Suspended9#46",
+      "click input.control control--check #240",
+      "click button.icon-btn View#54",
+      "click button.btn btn--secondary Like#148",
+      "click input. #189",
+      "fill: input.control #239"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 112,
+        "rapide": 112
+      },
+      "dom": 47,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "70/70",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 47
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "70/70",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 47
+      }
+    },
+    "memeReleve": true
+  },
+  "marche stable 8": {
+    "gestes": [
+      "click button.btn btn--primary Save#332",
+      "clavier:Space input.control control--check #329",
+      "click button.tab Notes#172",
+      "taper:x65 input.search__input #6",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "clavier:Space button.tab Files#176",
+      "taper:x76 input.search__input #6",
+      "taper:x21 input.search__input #6",
+      "dbl button.btn btn--secondary Reset#48",
+      "click button.tab Board#175",
+      "click button.chip is-active All40#44",
+      "taper:x6 textarea.control control--area #326",
+      "clavier:Space button.sort-header__btn Score#53",
+      "dbl button.btn btn--secondary Like#251",
+      "clavier:Space input. #214",
+      "dbl button.sort-header__btn Status#52",
+      "taper:x60 textarea.control control--area #336",
+      "taper:x76 input.search__input #6",
+      "fill:a b textarea.control control--area #336",
+      "click button.tab is-active Board#175",
+      "clavier:Space button.sort-header__btn Name#50",
+      "click input. #301",
+      "fill:Zoe textarea.control control--area #336",
+      "clavier:Space button.tab is-active Board#175",
+      "clavier:Space button.btn btn--ghost Pin#273",
+      "select:0 select.control ParisBerlinLisbonRem#331",
+      "click button.chip Active19#45",
+      "click button.btn btn--secondary Like#215",
+      "taper:x71 input.search__input #6",
+      "clavier:Space button.btn btn--secondary Like#188",
+      "dbl button.tab Files#113",
+      "click button.chip is-active Active19#45",
+      "select:2 select.control DesignEngineeringSup#167",
+      "click button.bell ♪7#8",
+      "click button.btn btn--primary Save#175"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 145,
+        "rapide": 145
+      },
+      "dom": 65,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "91/91",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "91/91",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      }
+    },
+    "memeReleve": true
+  },
+  "marche libre 101": {
+    "gestes": [
+      "click button.tab is-active Board#170",
+      "click button.btn btn--ghost Pin#244",
+      "click input. #221",
+      "fill:a b input.search__input #6",
+      "click input.control control--check #330",
+      "click button.sort-header__btn Joined#50",
+      "click button.icon-btn Flag#116",
+      "taper:x52 textarea.control control--area #322",
+      "clavier:Space button.tab is-active Board#171",
+      "click button.btn btn--ghost Pin#263",
+      "click button.bell ♪7#8",
+      "click button.btn btn--secondary Like#277",
+      "click button.btn btn--primary Save#333",
+      "click input.control control--check #330",
+      "click button.chip Pending12#42",
+      "click input.control control--check #246",
+      "fill:Zoe input.control #247",
+      "click button.chip is-active Pending12#42",
+      "select:2 select.control ParisBerlinLisbonRem#243",
+      "dbl button.chip Suspended9#43",
+      "click button.sort-header__btn Score#49",
+      "click button.icon-btn is-active Flag#62",
+      "dbl button.btn btn--secondary Like#112 (I)",
+      "click button.bell ♪#8",
+      "click button.btn btn--secondary Like#142",
+      "click button.btn btn--primary Save#240",
+      "fill:Zoe input.search__input #6",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "click button.chip is-active Suspended9#47",
+      "taper:x96 input.search__input #6",
+      "click input.control control--check #241",
+      "dbl button.tab is-active Board#82",
+      "dbl button.icon-btn Flag#60",
+      "click input. #178",
+      "dbl button.user-menu__toggle GHGrace Hopper#9"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 131,
+        "rapide": 131
+      },
+      "dom": 56,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "85/85",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 4,
+      "rest": 2,
+      "cib": {
+        "resolved": 54,
+        "unstable-identity": 2
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "83 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "85/85",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 4,
+      "rest": 2,
+      "cib": {
+        "resolved": 54,
+        "unstable-identity": 2
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "83 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "memeReleve": true
+  },
+  "marche libre 102": {
+    "gestes": [
+      "click input.control control--check #329",
+      "click button.tab Notes#172",
+      "click button.sort-header__btn Role#46",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "taper:x50 input.control #179",
+      "clavier:Space button.tab Files#175",
+      "select:1 select.control DesignEngineeringSup#229",
+      "clavier:Space input.control control--check #234",
+      "clavier:Space input.control control--check #234",
+      "click button.bell ♪7#7",
+      "click button.chip is-active All40#43",
+      "clavier:Space button.btn btn--primary Save#237",
+      "dbl input.control control--check #234",
+      "dbl button.sort-header__btn Score#52",
+      "click button.tab is-active Files#175",
+      "taper:x50 textarea.control control--area #236",
+      "taper:x13 textarea.control control--area #236",
+      "click input.control control--check #234",
+      "click button.btn btn--secondary Reset#47",
+      "click button.btn btn--secondary Reset#47",
+      "select:1 select.control DesignEngineeringSup#229",
+      "click button.tab Board#174",
+      "select:0 select.control ParisBerlinLisbonRem#330",
+      "clavier:Space button.sort-header__btn Name#49",
+      "click button.tab is-active Board#174",
+      "fill:Zoe textarea.control control--area #325",
+      "click button.btn btn--secondary Like#274",
+      "select:1 select.control DesignEngineeringSup#328",
+      "fill:Zoe textarea.control control--area #335",
+      "dbl button.tab Files#175",
+      "taper:x75 textarea.control control--area #226",
+      "taper:x27 textarea.control control--area #236",
+      "dbl button.chip Active19#44",
+      "click button.btn btn--ghost Density#48",
+      "click button.btn btn--ghost Cancel#175"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 138,
+        "rapide": 138
+      },
+      "dom": 65,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": true,
+      "j": "87/87",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      }
+    },
+    "rejeuRapide": {
+      "passe": true,
+      "j": "87/87",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 0,
+      "rest": 0,
+      "cib": {
+        "resolved": 65
+      }
+    },
+    "memeReleve": true
+  },
+  "marche libre 103": {
+    "gestes": [
+      "dbl button.btn btn--secondary Like#237",
+      "select:1 select.control ParisBerlinLisbonRem#326",
+      "click button.btn btn--secondary Like#207 (I)",
+      "clavier:Space button.chip Suspended9#42",
+      "taper:x57 input.control #234",
+      "click input. #176",
+      "click button.tab is-active Board#77",
+      "click button.btn btn--primary Save#239",
+      "click button.chip is-active Suspended9#42",
+      "clavier:Space button.icon-btn Flag#67",
+      "click input.control control--check #236",
+      "dbl button.btn btn--secondary Reset#43",
+      "click button.chip is-active All40#39",
+      "dbl button.icon-btn is-active Flag#130",
+      "select:1 select.control ParisBerlinLisbonRem#326",
+      "click button.bell ♪7#7",
+      "click button.icon-btn Star#150",
+      "taper:x72 textarea.control control--area #331",
+      "dbl button.user-menu__toggle GHGrace Hopper#8",
+      "click button.btn btn--ghost Pin#238",
+      "dbl button.chip Active19#40",
+      "clavier:Space button.sort-header__btn Score#48",
+      "click input.control control--check #266",
+      "clavier:Space button.btn btn--secondary Like#213",
+      "clavier:Space button.btn btn--primary Save#269",
+      "fill:Zoe input.search__input #6",
+      "click button.tab Notes#110",
+      "taper:x36 textarea.control control--area #115",
+      "click button.chip All40#40",
+      "clavier:Space button.user-menu__toggle GHGrace Hopper#9",
+      "select:0 select.control ParisBerlinLisbonRem#187",
+      "fill:a b input.control #191",
+      "click button.chip Active19#45",
+      "click button.btn btn--ghost Density#49",
+      "dbl button.btn btn--ghost Cancel#131"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 136,
+        "rapide": 136
+      },
+      "dom": 58,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "87/87",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 2,
+      "rest": 1,
+      "cib": {
+        "resolved": 57,
+        "unstable-identity": 1
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "13 primitive-change"
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "87/87",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 2,
+      "rest": 1,
+      "cib": {
+        "resolved": 57,
+        "unstable-identity": 1
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "13 primitive-change"
+        }
+      ]
+    },
+    "memeReleve": true
+  },
+  "marche libre 104": {
+    "gestes": [
+      "click input. #254",
+      "clavier:Space button.bell ♪7#7",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "click button.btn btn--ghost Pin#278",
+      "click input. #192 (I)",
+      "click button.tab Notes#176",
+      "click input.control control--check #189",
+      "fill:Zoe input.control #177",
+      "click button.tab Files#175",
+      "click input.control control--check #234",
+      "click button.icon-btn View#126",
+      "click button.icon-btn is-active View#126",
+      "dbl button.sort-header__btn Role#50",
+      "dbl button.tab Board#174",
+      "fill:Zoe input.search__input #6",
+      "click button.bell ♪#8",
+      "click input.control control--check #334",
+      "dbl button.btn btn--secondary Like#191 (I)",
+      "dbl button.tab Files#176",
+      "click button.icon-btn Flag#147 (I)",
+      "click input.control control--check #235",
+      "click button.btn btn--secondary Reset#48",
+      "click button.chip Suspended9#47",
+      "click button.sort-header__btn Name#50",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "clavier:Space button.btn btn--ghost Density#45",
+      "click button.tab is-active Files#79",
+      "click input.control control--check #138",
+      "clavier:Space button.btn btn--ghost Density#45",
+      "clavier:Space button.bell ♪#8",
+      "clavier:Space button.icon-btn View#72",
+      "dbl button.btn btn--ghost Cancel#142",
+      "click button.user-menu__toggle GHGrace Hopper#9",
+      "dbl input.control control--check #142",
+      "select:2 select.control DesignEngineeringSup#137"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 124,
+        "rapide": 124
+      },
+      "dom": 53,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "81/81",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 8,
+      "rest": 4,
+      "cib": {
+        "resolved": 48,
+        "unstable-identity": 5
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour TaskToggle:input:taskToggle:change : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "restauration",
+          "m": "19 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "81/81",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 8,
+      "rest": 4,
+      "cib": {
+        "resolved": 48,
+        "unstable-identity": 5
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour TaskToggle:input:taskToggle:change : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "restauration",
+          "m": "19 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "memeReleve": true
+  },
+  "marche libre 105": {
+    "gestes": [
+      "fill: input.search__input #6",
+      "dbl button.bell ♪7#7",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "click button.sort-header__btn Name▲#49",
+      "clavier:Space button.icon-btn View#105",
+      "taper:x9 textarea.control control--area #325",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "dbl button.chip Suspended9#42",
+      "click button.chip Pending12#41",
+      "select:0 select.control ParisBerlinLisbonRem#242",
+      "select:2 select.control ParisBerlinLisbonRem#242",
+      "clavier:Space button.tab Files#87",
+      "taper:x25 textarea.control control--area #138",
+      "dbl input.control control--check #146",
+      "dbl button.icon-btn Download#114 (I)",
+      "dbl button.bell ♪#7",
+      "dbl button.sort-header__btn Role#46",
+      "fill:a b input.control #135",
+      "taper:x19 input.search__input #6",
+      "click button.icon-btn is-active View#51",
+      "clavier:Space button.chip Suspended9#43",
+      "fill:a b input.control #128",
+      "click button.chip is-active Suspended9#43",
+      "dbl button.icon-btn Star#64",
+      "clavier:Space button.bell ♪#8",
+      "click button.chip All40#40",
+      "click button.chip is-active All40#40",
+      "dbl button.chip Active19#41",
+      "dbl button.chip is-active Active19#41",
+      "click input.control control--check #168",
+      "click button.sort-header__btn Name#46",
+      "click button.sort-header__btn Status#48",
+      "click button.btn btn--secondary Reset#44",
+      "click button.tab Notes#173",
+      "click button.btn btn--ghost Cancel#190"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 127,
+        "rapide": 127
+      },
+      "dom": 58,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "77/77",
+      "dom": [],
+      "sansPas": ["fill: input.search__input #6"],
+      "ec": 0,
+      "err": 0,
+      "al": 4,
+      "rest": 2,
+      "cib": {
+        "resolved": 56,
+        "unstable-identity": 2
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour IconButton:button:iconPress:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic IconButton:button:iconPress:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "57 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour IconButton:button:iconPress:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "77/77",
+      "dom": [],
+      "sansPas": ["fill: input.search__input #6"],
+      "ec": 0,
+      "err": 0,
+      "al": 4,
+      "rest": 2,
+      "cib": {
+        "resolved": 56,
+        "unstable-identity": 2
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour IconButton:button:iconPress:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic IconButton:button:iconPress:click (corrélation absente)."
+        },
+        {
+          "type": "restauration",
+          "m": "57 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour IconButton:button:iconPress:click : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "memeReleve": true
+  },
+  "marche libre 106": {
+    "gestes": [
+      "dbl button.sort-header__btn Score#48",
+      "dbl button.tab is-active Board#170",
+      "taper:x64 textarea.control control--area #321",
+      "click button.user-menu__toggle GHGrace Hopper#8",
+      "clavier:Space input.control control--check #333",
+      "click input.control control--check #333",
+      "select:2 select.control DesignEngineeringSup#328",
+      "click button.chip Pending12#45",
+      "click button.btn btn--secondary Like#175",
+      "click input. #234",
+      "click input.control control--check #249",
+      "click button.chip Suspended9#46",
+      "dbl button.btn btn--primary Save#243",
+      "dbl input. #96 (I)",
+      "click button.btn btn--ghost Pin#104 (I)",
+      "clavier:Space button.bell ♪7#7",
+      "click button.chip is-active Suspended9#46",
+      "click button.icon-btn View#69",
+      "click button.btn btn--secondary Like#175",
+      "clavier:Space button.bell ♪#7",
+      "fill:Zoe textarea.control control--area #232",
+      "click button.chip is-active Suspended9#46",
+      "click button.bell ♪#7",
+      "taper:x63 input.search__input #6",
+      "click button.chip Pending12#46",
+      "dbl button.btn btn--primary Save#253",
+      "click button.tab Notes#93",
+      "taper:x37 input.search__input #6",
+      "click button.tab is-active Notes#93",
+      "click button.btn btn--primary Save#109",
+      "click button.tab is-active Notes#93",
+      "click button.chip Active19#45",
+      "click button.btn btn--ghost Density#49",
+      "clavier:Space button.btn btn--ghost Cancel#131",
+      "taper:x23 input.search__input #6"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 136,
+        "rapide": 136
+      },
+      "dom": 59,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#31 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#17 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "86/86",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 6,
+      "rest": 3,
+      "cib": {
+        "resolved": 54,
+        "unstable-identity": 5
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour TaskToggle:input:taskToggle:change : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "restauration",
+          "m": "59 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "86/86",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 6,
+      "rest": 3,
+      "cib": {
+        "resolved": 54,
+        "unstable-identity": 5
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour TaskToggle:input:taskToggle:change : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "restauration",
+          "m": "59 primitive-change"
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour native:input : action rejouée par invocation, sans ses gestionnaires."
+        }
+      ]
+    },
+    "memeReleve": true
+  },
+  "marche libre corr 201": {
+    "gestes": [
+      "taper:x47 textarea.control control--area #321",
+      "taper:x73 textarea.control control--area #331",
+      "click input.control control--check #329",
+      "click button.bell ♪7#7",
+      "dbl button.tab Notes#172",
+      "taper:x19 input.search__input #6",
+      "click button.tab Board#171",
+      "clavier:Space button.sort-header__btn Score#49",
+      "taper:x64 input.control #318",
+      "click button.btn btn--ghost Pin#296",
+      "fill:a b input.search__input #6",
+      "click button.sort-header__btn Role#47",
+      "taper:x39 input.search__input #6",
+      "click button.tab Notes#173",
+      "click button.tab Board#171",
+      "click button.chip is-active All40#40",
+      "clavier:Space button.btn btn--primary Save#333",
+      "click button.chip is-active All40#40",
+      "click button.btn btn--secondary Like#178 (I)",
+      "click button.tab Notes#173",
+      "dbl button.btn btn--primary Save#189",
+      "click button.chip Suspended9#43",
+      "clavier:Space button.btn btn--primary Save#96",
+      "clavier:Space button.tab is-active Notes#80",
+      "click button.bell ♪#8",
+      "taper:x92 input.control #92",
+      "taper:x22 textarea.control control--area #95",
+      "click button.tab is-active Notes#80",
+      "click button.btn btn--primary Save#96",
+      "taper:x87 input.search__input #6",
+      "click input.control control--check #93",
+      "click button.btn btn--secondary Reset#44",
+      "click button.icon-btn Star#79",
+      "click button.sort-header__btn Status#48",
+      "click button.sort-header__btn Role#47"
+    ],
+    "domDiff": [],
+    "c1": {
+      "ev": {
+        "complet": 339,
+        "rapide": 339
+      },
+      "dom": 64,
+      "gestesDiff": 0,
+      "diff": 2,
+      "horsRangs": 0,
+      "ex": [
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#32 / state:user#1",
+          "c": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        },
+        {
+          "path": "head.initialSnapshot.component:App#15 / service:CurrentUser#18 / state:user#1",
+          "r": "{\"id\":7,\"name\":\"Grace Hopper\",\"role\":\"admin\"}"
+        }
+      ]
+    },
+    "rejeuComplet": {
+      "passe": false,
+      "j": "178/178",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 3,
+      "rest": 1,
+      "cib": {
+        "resolved": 146,
+        "unstable-identity": 3,
+        "autreQueSelecteur": 1
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "Replay Craft hover target is unstable-identity; showing the recorded coordinates instead."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation Button:button:press:click:2c5e1375-78ef-4e20-8fff-05c60ceb9f7b)."
+        },
+        {
+          "type": "restauration",
+          "m": "191 primitive-change"
+        }
+      ]
+    },
+    "rejeuRapide": {
+      "passe": false,
+      "j": "178/178",
+      "dom": [],
+      "sansPas": [],
+      "ec": 0,
+      "err": 0,
+      "al": 3,
+      "rest": 1,
+      "cib": {
+        "resolved": 146,
+        "unstable-identity": 3,
+        "autreQueSelecteur": 1
+      },
+      "journal": [
+        {
+          "type": "alerte",
+          "m": "Replay Craft hover target is unstable-identity; showing the recorded coordinates instead."
+        },
+        {
+          "type": "alerte",
+          "m": "[Interaction non prouvée] Cible Craft unstable-identity pour Button:button:press:click : action rejouée par invocation, sans ses gestionnaires."
+        },
+        {
+          "type": "alerte",
+          "m": "[Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic Button:button:press:click (corrélation Button:button:press:click:27073e70-5d85-4f52-adce-51cd82d3acdb)."
+        },
+        {
+          "type": "restauration",
+          "m": "191 primitive-change"
+        }
+      ]
+    },
+    "memeReleve": false
+  }
+}

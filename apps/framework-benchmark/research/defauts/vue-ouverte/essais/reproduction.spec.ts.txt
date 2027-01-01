@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { craftComputed } from '../../../../libs/core/src/lib/host/craft-signal';
+import { it } from 'vitest';
+import * as C0 from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const { craftComponent, div, ifNode, forNode, span, matchNode } = C0 as any;
+const render: any = renderCraftComponent;
+const cond = (v: () => any) => function* () { return v(); };
+let n = 0;
+const comp = (f: any) => (craftComponent as any)('C' + ++n, f);
+async function go(name: string, root: () => any, ops: [string, () => void][]) {
+  const t: string[] = [];
+  let v: any;
+  try { v = await render(comp(() => root())); t.push(v.element.textContent); }
+  catch (e) { console.log('@@ ' + name + ': MOUNT ERR ' + String(e).slice(0, 160)); return; }
+  for (const [label, o] of ops) {
+    let err = '';
+    try { o(); } catch (e) { err = ' ERR ' + String(e).slice(0, 160); }
+    await 0;
+    t.push(label + ' -> ' + v.element.textContent + err);
+  }
+  v.destroy();
+  console.log('@@ ' + name + ': ' + t.join(' | '));
+}
+const W = (d: any, val: () => any, text = 'open') => comp(function* (): any {
+  yield* craftEffect('w', () => { d.set(val()); }); return span(text); });
+it('repro', async () => {
+  { const x = craftSignal(1), d = craftSignal(0), z = craftSignal(0), y = craftSignal(0); const C = W(d, z);
+    await go('1 ifNode nested (known form)', () => div([ifNode('a', cond(() => x() > 0), () => div(['A', ifNode('b', cond(() => x() > 1 && d() === 0), () => C({}), () => span('closed'))])), span(() => 'd' + d()), span(() => 'y' + y())]),
+      [['z=1', () => z.set(1)], ['x=2', () => x.set(2)], ['y=1', () => y.set(1)], ['x=3', () => x.set(3)]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1);
+    await go('2 ifNode alone', () => div([ifNode('b', cond(() => x() > 1 && d() === 0), () => C({}), () => span('closed')), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  { const d = craftSignal(0); const C = W(d, () => 1);
+    await go('3 ifNode open at first mount', () => div([ifNode('b', cond(() => d() === 0), () => C({}), () => span('closed')), span(() => 'd' + d())]), []); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => x() * 10);
+    await go('4 ifNode template reads d', () => div([ifNode('b', cond(() => x() > 1), () => div(['T' + d(), C({})])), span(() => 'd' + d())]), [['x=2', () => x.set(2)], ['x=3', () => x.set(3)]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1); const open = craftComputed(() => x() > 1 && d() === 0);
+    await go('5 ifNode through a computed', () => div([ifNode('b', cond(() => open()), () => C({}), () => span('closed')), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1);
+    await go('6 matchNode', () => div([matchNode.exhaustive(() => (x() > 1 && d() === 0 ? 'A' : 'B'), { A: () => C({}), B: () => span('closed') }), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  { const rows = craftSignal<number[]>([]), d = craftSignal(0); const C = W(d, () => 1);
+    await go('7 forNode source', () => div([forNode(cond(() => d() === 0 ? rows() : []), { track: (r: any) => r }, () => C({})), span(() => 'd' + d())]), [['rows=[1]', () => rows.set([1])]]); }
+  { const rows = craftSignal<number[]>([]), d = craftSignal(0); const C = W(d, () => 1);
+    await go('8 forNode row template reads d', () => div([forNode(cond(() => rows()), { track: (r: any) => r }, () => div(['T' + d(), C({})])), span(() => 'd' + d())]), [['rows=[1]', () => rows.set([1])]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1);
+    const P = comp(function* (): any { return x() > 1 && d() === 0 ? C({}) : span('closed'); });
+    await go('9 component body', () => div([P({}), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1);
+    await go('10 function child', () => div([div(() => x() > 1 && d() === 0 ? C({}) : span('closed')), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  for (const nested of [0, 1, 2]) { const x = craftSignal(1), d = craftSignal(0); let mounts = 0; const mk = (t: string) => comp(function* (): any { mounts++; yield* craftEffect('w', () => { d.update((v: number) => v + 1); }); return span(t); }); const A = mk('open'), B = mk('shut');
+    const wrap = (k: number, c: any): any => k ? ifNode('o' + k, cond(() => d() >= 0), () => div([wrap(k - 1, c)])) : c;
+    await go('11 endless, nested ' + nested, () => div([wrap(nested, ifNode('b', cond(() => x() > 1 && d() % 2 === 0), () => A({}), () => x() > 1 ? B({}) : span('closed'))), span(() => 'x' + x())]), [['x=2', () => x.set(2)], ['x=1', () => x.set(1)]]); console.log('@@ 11 mounts ' + mounts); }
+  { const d = craftSignal(0); const mk = (t: string) => comp(function* (): any { yield* craftEffect('w', () => { d.update((v: number) => v + 1); }); return span(t); }); const A = mk('open'), B = mk('shut');
+    await go('11 endless at first mount', () => div([ifNode('b', cond(() => d() % 2 === 0), () => A({}), () => B({}))]), []); }
+  { const x = craftSignal(1), d = craftSignal(0); const Leaf = W(d, () => 1); const Mid = comp(function* (): any { return div([ifNode('m', cond(() => true), () => Leaf({}))]); });
+    await go('12 written by a grandchild', () => div([ifNode('b', cond(() => x() > 1 && d() === 0), () => Mid({}), () => span('closed')), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]); }
+  { const x = craftSignal(1), d = craftSignal(0); let runs = 0; const C = W(d, () => 0);
+    await go('13 same value written', () => div([ifNode('b', cond(() => { runs++; return x() > 1 && d() === 0; }), () => C({}), () => span('closed'))]), [['x=2', () => x.set(2)]]); console.log('@@ 13 condition runs ' + runs); }
+  { const rows = craftSignal<number[]>([]), d = craftSignal(0); const C = W(d, () => 1);
+    await go('14 forNode row reads d, no other reader', () => div([forNode(cond(() => rows()), { track: (r: any) => r }, () => div(['T' + d(), C({})]))]), [['rows=[1]', () => rows.set([1])], ['rows=[1,2]', () => rows.set([1, 2])]]); }
+  { const d = craftSignal(0); const C = W(d, () => 1);
+    await go('15 forNode row reads d, first mount', () => div([forNode(cond(() => [1]), { track: (r: any) => r }, () => div(['T' + d(), C({})])), span(() => 'd' + d())]), []); }
+  { const d = craftSignal(0); const C = W(d, () => 1);
+    await go('16 forNode source, first mount', () => div([forNode(cond(() => d() === 0 ? [1] : []), { track: (r: any) => r }, () => C({})), span(() => 'd' + d())]), []); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => 1); const { pendingNode, portalNode } = C0 as any;
+    await go('17 pendingNode around ifNode', () => div([div([ifNode('b', cond(() => x() > 1 && d() === 0), () => C({}), () => span('closed'))]).pipe(pendingNode()), span(() => 'd' + d())]), [['x=2', () => x.set(2)]]);
+    const e = craftSignal(0), y = craftSignal(1); const D = W(e, () => 1);
+    await go('18 portalNode', () => div([portalNode('body', () => span(y() > 1 && e() === 0 ? [D({})] : ['closed']))]), [['y=2', () => { y.set(2); console.log('@@ 18 body ' + document.body.textContent); }]]); }
+  { const x = craftSignal(1), d = craftSignal(0); const C = W(d, () => x());
+    await go('19 template reads d, no other reader', () => div([ifNode('b', cond(() => x() > 1), () => div(['T' + d(), C({})]))]), [['x=2', () => x.set(2)], ['x=3', () => x.set(3)]]); }
+}, 60000);

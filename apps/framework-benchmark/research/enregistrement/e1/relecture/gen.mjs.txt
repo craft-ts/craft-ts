@@ -1,0 +1,22 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const E='/home/user/craft-ts/apps/framework-benchmark/research/enregistrement/e1', R='/home/user/craft-ts/tmp/enregistrement/e1/relecture';
+const rep=(s,a,b)=>{if(!s.includes(a))throw new Error('absent '+a);return s.replaceAll(a,()=>b)};
+let c=readFileSync(E+'/commun.mjs','utf8');
+c=rep(c,"dirname(fileURLToPath(import.meta.url))",JSON.stringify(E));
+c=rep(c,"'../../../production-only.mjs'",JSON.stringify(E+'/../../../production-only.mjs'));
+c=rep(c,"tmp/enregistrement/e1'","tmp/enregistrement/e1/relecture/w'");
+c=rep(c,"const pageRoot = join(tmp, 'page');","");
+c=rep(c,"{ minify = false } = {},","{ minify = false, source = 'main' } = {},");
+c=rep(c,"await mkdir(pageRoot, { recursive: true });","const pageRoot = join(tmp, 'page-' + source); await mkdir(pageRoot, { recursive: true });");
+c=rep(c,"await copyFile(join(here, 'page', `${file}.txt`), join(pageRoot, file));","await copyFile(file==='main.ts'&&source!=='main' ? R+'/pages/'+source+'.ts' : join(here, 'page', `${file}.txt`), join(pageRoot, file));");
+c=c.replace("const servers","const R="+JSON.stringify(R)+";\nconst servers");
+writeFileSync(R+'/commun.mjs',c);
+let v=readFileSync(E+'/verif.mjs','utf8').split('// -- Contrôles')[0];
+v=rep(v,"'../../../production-only.mjs'",JSON.stringify(E+'/../../../production-only.mjs'));
+v=rep(v,"const mesures = join(here, 'mesures');\n","const mesures = join(tmp, 'mesures');\nexport const porte={active:false,file:[]};\n");
+v=rep(v,"await new Promise((done) => setTimeout(done, 60));","if(porte.active) await new Promise((d)=>porte.file.push(d)); else await new Promise((done) => setTimeout(done, 60));");
+v=rep(v,"domFinalEgal:","doms: replay.etapes.map((s)=>s.kind+' '+s.name+' '+s.dom), cibles: replay.etapes.map((s)=>s.cible?.status),\n domFinalEgal:");
+// page generique : pas de .ligne exige
+v=rep(v,"document.querySelector('.ligne') &&","document.querySelector('#mount *') &&");
+v+="\nexport {browser,ouvrir,lire,enregistrer,comparerLectures,normaliser,differencesEntre,rejouer,PARCOURS,STABLE,ENTIER,clic,champ,premiere,construire,fermerServeurs,sortes};\n";
+writeFileSync(R+'/outils.mjs',v);

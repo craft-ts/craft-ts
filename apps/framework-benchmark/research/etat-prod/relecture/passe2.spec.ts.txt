@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Second passage : hydratation et include tardif ; refs nommes par include ; destruction de composes ; DestroyRef des methodes appelees dans le desordre.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import * as C from '@craft-ts/core';
+import { DestroyRef, CraftInjector, runInCraftContext, inject, effect, CraftToken, computed } from './host/craft-compat';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { insertDeepYieldable, deepYieldable } from './reactive-read';
+import { provideStorageService, SessionStorageService } from './browser-boundaries';
+import { initStateMachine, transitionStep } from './craft-state-machine';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+import { provideFnWrapper } from './fn-wrapper';
+const { state, craftMethod, craftExpose, craftService, craftSignal, withProviders, query, asyncProcess, craftStateMachine, withStateMachineHistory, withBackNavigation, source$, on$, craftEffect, craftComputed } = C;
+const u = C.craftUse; const o = {};
+const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e?.message ?? e).slice(0, 120); } };
+const neuf = (p = []) => CraftInjector.create({ providers: [provideStorageService(function* () { return yield* SessionStorageService(); }), ...p].flat() });
+const enf = (p, providers = []) => CraftInjector.create({ providers, parent: p });
+const sous = (i, f) => runInCraftContext(i, f);
+const mets = function* ({ set }) { yield* craftMethod('to', (v) => set(v)); };
+const mach = (i, options, dedans) => sous(i, () => u(craftStateMachine('m', function* () { const edit$ = yield* source$('edit$'); if (dedans) yield* dedans(); return { edit$ }; }, function* (c, t) { return { a: transitionStep(function* () { yield* initStateMachine(() => t()); yield* on$(c.edit$, () => t()); }), b: transitionStep(function* () { yield* on$(c.edit$, () => t()); }) }; }, function* () { return { a: {}, b: {} }; }, withStateMachineHistory(options, withBackNavigation()))));
+const photos = (m) => u(m.history()).map((e) => e.snapshot);
+
+// hydratation : la valeur du serveur est amorcee, l'utilisateur ecrit, PUIS une machine nomme l'etat
+const amorce = (tardif) => async () => { const r = neuf(); const l = []; const reg = sous(r, () => ɵinjectCraftPrimitiveRegistry());
+  reg.prime({ 'state:filtre / state:filtre#1': 'serveur' }); const f = sous(r, () => u(state('filtre', 'init', mets))); l.push(u(f())); u(f.to('client')); l.push(u(f()));
+  if (tardif) await new Promise((x) => setTimeout(x, 5)); const m = mach(r, { include: [f] }); l.push(u(f()), photos(m)); return l; };
+o['amorce, machine aussitot'] = amorce(false); o['amorce, machine plus tard'] = amorce(true);
+// rejeu : idem, par restore
+o['restore puis include'] = () => { const r = neuf(); const l = []; const reg = sous(r, () => ɵinjectCraftPrimitiveRegistry()); reg.restore({ 'state:filtre / state:filtre#1': 'rejoue' }); const f = sous(r, () => u(state('filtre', 'init', mets))); u(f.to('client')); const m = mach(r, { include: [f] }); l.push(u(f()), photos(m)); return l; };
+
+const inclure = (fab) => () => { const r = neuf(); const i = enf(r); const { ref, ecrit, lit } = sous(i, fab); const m = mach(r, { include: [ref] }); ecrit('1'); m.context.edit$.emit(); ecrit('2'); m.context.edit$.emit(); const av = lu(lit); m.back(); const ap = lu(lit); m.back(); return [photos(m), av, ap, lu(lit)]; };
+o['include: etat'] = inclure(() => { const e = u(state('e', '0', mets)); return { ref: e, ecrit: (v) => u(e.to(v)), lit: () => u(e()) }; });
+o['include: imbrique'] = inclure(() => { let p; const e = u(state('e', 0, function* () { p = yield* state('p', '0', mets); })); return { ref: p, ecrit: (v) => u(p.to(v)), lit: () => u(p()) }; });
+o['include: imbrique expose'] = inclure(() => { let p; const e = u(state('e', 0, function* () { p = yield* state('p', '0', mets); })); return { ref: e.p, ecrit: (v) => u(p.to(v)), lit: () => u(p()) }; });
+o['include: par un service'] = inclure(() => { const S = craftService({ name: 'S', providedIn: 'global' }, function* () { yield* state('e', '0', mets); }); const s = u(S.S()); return { ref: s.e, ecrit: (v) => u(s.e.to(v)), lit: () => u(s.e()) }; });
+o['include: service entier'] = inclure(() => { const S = craftService({ name: 'S', providedIn: 'global' }, function* () { yield* state('e', '0', mets); }); const s = u(S.S()); return { ref: s, ecrit: (v) => u(s.e.to(v)), lit: () => u(s.e()) }; });
+o['include: racine deep'] = inclure(() => { const e = u(state('e', { a: '0' }, mets, insertDeepYieldable())); return { ref: e, ecrit: (v) => u(e.to({ a: v })), lit: () => u(e()).a }; });
+o['include: signal partage par deux etats'] = inclure(() => { const s = craftSignal('0'); const a = u(state('a', s, mets)); const b = u(state('b', s, mets)); return { ref: a, ecrit: (v) => u(a.to(v)), lit: () => [u(a()), u(b())] }; });
+o['include: derive d un etat'] = inclure(() => { const a = u(state('a', '0', mets)); const b = u(state('b', a, mets)); return { ref: b, ecrit: (v) => { u(a.to(v)); u(b.to(v + 'b')); }, lit: () => [u(a()), u(b())] }; });
+o['include: derive nomme sa source'] = inclure(() => { const a = u(state('a', '0', mets)); const b = u(state('b', a, mets)); return { ref: a, ecrit: (v) => { u(a.to(v)); u(b.to(v + 'b')); }, lit: () => [u(a()), u(b())] }; });
+o['include: lecteur d une insertion'] = inclure(() => { let st; const a = u(state('a', '0', mets, function* ({ state }) { st = state; })); return { ref: st, ecrit: (v) => u(a.to(v)), lit: () => u(a()) }; });
+o['include: calcul'] = inclure(() => { const a = u(state('a', '0', mets)); const c = u(craftComputed('c', () => u(a()))); return { ref: c, ecrit: (v) => u(a.to(v)), lit: () => u(a()) }; });
+o['include: hors contexte'] = () => { const e = lu(() => u(state('e', '0'))); const r = neuf(); const m = mach(r, { include: [e] }); m.context.edit$.emit(); return photos(m); };
+o['include: detruit avant'] = () => { const r = neuf(); const i = enf(r); const e = sous(i, () => u(state('e', '0', mets))); i.destroy(); const m = mach(r, { include: [e] }); lu(() => u(e.to('1'))); m.context.edit$.emit(); return photos(m); };
+o['include: detruit entre deux'] = () => { const r = neuf(); const i = enf(r); const e = sous(i, () => u(state('e', '0', mets))); const m = mach(r, { include: [e] }); u(e.to('1')); m.context.edit$.emit(); i.destroy(); lu(() => u(e.to('2'))); m.context.edit$.emit(); m.back(); m.back(); return [photos(m), lu(() => u(e()))]; };
+o['include: ne dans un effet relance'] = () => { const r = neuf(); const s = craftSignal(1); const vus = []; sous(r, () => effect(() => { const v = s(); vus.push(u(state('e', 'n' + v, mets))); })); s.set(2); const m = mach(r, { include: vus }); lu(() => u(vus[0].to('x'))); lu(() => u(vus[1].to('y'))); m.context.edit$.emit(); return [vus.length, photos(m)]; };
+o['include: ne dans un craftEffect relance'] = () => { const r = neuf(); const s = craftSignal(1); const vus = []; sous(r, () => u(craftEffect('ce', () => { const v = s(); vus.push(u(state('e', 'n' + v, mets))); }))); s.set(2); const m = mach(r, { include: vus }); lu(() => u(vus[0].to('x'))); m.context.edit$.emit(); return [vus.length, photos(m)]; };
+o['machine nee dans un effet, include'] = () => { const r = neuf(); const l = []; const s = craftSignal(1); const f = sous(r, () => u(state('f', '0', mets))); let m; sous(r, () => effect(() => { const v = s(); l.push('e' + v); m = mach(r, { include: [f] }); })); u(f.to('1')); m.context.edit$.emit(); s.set(2); u(f.to('2')); m.context.edit$.emit(); m.back(); return [l, photos(m), u(f())]; };
+o['machine nee dans un calcul, include'] = () => { const r = neuf(); const l = []; const s = craftSignal(1); const f = sous(r, () => u(state('f', '0', mets))); const c = sous(r, () => computed(() => { s(); l.push('c'); return lu(() => mach(r, { include: [f] })); })); const a = c(); l.push(typeof a === 'string' ? a : 'machine'); u(f.to('1')); const b = c(); l.push(a === b); return l; };
+o['deux machines, meme include, deux retours'] = () => { const r = neuf(); const f = sous(r, () => u(state('f', '0', mets))); const m = mach(r, { include: [f] }), k = mach(enf(r), { include: [f] }); u(f.to('1')); m.context.edit$.emit(); u(f.to('2')); k.context.edit$.emit(); m.back(); const a = u(f()); k.forward(); k.back(); return [a, u(f()), photos(m), photos(k)]; };
+o['effets autour d un include'] = () => { const r = neuf(); const l = []; const f = sous(r, () => u(state('f', 0, function* ({ update, set }) { yield* craftMethod('to', (v) => set(v)); }))); sous(r, () => effect(() => { const v = u(f()); l.push('x' + v); if (v % 3 === 1) u(f.to(v + 1)); })); const m = mach(r, { include: [f] }); sous(r, () => effect(() => l.push('y' + u(f())))); for (const v of [4, 7, 3]) { u(f.to(v)); m.context.edit$.emit(); } m.back(); m.back(); l.push(u(f())); return [l, photos(m)]; };
+
+// DestroyRef d'une methode, prise tard et dans le desordre
+o['destruction des methodes'] = () => { const l = []; const bye = (n) => inject(DestroyRef).onDestroy(() => l.push(n)); const F = craftService({ name: 'F', providedIn: 'function' }, function* () { bye('F'); }); const S = craftService({ name: 'S', providedIn: 'toProvide' }, function* () { bye('S0'); yield* craftMethod('a', function* () { bye('S.a'); }); yield* craftMethod('b', function* () { yield* F.F(); bye('S.b'); }); const e = yield* state('e', 0, function* () { bye('e.i'); yield* craftMethod('c', () => bye('S.e.c')); yield* craftExpose('g', () => bye('S.e.g')); }); yield* craftMethod('d', function* () { bye('S.d'); }); bye('S1'); });
+  for (const ordre of [['a', 'b', 'c', 'd', 'g'], ['d', 'c', 'g', 'b', 'a'], ['b', 'g'], []]) { const r = neuf([S.provideS()]); const i = enf(r); const s = sous(i, () => u(S.S())); l.push('--'); for (const k of ordre) l.push(lu(() => { u(k === 'c' || k === 'g' ? s.e[k]() : s[k]()); return k; })); i.destroy(); l.push('i'); r.destroy(); } return l; };
+o['methode qui detruit, appel apres'] = () => { const l = []; const r = neuf(); const i = enf(r); const e = sous(i, () => { const m = u(craftMethod('m', () => { l.push('m'); inject(DestroyRef).onDestroy(() => l.push('Dm')); i.destroy(); l.push(lu(() => { inject(DestroyRef).onDestroy(() => l.push('Dtard')); return 'ok'; })); return 5; })); return m; }); l.push(lu(() => u(e())), lu(() => u(e()))); return l; };
+o['service sur un etat ne peut ecrire'] = () => { const l = []; let vol; const S = craftService({ name: 'S', providedIn: 'toProvide' }, function* () { l.push(lu(() => { const c = injectStateMethodRuntimeContext(); c?.set(9); return c ? 'contexte' : 'aucun'; })); yield* craftMethod('m', () => { l.push(lu(() => { const c = injectStateMethodRuntimeContext(); c?.set(9); return c ? 'contexte' : 'aucun'; })); }); }); const r = neuf(); const n = sous(r, () => u(state('n', 0, function* () { const s = yield* S.S(); yield* craftMethod('go', () => { u(s.m()); vol = injectStateMethodRuntimeContext(); return Object.keys(vol).join(); }); }).pipe(withProviders(() => [S.provideS()])))); l.push(lu(() => u(n.go())), u(n())); return l; };
+o['enveloppe et texte source'] = () => { const l = []; const r = neuf([provideFnWrapper('Warning: dependency injection here is not type-safe and may fail at runtime', function* (f, self, args) { const c = lu(() => injectStateMethodRuntimeContext()); l.push(c && typeof c === 'object' ? [Object.keys({ ...c }).join(), c.originalSource?.length, JSON.stringify({ ...c }).length] : c); return yield* f.apply(self, args); })]); const n = sous(r, () => u(state('n', 0, function* ({ set }) { yield* craftMethod('m', (v) => set(v)); }))); u(n.m(3)); l.push(u(n())); return l; };
+it('passe2', async () => { const s = {}; for (const [k, f] of Object.entries(o)) { sessionStorage.clear(); try { s[k] = await f(); } catch (e) { s[k] = 'LEVE ' + String(e?.stack ?? e).slice(0, 300); } } writeFileSync(process.env.SORTIE, JSON.stringify(s, (k, v) => v === undefined ? '__undef' : typeof v === 'function' ? 'fn' : v)); }, 60000);

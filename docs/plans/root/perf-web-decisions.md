@@ -830,3 +830,9 @@ L'injecteur, l'inscription et l'objet des entrées restent donc à payer. Le gai
 
 - Pour continuer : l'écart au seuil est mince, et les instances de la démo sont à 53 % aujourd'hui, 63 % une fois les services et les titres levés.
 - Pour arrêter : les composants sans parent restent impossibles à fondre, ceux qui fournissent des services auraient un gain plus faible et non mesuré, et le premier rendu ne pèse que 10 à 12 % du chargement de `/counter` et `/herbier`.
+
+## Étude annexe : un moteur réécrit, à écriture inchangée (25 décembre 2026)
+
+Hors des chantiers W0 à W6, sans décision. Un prototype remplace les bibliothèques à la construction et laisse les sources de la page de mesure telles quelles : même DOM sur les 47 états, montage et remontage au niveau de Solid, en millisecondes dans un conteneur Linux. Remettre une lecture cédée à un pilote, un injecteur par instance et une cellule par entrée coûte environ 40 % ensemble. À confirmer en instructions sur la machine de référence.
+
+Rapport et limites : [runtime direct](../../benchmarks/2026-12-25-runtime-direct.md). Sources : `apps/framework-benchmark/research/runtime-direct`.

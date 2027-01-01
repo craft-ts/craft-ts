@@ -1,0 +1,22 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, ifNode, forNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent; const reading = (v: () => any) => function* () { return v(); };
+let n = 0; const comp = (f: any) => (craftComponent as any)('C' + ++n, f);
+async function go(name: string, page: (k: boolean, log: string[]) => { root: any; ops: (() => void)[] }) {
+  const res = [];
+  for (const k of [false, true]) { const log: string[] = []; const { root, ops } = page(k, log); const v = await render(comp(() => root())); const t = [v.element.textContent]; for (const o of ops) { try { o(); } catch (e) { t.push('ERR ' + String(e).slice(0, 80)); } await 0; t.push(v.element.textContent); } try { v.destroy(); } catch (e) { t.push('DERR ' + e); } (go as any).end?.(); res.push(t.join(' | ') + (log.length ? '  LOG ' + log.join(',') : '')); }
+  console.log(`@@ ${name} ${res[0] === res[1] ? 'SAME' : 'DIFF'}\n   off ${res[0]}\n   on  ${res[1]}`);
+}
+const W = (d: any, val: () => any) => comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(val()); }); return span('c'); });
+import { ɵcraftBatch as batch } from '@craft-ts/core/internal';
+const K = (keepAlive: boolean) => ({ keepAlive }) as any; const val = (i: any) => i()[Symbol.iterator]().next().value;
+it('t', async () => {
+  for (const wrap of ['plain', 'if', 'if-else', 'ifif']) for (const max of [1, 0]) for (const first of ['g', 'L']) for (const reader of [false, true]) for (const start of [1, 2]) await go(`cleanup of an effect that writes, row dropped in the same batch: wrap=${wrap} max=${max} first=${first} reader=${reader} rows=${start}`, (k, log) => { const L = craftSignal(start === 2 ? [1, 2, 3] : [1]), g = craftSignal(1), h = craftSignal(1), m = [0, 1, 2, 3, 4].map(() => craftSignal(0)); const live = new Map<string, number>();
+    const C = [1, 2, 3, 4].map((id) => comp(function* (): any { const me = id + '#' + ++n; yield* craftEffect('e', (on: any) => { live.set(me, (live.get(me) ?? 0) + 1); const v = g(); on(() => live.set(me, live.get(me)! - 1)); m[id].set(v * 10); }); return span(() => 'm' + (reader ? m[id]() : '')); }));
+    const B = (id: number): any => wrap === 'plain' ? C[id - 1]({}) : wrap === 'if' ? ifNode('a', reading(() => g() > 0), () => C[id - 1]({}), K(k)) : wrap === 'if-else' ? ifNode('a', reading(() => h() > 1), () => span('x'), () => C[id - 1]({}), K(k)) : ifNode('a', reading(() => g() > 0), () => div(ifNode('b', reading(() => g() > 0), () => C[id - 1]({}), K(k))), K(k));
+    const bal = () => 0; (go as any).end = () => log.push('live after destroy ' + [...live.values()].reduce((a, b) => a + b, 0));
+    return { root: () => div(forNode(() => L(), { track: (x: any) => x, keepAlive: k && (max ? { max } : true) } as any, ((i: any) => div(B(val(i)))) as any)), ops: [() => { batch(() => { if (first === 'g') { g.set(2); L.set([4]); } else { L.set([4]); g.set(2); } }); }, () => { batch(() => { h.set(2); g.set(3); L.set([]); }); }, () => { setTimeout(bal, 0); L.set([1]); }] }; });
+}, 60000);

@@ -1,0 +1,11 @@
+import * as o from './outils.mjs';
+for(const v of [await o.construire('complet','complet'),await o.construire('rapide','rapide')])
+ for(const q of ['?sonde=1','','?n=5']){
+  const c=await o.browser.newContext();const p=await c.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
+  await p.route(/api\/commandes/,r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:1,client:'x',article:'y',prix:2}])}));
+  await p.goto(v.url+q);await p.waitForSelector('.ligne');
+  await o.clic('plus',0)(p);
+  const out=[];for(let i=0;i<3;i++){const n=er.length;await o.clic('nav-commandes')(p);await p.waitForTimeout(80);out.push(er.length-n);}
+  const u=p.url();await o.clic('plus',0)(p);await p.waitForTimeout(30);
+  console.log(v.label,JSON.stringify(q),'erreurs par clic',out,er[0]??'','url',u.replace(/:\d+/,''),await p.textContent('.quantite'));await c.close();}
+await o.browser.close();await o.fermerServeurs();

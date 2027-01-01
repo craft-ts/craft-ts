@@ -1,0 +1,32 @@
+// Construction du rendu serveur, avec le même plugin de style : les noms de
+// classes sont ceux du client.
+// Copié par `preparer.mjs` sous `tmp/chargement/dormante-travail/`.
+import * as path from 'node:path';
+import { mergeConfig } from 'vite';
+import base from '../../../apps/demo/vite.config';
+
+const travail = import.meta.dirname;
+const libs = path.resolve(travail, '../../../libs');
+
+export default mergeConfig(base, {
+  resolve: {
+    alias: [
+      {
+        find: /^@craft-ts\/component$/,
+        replacement: `${libs}/component/src/index.ts`,
+      },
+      { find: /^@craft-ts\/core$/, replacement: `${libs}/core/src/index.ts` },
+    ],
+  },
+  cacheDir: `${travail}/cache-serveur`,
+  publicDir: false,
+  build: {
+    outDir: `${travail}/serveur`,
+    emptyOutDir: true,
+    minify: false,
+    ssr: `${travail}/serveur.ts`,
+    rollupOptions: {
+      output: { entryFileNames: 'serveur.mjs', format: 'es' },
+    },
+  },
+});

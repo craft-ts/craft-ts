@@ -1,0 +1,5 @@
+<script>
+  import Child from './Child.svelte';
+  import { s } from './state.svelte.js';
+</script>
+<div>{#if s.x > 1}<b>T{s.d} </b><Child />{:else}closed{/if}</div>

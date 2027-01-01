@@ -1,0 +1,53 @@
+{
+  "note": "Essai relecture/adv2.spec.ts.txt rejoué par le coordinateur. main : origin/main ; S2 : main avec 2-membres seul ; ABD : main avec 1, 7, 9, 4, 2 et 5. Chaque cas est joué avec les effets posés dans le tour de la création de l'état, puis « après un tour ».",
+  "resultats": {
+    "main": {
+      "ordre": ["exc", "n", "|", "n", "exc"],
+      "ecrit": [3, 1, 3],
+      "finale": 4,
+      "init": 0,
+      "statut": [[false, true], true],
+      "init2": 0,
+      "lot": [0, 0],
+      "ordre apres un tour": ["exc", "n", "|", "exc", "n"],
+      "ecrit apres un tour": [3],
+      "finale apres un tour": 4,
+      "init apres un tour": 0,
+      "statut apres un tour": [[false], false],
+      "init2 apres un tour": 0,
+      "lot apres un tour": [0, 0]
+    },
+    "S2": {
+      "ordre": ["exc", "n", "|", "exc", "n"],
+      "ecrit": [3],
+      "finale": 4,
+      "init": 0,
+      "statut": [[false], false],
+      "init2": 0,
+      "lot": [0, 0],
+      "ordre apres un tour": ["exc", "n", "|", "exc", "n"],
+      "ecrit apres un tour": [3],
+      "finale apres un tour": 4,
+      "init apres un tour": 0,
+      "statut apres un tour": [[false], false],
+      "init2 apres un tour": 0,
+      "lot apres un tour": [0, 0]
+    },
+    "ABD": {
+      "ordre": ["exc", "n", "|", "exc", "n"],
+      "ecrit": [3],
+      "finale": 4,
+      "init": 0,
+      "statut": [[false], false],
+      "init2": 0,
+      "lot": [0, 0],
+      "ordre apres un tour": ["exc", "n", "|", "exc", "n"],
+      "ecrit apres un tour": [3],
+      "finale apres un tour": 4,
+      "init apres un tour": 0,
+      "statut apres un tour": [[false], false],
+      "init2 apres un tour": 0,
+      "lot apres un tour": [0, 0]
+    }
+  }
+}

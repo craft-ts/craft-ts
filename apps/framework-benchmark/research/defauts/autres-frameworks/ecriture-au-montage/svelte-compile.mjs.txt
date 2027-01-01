@@ -1,0 +1,10 @@
+import { compile, compileModule, VERSION } from 'svelte/compiler';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+for (const f of readdirSync('svelte-src')) {
+  const src = readFileSync('svelte-src/' + f, 'utf8');
+  const r = f.endsWith('.svelte') ? compile(src, { generate: 'client', dev: true, filename: f }) : compileModule(src, { generate: 'client', dev: true, filename: f });
+  const code = r.js.code.replace(/from '\.\/(\w+)\.svelte'/g, "from './$1.svelte.mjs'");
+  writeFileSync('svelte-build/' + (f.endsWith('.svelte') ? f + '.mjs' : f), code);
+  for (const w of r.warnings ?? []) console.log('avertissement de compilation', f, w.code);
+}
+console.log('svelte', VERSION, 'compilé :', readdirSync('svelte-build').join(' '));

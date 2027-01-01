@@ -1,0 +1,23 @@
+// @vitest-environment jsdom
+import { craftSignal, craftEffect } from '@craft-ts/core';
+import { it } from 'vitest';
+import { craftComponent, div, ifNode, forNode, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../../../libs/component/src/lib/testing';
+const render: any = renderCraftComponent; const reading = (v: () => any) => function* () { return v(); };
+let n = 0; const comp = (f: any) => (craftComponent as any)('C' + ++n, f);
+async function go(name: string, page: (k: boolean, log: string[]) => { root: any; ops: (() => void)[] }) {
+  const res = [];
+  for (const k of [false, true]) { const log: string[] = []; const { root, ops } = page(k, log); const v = await render(comp(() => root())); const t = [v.element.textContent]; for (const o of ops) { try { o(); } catch (e) { t.push('ERR ' + String(e).slice(0, 80)); } await 0; t.push(v.element.textContent); } try { v.destroy(); } catch (e) { t.push('DERR ' + e); } res.push(t.join(' | ') + (log.length ? '  LOG ' + log.join(',') : '')); }
+  console.log(`@@ ${name} ${res[0] === res[1] ? 'SAME' : 'DIFF'}\n   off ${res[0]}\n   on  ${res[1]}`);
+}
+const W = (d: any, val: () => any) => comp(function* (): any { yield* craftEffect('w' + n, () => { d.set(val()); }); return span('c'); });
+const K = (keepAlive: boolean) => ({ keepAlive }) as any;
+it('t', async () => {
+  for (const kind of ['binding', 'effect']) for (const host of ['template', 'newchild', 'none']) await go(`error kept then raised by an unrelated write: ${kind} + ${host}`, (k, log) => { const c = craftSignal(1), x = craftSignal(0), y = craftSignal(0), z = craftSignal(0);
+    const C = comp(function* (): any { if (kind === 'effect') yield* craftEffect('e', () => { if (x() === 1) throw new Error('in effect'); }); return span(() => { if (kind === 'binding' && x() === 1) throw new Error('in binding'); return 'v' + x(); }); });
+    const D = comp(() => { if (x() === 1) throw new Error('in child'); return span('d'); });
+    return { root: () => div([ifNode('c', reading(() => c() > 0), () => { if (host === 'template' && x() === 1) throw new Error('in template'); return div([C({}), host === 'newchild' && x() ? D({}) : '']); }, () => span('else'), K(k)), span(() => 'y' + y()), span(() => 'y' + y())]), ops: [() => c.set(0), () => x.set(1), () => c.set(1), () => y.set(1), () => y.set(2), () => z.set(1), () => x.set(2), () => y.set(3)] }; });
+  for (const nth of [1]) await go('same, row list', (k, log) => { const L = craftSignal([1, 2]), x = craftSignal(0), y = craftSignal(0);
+    const C = comp(() => span(() => { if (x() === 1) throw new Error('in binding'); return 'v' + x(); }));
+    return { root: () => div([div(forNode(() => L(), { track: (x: any) => x, keepAlive: k } as any, ((i: any) => { if (x() === 1) throw new Error('in row'); return C({}); }) as any)), span(() => 'y' + y())]), ops: [() => L.set([]), () => x.set(1), () => L.set([1, 2]), () => y.set(1), () => y.set(2), () => x.set(2), () => y.set(3)] }; });
+}, 60000);

@@ -1,0 +1,177 @@
+{
+  "variantes": ["main", "temoin", "solid", "pr"],
+  "doms": {
+    "temoin": {
+      "parcours N=0": "même DOM",
+      "moments N=0": "même DOM",
+      "parcours N=200": "même DOM",
+      "moments N=200": "même DOM"
+    },
+    "solid": {
+      "parcours N=0": "même DOM",
+      "moments N=0": "même DOM",
+      "parcours N=200": "même DOM",
+      "moments N=200": "même DOM"
+    },
+    "pr": {
+      "parcours N=0": "même DOM",
+      "moments N=0": "même DOM",
+      "parcours N=200": "même DOM",
+      "moments N=200": "même DOM"
+    }
+  },
+  "fuites": {
+    "main": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 12567300
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 16124228
+      }
+    },
+    "temoin": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 12567412
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 16245436
+      }
+    },
+    "pr": {
+      "apresUn": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 11888460
+      },
+      "apresVingt": {
+        "noeuds": 6055,
+        "ecouteurs": 832,
+        "tas": 15518760
+      }
+    }
+  },
+  "comptes": {
+    "main": {
+      "demarrage": {
+        "etats": 402,
+        "methodes": 602,
+        "entrees_registre": 403,
+        "normalisations_adresse": 1209,
+        "methodes_rejeu": 602,
+        "injecteurs": 1846,
+        "injecteurs_etiquetes": 1033,
+        "onDestroy_destroyRef": 3886,
+        "onDestroy_injecteur": 1035,
+        "effets_crees": 1616,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 404,
+        "recherches_enveloppe": 1013,
+        "generateurs_pilotes": 1221,
+        "composants": 203,
+        "facades": 2626
+      },
+      "aller": {
+        "etats": 202,
+        "methodes": 203,
+        "entrees_registre": 202,
+        "normalisations_adresse": 1009,
+        "methodes_rejeu": 203,
+        "injecteurs": 1013,
+        "injecteurs_etiquetes": 407,
+        "onDestroy_destroyRef": 1623,
+        "onDestroy_injecteur": 408,
+        "effets_crees": 1006,
+        "effets_arretes": 1610,
+        "lecteurs_instantane": 202,
+        "recherches_enveloppe": 407,
+        "generateurs_pilotes": 610,
+        "composants": 201,
+        "facades": 1214
+      },
+      "retour": {
+        "etats": 402,
+        "methodes": 602,
+        "entrees_registre": 403,
+        "normalisations_adresse": 1411,
+        "methodes_rejeu": 602,
+        "injecteurs": 1814,
+        "injecteurs_etiquetes": 1007,
+        "onDestroy_destroyRef": 3827,
+        "onDestroy_injecteur": 1008,
+        "effets_crees": 1611,
+        "effets_arretes": 1006,
+        "lecteurs_instantane": 404,
+        "recherches_enveloppe": 1010,
+        "generateurs_pilotes": 1216,
+        "composants": 201,
+        "facades": 2626
+      }
+    },
+    "pr": {
+      "demarrage": {
+        "etats": 402,
+        "methodes": 602,
+        "entrees_registre": 403,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 602,
+        "injecteurs": 1846,
+        "injecteurs_etiquetes": 1033,
+        "onDestroy_destroyRef": 1820,
+        "onDestroy_injecteur": 2,
+        "effets_crees": 1616,
+        "effets_arretes": 0,
+        "lecteurs_instantane": 404,
+        "recherches_enveloppe": 1013,
+        "generateurs_pilotes": 1221,
+        "composants": 203,
+        "facades": 2626
+      },
+      "aller": {
+        "etats": 202,
+        "methodes": 203,
+        "entrees_registre": 202,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 203,
+        "injecteurs": 1013,
+        "injecteurs_etiquetes": 407,
+        "onDestroy_destroyRef": 809,
+        "onDestroy_injecteur": 1,
+        "effets_crees": 1006,
+        "effets_arretes": 1610,
+        "lecteurs_instantane": 202,
+        "recherches_enveloppe": 407,
+        "generateurs_pilotes": 610,
+        "composants": 201,
+        "facades": 1214
+      },
+      "retour": {
+        "etats": 402,
+        "methodes": 602,
+        "entrees_registre": 403,
+        "normalisations_adresse": 0,
+        "methodes_rejeu": 602,
+        "injecteurs": 1814,
+        "injecteurs_etiquetes": 1007,
+        "onDestroy_destroyRef": 1813,
+        "onDestroy_injecteur": 1,
+        "effets_crees": 1611,
+        "effets_arretes": 1006,
+        "lecteurs_instantane": 404,
+        "recherches_enveloppe": 1010,
+        "generateurs_pilotes": 1216,
+        "composants": 201,
+        "facades": 2626
+      }
+    }
+  },
+  "sensibilite": true,
+  "rates": []
+}

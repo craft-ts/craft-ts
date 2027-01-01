@@ -1,0 +1,18 @@
+import { craftUse } from '../../../libs/core/src/lib/craft-use';
+import { query } from '../../../libs/core/src/lib/query';
+import { createCraftChildInjector } from '../../../libs/core/src/lib/host/craft-compat';
+import { craftBatch, craftWatch, craftSignal } from '../../../libs/core/src/lib/host/craft-signal';
+import { setupCraftServiceTest } from '../../../libs/core/src/lib/setup-craft-service-test';
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r)); };
+it('real query after its owner ended', async () => {
+  const { injector } = setupCraftServiceTest(); const page = createCraftChildInjector([], injector, 'page');
+  let fail = false; const id = craftSignal('p');
+  const q: any = page.run(() => craftUse(query('list', { params: () => id(), loader: async ({ params }: any) => { if (fail) throw new Error('no'); return 'loaded ' + params; } }) as any));
+  const rd = (f: any) => { try { return craftUse(f()); } catch (e) { return String(e); } };
+  const read = () => rd(q.status) + '/' + rd(q.value); const log: string[] = [];
+  await settle(); log.push(read()); id.set('p2'); log.push(read()); await settle(); log.push(read()); fail = true; id.set('p3'); await settle(); log.push(read()); fail = false; id.set('p4'); await settle(); log.push(read());
+  const seen: string[] = []; const w = craftWatch(() => { seen.push(read()); });
+  page.destroy(); log.push('dead ' + read()); await settle(); log.push(read()); seen.splice(0);
+  craftUse(q.set('late')); log.push(read()); craftBatch(() => { craftUse(q.set('a')); craftUse(q.set('b')); }); log.push(read()); craftUse(q.update((v: any) => v + '!')); log.push(read());
+  console.log('Q', log.join(' ; '), '| seen', seen.join(' ')); w.destroy();
+});

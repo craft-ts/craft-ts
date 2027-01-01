@@ -1,0 +1,378 @@
+#!/usr/bin/env node
+// Les contrôles de la sonde E1, sur la page « Commandes » : le mode rapide
+// élargi donne-t-il le même DOM, les mêmes adresses et la même session que le
+// moteur actuel ? Sort en code 1 au premier contrôle raté. Aucun temps n'est
+// relevé ici.
+//   NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=... node \
+//     apps/framework-benchmark/research/enregistrement/e1/verif.mjs
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium } from '@playwright/test';
+import { requireProduction } from "/home/user/craft-ts/apps/framework-benchmark/research/enregistrement/e1/../../../production-only.mjs";
+import { construire, fermerServeurs, here, reponse, tmp } from './commun.mjs';
+
+requireProduction();
+const sessions = join(tmp, 'sessions');
+const mesures = join(tmp, 'mesures');
+export const porte={active:false,file:[]};
+await mkdir(sessions, { recursive: true });
+await mkdir(mesures, { recursive: true });
+
+// -- Parcours ------------------------------------------------------------------
+
+const clic =
+  (nom, k = 0) =>
+  (page) =>
+    page.locator(`#mount [data-craft-name="${nom}"]`).nth(k).click();
+const champ = (page) => page.locator('#mount input');
+
+/** 20 gestes, toutes les cibles adressables. */
+const STABLE = [
+  ['plus ligne 2', clic('plus', 1)],
+  ['plus ligne 2 bis', clic('plus', 1)],
+  ['plus ligne 4', clic('plus', 3)],
+  ['moins ligne 1', clic('moins', 0)],
+  ['details ligne 2', clic('details', 1)],
+  ['plus ligne 2, détail ouvert', clic('plus', 1)],
+  ['expedier ligne 3', clic('expedier', 2)],
+  ['filtre closes', clic('filtre-closes')],
+  ['details close 1', clic('details', 0)],
+  ['plus close 2', clic('plus', 1)],
+  ['vers brouillon', clic('nav-brouillon')],
+  [
+    'tape A',
+    async (page) => {
+      await champ(page).press('End');
+      await champ(page).press('A');
+    },
+  ],
+  ['tape 3 refusé', (page) => champ(page).press('3')],
+  ['remplit refusé', (page) => champ(page).fill('trop')],
+  ['remplit ENCRE', (page) => champ(page).fill('ENCRE')],
+  ['ajouter', clic('ajouter')],
+  ['vers commandes', clic('nav-commandes')],
+  ['plus au retour', clic('plus', 0)],
+  // Au retour le service est neuf, le filtre vaut « ouvertes » : c'est
+  // « closes » qui relance une requête.
+  ['filtre closes au retour', clic('filtre-closes')],
+  ['plus close 2 au retour', clic('plus', 1)],
+];
+/** Les cinq gestes sur la liste dont les clés valent les positions. */
+const INSTABLES = [
+  ['voir article 2 [unstable]', clic('voir', 1)],
+  ['voir article 2 bis [unstable]', clic('voir', 1)],
+  ['voir article 4 [unstable]', clic('voir', 3)],
+  ['retirer le premier', clic('retirer')],
+  ['voir article 1 [unstable]', clic('voir', 0)],
+];
+const apresAjouter = STABLE.findIndex(([nom]) => nom === 'ajouter') + 1;
+/** 25 gestes. */
+const ENTIER = [
+  ...STABLE.slice(0, apresAjouter),
+  ...INSTABLES,
+  ...STABLE.slice(apresAjouter),
+];
+const PARCOURS = { stable: STABLE, entier: ENTIER };
+/** Les gestes après lesquels le champ doit encore valoir `CMDA`. */
+const REFUSES = ['tape 3 refusé', 'remplit refusé'];
+
+// -- Page ----------------------------------------------------------------------
+
+const browser = await chromium.launch();
+
+/** Une page neuve ; `appels` compte les requêtes servies. */
+async function ouvrir(variante, sonde = '1') {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const appels = [];
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.route(/\/api\/commandes\?/, async (route) => {
+    appels.push(route.request().url());
+    if(porte.active) await new Promise((d)=>porte.file.push(d)); else await new Promise((done) => setTimeout(done, 60));
+    await route.fulfill(reponse(route.request().url())).catch(() => undefined);
+  });
+  await page.goto(`${variante.url}?sonde=${sonde}`);
+  try {
+    await page.waitForFunction(
+      () =>
+        window.__sonde &&
+        document.querySelector('#mount *') &&
+        !document.querySelector('.attente'),
+    );
+  } catch {
+    throw new Error(`${variante.label} : ${errors[0] ?? 'page non montée'}`);
+  }
+  await page.waitForTimeout(40);
+  const fermer = async () => {
+    if (errors.length) throw new Error(`${variante.label} : ${errors[0]}`);
+    await context.close();
+  };
+  return { page, errors, appels, fermer };
+}
+
+const lire = (page, nom) =>
+  page.evaluate(
+    (nom) => ({
+      nom,
+      dom: window.__bench.snapshot(),
+      adresses: window.__sonde.adresses(),
+      etats: window.__sonde.etats(),
+      reperes: window.__sonde.reperesMoteur(),
+      champ: document.querySelector('#mount input')?.value,
+      sequence:
+        JSON.parse(window.__sonde.session()).events.at(-1)?.sequence ?? 0,
+    }),
+    nom,
+  );
+
+/** Un enregistrement : gestes réels, et l'état de la page après chacun. */
+async function enregistrer(variante, parcours, sonde = '1') {
+  const { page, errors, fermer } = await ouvrir(variante, sonde);
+  const lectures = [await lire(page, 'montage')];
+  let arret;
+  try {
+    for (const [nom, geste] of PARCOURS[parcours]) {
+      await geste(page);
+      await page.waitForTimeout(40);
+      await page.waitForFunction(() => !document.querySelector('.attente'));
+      await page.waitForTimeout(40);
+      lectures.push(await lire(page, nom));
+    }
+  } catch (error) {
+    arret = String(error).slice(0, 300);
+  }
+  const json = await page.evaluate(() => window.__sonde.session());
+  if (arret) throw new Error(`${variante.label} : ${errors[0] ?? arret}`);
+  await fermer();
+  return { lectures, json };
+}
+
+// -- Comparaisons ---------------------------------------------------------------
+
+/** La première différence entre deux listes, avec les deux chaînes. */
+function premiere(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    if (a[i] !== b[i]) return { rang: i, complet: a[i], autre: b[i] };
+}
+
+/** DOM, adresses et états, geste par geste. */
+function comparerLectures(reference, candidate) {
+  const result = {
+    lectures: reference.lectures.length,
+    adressesComparees: 0,
+    etatsComparees: 0,
+    domDifferents: [],
+    adressesDifferentes: [],
+    etatsDifferents: [],
+  };
+  reference.lectures.forEach((a, i) => {
+    const b = candidate.lectures[i];
+    result.adressesComparees += Math.max(a.adresses.length, b.adresses.length);
+    result.etatsComparees += Math.max(a.etats.length, b.etats.length);
+    if (a.dom !== b.dom) {
+      result.domDifferents.push(a.nom);
+      result.premierDom ??= { etape: a.nom, complet: a.dom, autre: b.dom };
+    }
+    for (const [key, list] of [
+      ['adresses', result.adressesDifferentes],
+      ['etats', result.etatsDifferents],
+    ]) {
+      const diff = premiere(a[key], b[key]);
+      if (!diff) continue;
+      list.push(a.nom);
+      result[key === 'adresses' ? 'premiereAdresse' : 'premierEtat'] ??= {
+        etape: a.nom,
+        ...diff,
+      };
+    }
+  });
+  return result;
+}
+
+/** `hover` et `scroll` : leur entrelacement dépend du navigateur. */
+const MOBILES = new Set(['hover', 'scroll']);
+
+/**
+ * Horodatages et graine retirés ; identifiants remplacés par leur rang. Les
+ * numéros d'instance des adresses restent : aucune tolérance.
+ */
+function normaliser(json) {
+  const session = JSON.parse(json);
+  const removed = new Set([
+    'timestamp',
+    'elapsedMs',
+    'exportedAt',
+    'startedAt',
+    'endedAt',
+    'startUrl',
+    'randomSeed',
+    'sequence',
+  ]);
+  const identifiers = new Set(['id', 'correlationId', 'operationId']);
+  const horsOrdre = new Set(
+    session.events
+      .filter((e) => e.kind === 'performance' || MOBILES.has(e.kind))
+      .map((e) => e.id),
+  );
+  const events = session.events.filter((e) => !horsOrdre.has(e.id));
+  const mobiles = session.events.filter((e) => MOBILES.has(e.kind));
+  const ranks = new Map();
+  const collect = (value) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      if (identifiers.has(key) && typeof child === 'string') {
+        if (!ranks.has(child)) ranks.set(child, `#${ranks.size}`);
+      } else collect(child);
+    }
+  };
+  collect(events);
+  collect(session.clips);
+  const clean = (value) => {
+    if (typeof value === 'string')
+      return (
+        ranks.get(value) ?? value.replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:PORT')
+      );
+    if (Array.isArray(value))
+      return value.filter((v) => !horsOrdre.has(v)).map(clean);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !removed.has(key))
+        .map(([key, child]) => [key, clean(child)]),
+    );
+  };
+  const { events: _events, ...head } = session;
+  return {
+    head: clean(head),
+    events: clean(events),
+    // Leur contenu seul, trié : ni ordre ni identifiants.
+    mobiles: mobiles
+      .map(
+        ({
+          id: _id,
+          correlationId: _correlationId,
+          operationId: _operationId,
+          ...rest
+        }) => JSON.stringify(clean(rest)),
+      )
+      .sort(),
+  };
+}
+
+function differencesEntre(complet, rapide) {
+  const a = normaliser(complet);
+  const b = normaliser(rapide);
+  const differences = [];
+  const walk = (path, x, y) => {
+    if (Object.is(x, y)) return;
+    if (x && y && typeof x === 'object' && typeof y === 'object') {
+      for (const key of new Set([...Object.keys(x), ...Object.keys(y)]))
+        walk(`${path}.${key}`, x[key], y[key]);
+      return;
+    }
+    differences.push({ path, complet: x, rapide: y });
+  };
+  walk('head', a.head, b.head);
+  walk('events', a.events, b.events);
+  walk('mobiles', a.mobiles, b.mobiles);
+  return differences;
+}
+
+const sortes = (json) => {
+  const kinds = {};
+  for (const e of JSON.parse(json).events)
+    kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
+  return kinds;
+};
+
+// -- Rejeu par le moteur actuel ---------------------------------------------------
+
+/** Le journal sans les numéros de séquence, propres à une session. */
+const sansSequences = (journal) =>
+  journal.map(({ type, m }) =>
+    `${type} ${m}`
+      .replace(/^restauration \d+ /, 'restauration ')
+      .replace(/\b(sequence|séquence|event|step) #?\d+/gi, '$1 N'),
+  );
+
+async function rejouer(complet, record) {
+  const { page, errors, appels, fermer } = await ouvrir(complet);
+  const avant = appels.length;
+  const replay = await page.evaluate(
+    (s) => window.__sonde.rejouer(s),
+    record.json,
+  );
+  const pendantRejeu = appels.length - avant;
+  const erreursPage = [...errors];
+  errors.length = 0;
+  await fermer();
+  const sequences = new Map(
+    JSON.parse(record.json).events.map((e) => [e.id, e.sequence]),
+  );
+  const [initial, ...apres] = record.lectures;
+  const domDifferents = [];
+  const sansPas = [];
+  let premierDom;
+  if (replay.initial !== initial.dom) domDifferents.push('montage');
+  let previous = initial.sequence;
+  for (const geste of apres) {
+    if (
+      !replay.etapes.some((step) => {
+        const sequence = sequences.get(step.id);
+        return sequence > previous && sequence <= geste.sequence;
+      })
+    )
+      sansPas.push(geste.nom);
+    const last = replay.etapes
+      .filter((step) => sequences.get(step.id) <= geste.sequence)
+      .at(-1);
+    const dom = last?.dom ?? replay.initial;
+    if (dom !== geste.dom) {
+      domDifferents.push(geste.nom);
+      premierDom ??= { etape: geste.nom, enregistre: geste.dom, rejoue: dom };
+    }
+    previous = geste.sequence;
+  }
+  const of = (type) => replay.journal.filter((entry) => entry.type === type);
+  const result = {
+    gestes: apres.length,
+    etapes: replay.total,
+    jouees: replay.jouees,
+    domDifferents,
+    gestesSansPas: sansPas,
+    ecarts: replay.etapes.filter((step) => step.ecart).length,
+    erreurs: of('erreur').length + erreursPage.length,
+    alertes: of('alerte').length,
+    restaurations: of('restauration').length,
+    requetesPendantRejeu: pendantRejeu,
+    requetesAuMontage: avant,
+    doms: replay.etapes.map((s)=>s.kind+' '+s.name+' '+s.dom), cibles: replay.etapes.map((s)=>s.cible?.status),
+ domFinalEgal:
+      (replay.etapes.at(-1)?.dom ?? replay.initial) === apres.at(-1).dom,
+    premierDom,
+    premierEcart: JSON.stringify(
+      replay.etapes.find((step) => step.ecart)?.ecart,
+    )?.slice(0, 600),
+    premiereErreur: (of('erreur')[0]?.m ?? erreursPage[0])?.slice(0, 600),
+    journal: sansSequences(replay.journal),
+  };
+  result.passe =
+    result.jouees === result.etapes &&
+    !domDifferents.length &&
+    !sansPas.length &&
+    !result.ecarts &&
+    !result.erreurs &&
+    !result.alertes &&
+    !result.restaurations;
+  return result;
+}
+
+
+export {browser,ouvrir,lire,enregistrer,comparerLectures,normaliser,differencesEntre,rejouer,PARCOURS,STABLE,ENTIER,clic,champ,premiere,construire,fermerServeurs,sortes};

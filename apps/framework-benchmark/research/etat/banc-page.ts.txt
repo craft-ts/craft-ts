@@ -1,0 +1,99 @@
+// @ts-nocheck
+// Sonde S0 : le banc étroit, côté page. N états à la suite, chacun sous son
+// injecteur propriétaire, comme une ligne. Chaque phase est appelée seule.
+import {
+  CraftInjector,
+  craftMethod,
+  craftSignal,
+  craftUse,
+  runInCraftContext,
+  state,
+} from '@craft-ts/core';
+
+const plus = ({ update }) => craftMethod('plus', () => update((n) => n + 1));
+const moins = ({ update }) => craftMethod('moins', () => update((n) => n - 1));
+
+const CAS = {
+  proprietaire: () => () => null,
+  nu: () => () => craftUse(state('n', 0)),
+  insertion: () => () => craftUse(state('n', 0, function* () {})),
+  methode: () => () =>
+    craftUse(
+      state('n', 0, function* (contexte) {
+        yield* plus(contexte);
+      }),
+    ),
+  deux: () => () =>
+    craftUse(
+      state('n', 0, function* (contexte) {
+        yield* plus(contexte);
+        yield* moins(contexte);
+      }),
+    ),
+  // Témoin : un état qui suit une source, dont l'effet doit rester.
+  derive: () => {
+    const source = craftSignal(0).asReadonly();
+    return () =>
+      craftUse(
+        state('n', source, function* (contexte) {
+          yield* plus(contexte);
+        }),
+      );
+  },
+};
+
+let racine;
+let creerUn;
+let etats = [];
+let quantite = 0;
+let somme = 0;
+
+const chronometrer = (travail) => {
+  const debut = performance.now();
+  travail();
+  return performance.now() - debut;
+};
+const lire = () =>
+  chronometrer(() =>
+    runInCraftContext(racine, () => {
+      for (const n of etats) if (n) somme += craftUse(n());
+    }),
+  );
+const appeler = () =>
+  chronometrer(() =>
+    runInCraftContext(racine, () => {
+      for (const n of etats) {
+        if (n?.plus) craftUse(n.plus());
+        if (n?.moins) craftUse(n.moins());
+      }
+    }),
+  );
+
+globalThis.banc = {
+  ouvrir(cas, n) {
+    racine = CraftInjector.create({ providers: [] });
+    creerUn = runInCraftContext(racine, CAS[cas]);
+    etats = new Array(n).fill(null);
+    quantite = n;
+  },
+  creer: () =>
+    chronometrer(() => {
+      for (let i = 0; i < quantite; i++) {
+        const proprietaire = CraftInjector.create({
+          providers: [],
+          parent: racine,
+        });
+        etats[i] = runInCraftContext(proprietaire, creerUn);
+      }
+    }),
+  lire,
+  relire: lire,
+  appeler,
+  rappeler: appeler,
+  detruire() {
+    const temps = chronometrer(() => racine.destroy());
+    etats = [];
+    return temps;
+  },
+  somme: () => somme,
+};

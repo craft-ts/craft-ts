@@ -1,0 +1,514 @@
+{
+  "gestes": {
+    "stable": 20,
+    "entier": 25
+  },
+  "noms": {
+    "stable": [
+      "plus ligne 2",
+      "plus ligne 2 bis",
+      "plus ligne 4",
+      "moins ligne 1",
+      "details ligne 2",
+      "plus ligne 2, détail ouvert",
+      "expedier ligne 3",
+      "filtre closes",
+      "details close 1",
+      "plus close 2",
+      "vers brouillon",
+      "tape A",
+      "tape 3 refusé",
+      "remplit refusé",
+      "remplit ENCRE",
+      "ajouter",
+      "vers commandes",
+      "plus au retour",
+      "filtre closes au retour",
+      "plus close 2 au retour"
+    ],
+    "entier": [
+      "plus ligne 2",
+      "plus ligne 2 bis",
+      "plus ligne 4",
+      "moins ligne 1",
+      "details ligne 2",
+      "plus ligne 2, détail ouvert",
+      "expedier ligne 3",
+      "filtre closes",
+      "details close 1",
+      "plus close 2",
+      "vers brouillon",
+      "tape A",
+      "tape 3 refusé",
+      "remplit refusé",
+      "remplit ENCRE",
+      "ajouter",
+      "voir article 2 [unstable]",
+      "voir article 2 bis [unstable]",
+      "voir article 4 [unstable]",
+      "retirer le premier",
+      "voir article 1 [unstable]",
+      "vers commandes",
+      "plus au retour",
+      "filtre closes au retour",
+      "plus close 2 au retour"
+    ]
+  },
+  "r2": {
+    "stable": {
+      "completMin": 10,
+      "rapideMax": 0
+    },
+    "stable-corr": {
+      "completMin": 10,
+      "rapideMax": 0
+    },
+    "entier": {
+      "completMin": 10,
+      "rapideMax": 0
+    },
+    "entier-corr": {
+      "completMin": 10,
+      "rapideMax": 0
+    }
+  },
+  "r3": {
+    "stable": {
+      "lectures": 21,
+      "domDifferents": [],
+      "champApresRefus": [
+        ["CMDA", "CMDA"],
+        ["CMDA", "CMDA"]
+      ]
+    },
+    "stable-corr": {
+      "lectures": 21,
+      "domDifferents": [],
+      "champApresRefus": [
+        ["CMDA", "CMDA"],
+        ["CMDA", "CMDA"]
+      ]
+    },
+    "entier": {
+      "lectures": 26,
+      "domDifferents": [],
+      "champApresRefus": [
+        ["CMDA", "CMDA"],
+        ["CMDA", "CMDA"]
+      ]
+    },
+    "entier-corr": {
+      "lectures": 26,
+      "domDifferents": [],
+      "champApresRefus": [
+        ["CMDA", "CMDA"],
+        ["CMDA", "CMDA"]
+      ]
+    }
+  },
+  "r4": {
+    "stable": {
+      "adressesComparees": 711,
+      "etatsComparees": 186,
+      "exempleEtats": [
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:filtre / state:filtre#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:expediees / state:expediees#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / query:liste / query:liste#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#37 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#37 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#39 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#39 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#40 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#40 / state:ouverte / state:ouverte#1"
+      ],
+      "evenements": {
+        "route-activation": 3,
+        "primitive": 22,
+        "http": 8,
+        "dom": 21,
+        "storage": 1
+      },
+      "differences": 0
+    },
+    "stable-corr": {
+      "adressesComparees": 711,
+      "etatsComparees": 186,
+      "exempleEtats": [
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / state:filtre / state:filtre#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / state:expediees / state:expediees#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / query:liste / query:liste#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#38 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#38 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#39 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#39 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#40 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#40 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#41 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#41 / state:ouverte / state:ouverte#1"
+      ],
+      "evenements": {
+        "route-activation": 3,
+        "primitive": 22,
+        "http": 8,
+        "hover": 33,
+        "dom": 21,
+        "craft": 42,
+        "storage": 1
+      },
+      "differences": 0
+    },
+    "entier": {
+      "adressesComparees": 835,
+      "etatsComparees": 214,
+      "exempleEtats": [
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:filtre / state:filtre#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:expediees / state:expediees#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / query:liste / query:liste#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#37 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#37 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#39 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#39 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#40 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#40 / state:ouverte / state:ouverte#1"
+      ],
+      "evenements": {
+        "route-activation": 3,
+        "primitive": 27,
+        "http": 8,
+        "dom": 26,
+        "storage": 1
+      },
+      "differences": 0
+    },
+    "entier-corr": {
+      "adressesComparees": 835,
+      "etatsComparees": 214,
+      "exempleEtats": [
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / state:filtre / state:filtre#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / state:expediees / state:expediees#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / service:commandes#36 / query:liste / query:liste#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#38 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#38 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#39 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#39 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#40 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#40 / state:ouverte / state:ouverte#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#41 / state:quantite / state:quantite#1",
+        "component:App#16 / component:CraftRouterOutlet#18 / service:craftRouterOutletState#19 / component:PageCommandes#35 / component:LigneCommande#41 / state:ouverte / state:ouverte#1"
+      ],
+      "evenements": {
+        "route-activation": 3,
+        "primitive": 27,
+        "http": 8,
+        "hover": 43,
+        "dom": 26,
+        "craft": 52,
+        "storage": 1
+      },
+      "differences": 0
+    }
+  },
+  "r5": {
+    "stable-complet": {
+      "gestes": 20,
+      "etapes": 21,
+      "jouees": 21,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "requetesPendantRejeu": 0,
+      "requetesAuMontage": 1,
+      "domFinalEgal": true,
+      "journal": [],
+      "passe": true
+    },
+    "stable-rapide": {
+      "gestes": 20,
+      "etapes": 21,
+      "jouees": 21,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "requetesPendantRejeu": 0,
+      "requetesAuMontage": 1,
+      "domFinalEgal": true,
+      "journal": [],
+      "passe": true
+    },
+    "entier-complet": {
+      "gestes": 25,
+      "etapes": 26,
+      "jouees": 26,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 8,
+      "restaurations": 4,
+      "requetesPendantRejeu": 0,
+      "requetesAuMontage": 1,
+      "domFinalEgal": true,
+      "journal": [
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change"
+      ],
+      "passe": false
+    },
+    "entier-rapide": {
+      "gestes": 25,
+      "etapes": 26,
+      "jouees": 26,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 8,
+      "restaurations": 4,
+      "requetesPendantRejeu": 0,
+      "requetesAuMontage": 1,
+      "domFinalEgal": true,
+      "journal": [
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change",
+        "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+        "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+        "restauration primitive-change"
+      ],
+      "passe": false
+    },
+    "requeteEtRoute": {
+      "stable-complet": {
+        "requetesTerminees": 3,
+        "routes": 2,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1
+      },
+      "stable-rapide": {
+        "requetesTerminees": 3,
+        "routes": 2,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1
+      },
+      "entier-complet": {
+        "requetesTerminees": 3,
+        "routes": 2,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1
+      },
+      "entier-rapide": {
+        "requetesTerminees": 3,
+        "routes": 2,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1
+      }
+    },
+    "minifie": {
+      "gestes": 20,
+      "etapes": 21,
+      "jouees": 21,
+      "domDifferents": [],
+      "gestesSansPas": [],
+      "ecarts": 0,
+      "erreurs": 0,
+      "alertes": 0,
+      "restaurations": 0,
+      "requetesPendantRejeu": 0,
+      "requetesAuMontage": 1,
+      "domFinalEgal": true,
+      "journal": [],
+      "passe": true,
+      "differences": 3
+    }
+  },
+  "r6": {
+    "decaleLignes": {
+      "lecturesAdressesDifferentes": 21,
+      "lecturesEtatsDifferentes": 0,
+      "premiereAdresse": {
+        "etape": "montage",
+        "rang": 12,
+        "complet": "li d95ce3711a15d165/ stable resolved=",
+        "autre": "li 0248e964d1809c30/ stable resolved="
+      },
+      "domDifferents": [],
+      "differences": 11,
+      "premiereDifference": {
+        "path": "events.5.payload.replayTarget.componentPath.0",
+        "complet": "cb3cb2fdbdf8fe09",
+        "rapide": "6edcab36bdc447ea"
+      },
+      "rejeu": {
+        "gestes": 20,
+        "etapes": 21,
+        "jouees": 0,
+        "domDifferents": [
+          "plus ligne 2",
+          "plus ligne 2 bis",
+          "plus ligne 4",
+          "moins ligne 1",
+          "details ligne 2",
+          "plus ligne 2, détail ouvert",
+          "expedier ligne 3",
+          "filtre closes",
+          "details close 1",
+          "plus close 2",
+          "vers brouillon",
+          "tape A",
+          "tape 3 refusé",
+          "remplit refusé",
+          "remplit ENCRE",
+          "ajouter",
+          "vers commandes",
+          "plus au retour",
+          "filtre closes au retour",
+          "plus close 2 au retour"
+        ],
+        "gestesSansPas": [
+          "plus ligne 2 bis",
+          "plus ligne 4",
+          "moins ligne 1",
+          "details ligne 2",
+          "plus ligne 2, détail ouvert",
+          "expedier ligne 3",
+          "filtre closes",
+          "details close 1",
+          "plus close 2",
+          "vers brouillon",
+          "tape A",
+          "tape 3 refusé",
+          "remplit refusé",
+          "remplit ENCRE",
+          "ajouter",
+          "vers commandes",
+          "plus au retour",
+          "filtre closes au retour",
+          "plus close 2 au retour"
+        ],
+        "ecarts": 1,
+        "erreurs": 0,
+        "alertes": 0,
+        "restaurations": 0,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1,
+        "domFinalEgal": false,
+        "premierDom": {
+          "etape": "plus ligne 2",
+          "enregistre": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"commandes\"><h1>Commandes</h1><div class=\"filtres\"><button aria-pressed=\"true\" type=\"button\">Ouvertes</button><button aria-pressed=\"false\" type=\"button\">Closes</button></div><p class=\"bilan\">0 expédiée(s)</p><ul><li class=\"ligne\"><strong>Faure</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Durand</strong><button type=\"button\">−</button><span class=\"quantite\">2</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Morel</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Petit</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li></ul></section></div></div>",
+          "rejoue": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"commandes\"><h1>Commandes</h1><div class=\"filtres\"><button aria-pressed=\"true\" type=\"button\">Ouvertes</button><button aria-pressed=\"false\" type=\"button\">Closes</button></div><p class=\"bilan\">0 expédiée(s)</p><ul><li class=\"ligne\"><strong>Faure</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Durand</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Morel</strong><button type=\"button\">−</button><span class=\"quantite\">2</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li><li class=\"ligne\"><strong>Petit</strong><button type=\"button\">−</button><span class=\"quantite\">1</span><button type=\"button\">+</button><button aria-expanded=\"false\" type=\"button\">Détails</button><button type=\"button\">Expédier</button></li></ul></section></div></div>"
+        },
+        "premierEcart": "{\"eventId\":\"event-my9wols1-ry9f9f\",\"expected\":{\"component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:quantite / state:quantite#1\":2},\"actual\":{\"component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state:quantite / state:quantite#1\":1},\"recovery\":{\"state\":{\"component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / component:LigneCommande#38 / state",
+        "journal": [],
+        "passe": false
+      }
+    },
+    "sansComposant": {
+      "lecturesAdressesDifferentes": 0,
+      "lecturesEtatsDifferentes": 21,
+      "premierEtat": {
+        "etape": "montage",
+        "rang": 0,
+        "complet": "component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:filtre / state:filtre#1",
+        "autre": "component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:filtre / state:filtre#1"
+      },
+      "domDifferents": [],
+      "differences": 102,
+      "premiereDifference": {
+        "path": "head.initialSnapshot.component:App#16 / component:CraftRouterOutlet#17 / service:craftRouterOutletState#18 / component:PageCommandes#34 / service:commandes#35 / state:filtre / state:filtre#1",
+        "complet": "ouvertes"
+      },
+      "rejeuStable": {
+        "gestes": 20,
+        "etapes": 21,
+        "jouees": 21,
+        "domDifferents": [],
+        "gestesSansPas": [],
+        "ecarts": 0,
+        "erreurs": 0,
+        "alertes": 0,
+        "restaurations": 0,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1,
+        "domFinalEgal": true,
+        "journal": [],
+        "passe": true
+      },
+      "rejeuEntier": {
+        "gestes": 25,
+        "etapes": 26,
+        "jouees": 26,
+        "domDifferents": [
+          "voir article 2 [unstable]",
+          "voir article 2 bis [unstable]",
+          "voir article 4 [unstable]",
+          "voir article 1 [unstable]"
+        ],
+        "gestesSansPas": [],
+        "ecarts": 0,
+        "erreurs": 0,
+        "alertes": 8,
+        "restaurations": 4,
+        "requetesPendantRejeu": 0,
+        "requetesAuMontage": 1,
+        "domFinalEgal": true,
+        "premierDom": {
+          "etape": "voir article 2 [unstable]",
+          "enregistre": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"brouillon\"><h1>Nouvelle commande</h1><label>Référence <input type=\"text\" .value=\"ENCRE\"></input></label><p class=\"apercu\">Réf. ENCRE</p><h2>Articles</h2><ul><li><span>Papier</span><button type=\"button\">vu 0</button></li><li><span>Encre</span><button type=\"button\">vu 1</button></li><li><span>Colle</span><button type=\"button\">vu 0</button></li><li><span>Article 4</span><button type=\"button\">vu 0</button></li></ul><button type=\"button\">Ajouter</button><button type=\"button\">Retirer le premier</button></section></div></div>",
+          "rejoue": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"brouillon\"><h1>Nouvelle commande</h1><label>Référence <input type=\"text\" .value=\"ENCRE\"></input></label><p class=\"apercu\">Réf. ENCRE</p><h2>Articles</h2><ul><li><span>Papier</span><button type=\"button\">vu 0</button></li><li><span>Encre</span><button type=\"button\">vu 0</button></li><li><span>Colle</span><button type=\"button\">vu 0</button></li><li><span>Article 4</span><button type=\"button\">vu 0</button></li></ul><button type=\"button\">Ajouter</button><button type=\"button\">Retirer le premier</button></section></div></div>"
+        },
+        "journal": [
+          "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+          "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+          "restauration primitive-change",
+          "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+          "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+          "restauration primitive-change",
+          "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+          "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+          "restauration primitive-change",
+          "alerte [Interaction non prouvée] Cible Craft unstable-identity pour LigneArticle:button:voir:click : action rejouée par invocation, sans ses gestionnaires.",
+          "alerte [Invocation non exécutée] Aucun appel Craft ni activation différée enregistrés après le clic LigneArticle:button:voir:click (corrélation absente).",
+          "restauration primitive-change"
+        ],
+        "passe": false
+      }
+    },
+    "sansResync": {
+      "lecturesAdressesDifferentes": 0,
+      "lecturesEtatsDifferentes": 0,
+      "domDifferents": ["tape 3 refusé", "remplit refusé"],
+      "premierDom": {
+        "etape": "tape 3 refusé",
+        "complet": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"brouillon\"><h1>Nouvelle commande</h1><label>Référence <input type=\"text\" .value=\"CMDA\"></input></label><p class=\"apercu\">Réf. CMDA</p><h2>Articles</h2><ul><li><span>Papier</span><button type=\"button\">vu 0</button></li><li><span>Encre</span><button type=\"button\">vu 0</button></li><li><span>Colle</span><button type=\"button\">vu 0</button></li></ul><button type=\"button\">Ajouter</button><button type=\"button\">Retirer le premier</button></section></div></div>",
+        "autre": "<div id=\"mount\"><div class=\"app\"><header><nav><button type=\"button\">Commandes</button><button type=\"button\">Nouvelle</button></nav></header><section class=\"brouillon\"><h1>Nouvelle commande</h1><label>Référence <input type=\"text\" .value=\"CMDA3\"></input></label><p class=\"apercu\">Réf. CMDA</p><h2>Articles</h2><ul><li><span>Papier</span><button type=\"button\">vu 0</button></li><li><span>Encre</span><button type=\"button\">vu 0</button></li><li><span>Colle</span><button type=\"button\">vu 0</button></li></ul><button type=\"button\">Ajouter</button><button type=\"button\">Retirer le premier</button></section></div></div>"
+      },
+      "differences": 0
+    }
+  }
+}

@@ -1,0 +1,521 @@
+// @ts-nocheck
+// Sonde S0 : sonde de comportement. Ce n'est pas un test : elle écrit dans
+// SORTIE (JSON) ce que le moteur fait, à comparer entre `main` et un correctif.
+// À copier en `libs/core/src/lib/zz.spec.ts` le temps d'un passage.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import {
+  CraftInjector,
+  runInCraftContext,
+  inject,
+  effect,
+  DestroyRef,
+} from './host/craft-compat';
+import {
+  craftSignal,
+  craftBatch,
+  ɵcreateReserve,
+  ɵholdReserve,
+  ɵrunInReserve,
+  ɵwakeReserves,
+} from './host/craft-signal';
+import { state } from './state';
+import { craftMethod } from './craft-method';
+import { craftExpose } from './craft-primitive-gen';
+import { craftUse } from './craft-use';
+import { withProviders } from './with-providers';
+import { provideFnWrapper, provideFnWrapObserver } from './fn-wrapper';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { ɵinjectCraftMethodReplayRegistry } from './craft-method-replay-registry';
+import { ɵinjectAppSnapshotRegistry } from './take-app-snapshot';
+import { ɵHOST_TAG_LIST, ɵinjectHostName } from './craft-service';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+
+const o = {};
+const essai = (k, f) => {
+  try {
+    o[k] = f();
+  } catch (e) {
+    o[k] = 'ERR ' + e.message;
+    if (process.env.PILE) console.log(k, e.stack);
+  }
+};
+const lu = (f) => {
+  try {
+    return f();
+  } catch (e) {
+    return 'ERR ' + e.message;
+  }
+};
+const mk = () => CraftInjector.create({ providers: [] });
+const dans = (f) => {
+  const injecteur = mk();
+  return runInCraftContext(injecteur, () => f(injecteur));
+};
+const mets = function* ({ set }) {
+  yield* craftMethod('mets', (v) => set(v));
+};
+const contexte = () => {
+  const c = injectStateMethodRuntimeContext();
+  return c ? [c.kind, c.get(), String(c.originalSource)] : null;
+};
+
+it('sonde', () => {
+  essai('aba en effet', () =>
+    dans(() => {
+      const n = craftUse(state('n', 0, mets));
+      const t = craftSignal(0);
+      const runs = [];
+      effect(() => runs.push(craftUse(n())));
+      effect(() => {
+        if (t()) {
+          craftUse(n.mets(1));
+          craftUse(n.mets(0));
+        }
+      });
+      t.set(1);
+      return runs;
+    }),
+  );
+  essai('aba en lot', () =>
+    dans(() => {
+      const n = craftUse(state('n', 0, mets));
+      const runs = [];
+      effect(() => runs.push(craftUse(n())));
+      craftBatch(() => {
+        craftUse(n.mets(1));
+        craftUse(n.mets(0));
+      });
+      return runs;
+    }),
+  );
+  essai('valeurs egales : combien de relances', () =>
+    dans(() => {
+      const n = craftUse(state('n', 0, mets));
+      const vu = [];
+      effect(() => vu.push(String(craftUse(n()))));
+      const lecteurs = craftSignal(0);
+      effect(() => {
+        if (lecteurs()) {
+          craftUse(n.mets(5));
+          craftUse(n.mets(vu.length > 0 ? Number(vu.at(-1)) : 0));
+        }
+      });
+      for (const v of [0, -0, 0, NaN, NaN, 1, 1]) craftUse(n.mets(v));
+      craftBatch(() => {
+        craftUse(n.mets(2));
+        craftUse(n.mets(1));
+      });
+      lecteurs.set(1);
+      const objet = { a: 1 };
+      const o2 = craftUse(state('o', objet, mets));
+      let lectures = 0;
+      effect(() => (craftUse(o2()), lectures++));
+      craftUse(o2.mets(objet));
+      craftUse(o2.mets({ a: 1 }));
+      return [vu, lectures, Object.is(craftUse(o2()), objet)];
+    }),
+  );
+  essai('derive : valeur locale puis source a-b-a', () =>
+    dans(() => {
+      const s = craftSignal('a');
+      const d = craftUse(state('d', s.asReadonly(), mets));
+      craftUse(d());
+      craftUse(d.mets('local'));
+      s.set('b');
+      s.set('a');
+      return craftUse(d());
+    }),
+  );
+  essai('derive d’un lecteur d’état', () =>
+    dans(() => {
+      const s = craftUse(state('s', 'a', mets));
+      const d = craftUse(state('d', s, mets));
+      craftUse(d());
+      craftUse(d.mets('local'));
+      craftUse(s.mets('b'));
+      craftUse(s.mets('a'));
+      return craftUse(d());
+    }),
+  );
+  essai('methode', () =>
+    dans((inj) => {
+      const vu = [];
+      const n = craftUse(
+        state('n', 0, function* ({ update }) {
+          yield* craftMethod('plus', function* () {
+            vu.push(
+              inject(ɵHOST_TAG_LIST),
+              ɵinjectHostName(),
+              contexte(),
+            );
+            update((x) => x + 1);
+          });
+        }),
+      );
+      const reg = ɵinjectCraftMethodReplayRegistry();
+      vu.push(reg.addresses());
+      craftUse(n.plus());
+      reg.invoke(reg.addresses()[0], undefined, []);
+      vu.push(craftUse(n()), reg.addresses());
+      inj.destroy();
+      vu.push(lu(() => (craftUse(n.plus()), craftUse(n()))));
+      vu.push(reg.addresses());
+      return vu;
+    }),
+  );
+  essai('methode jamais appelee puis detruite', () =>
+    dans((inj) => {
+      const n = craftUse(
+        state('n', 0, function* ({ update }) {
+          yield* craftMethod('plus', () => {
+            update((x) => x + 1);
+            return [
+              inject(CraftInjector).destroyed,
+              inject(ɵHOST_TAG_LIST),
+              ɵinjectHostName(),
+            ];
+          });
+        }),
+      );
+      inj.destroy();
+      return [lu(() => craftUse(n.plus())), lu(() => craftUse(n()))];
+    }),
+  );
+  essai('rejeu d’une methode jamais appelee', () =>
+    dans(() => {
+      const n = craftUse(state('n', 0, mets));
+      const reg = ɵinjectCraftMethodReplayRegistry();
+      const adresses = reg.addresses();
+      reg.invoke(adresses[0], undefined, [7]);
+      return [adresses, craftUse(n())];
+    }),
+  );
+  essai('ordre de destruction', () => {
+    const inj = mk();
+    const l = [];
+    runInCraftContext(inj, () => {
+      inject(DestroyRef).onDestroy(() => l.push('proprietaire 1'));
+      const n = craftUse(
+        state('n', 0, function* () {
+          inject(DestroyRef).onDestroy(() => l.push('insertion n'));
+          yield* craftMethod('m', () => {
+            inject(DestroyRef).onDestroy(() => l.push('methode m'));
+          });
+          yield* craftMethod('tard', () => {
+            inject(DestroyRef).onDestroy(() => l.push('methode tard'));
+          });
+        }),
+      );
+      const p = craftUse(
+        state('p', 0, function* () {
+          inject(DestroyRef).onDestroy(() => l.push('insertion p'));
+        }),
+      );
+      inject(DestroyRef).onDestroy(() => l.push('proprietaire 2'));
+      craftUse(n.m());
+      craftUse(n.tard());
+    });
+    inj.destroy();
+    return l;
+  });
+  essai('DestroyRef fourni a la main', () => {
+    const l = [];
+    const callbacks = [];
+    const main = {
+      destroyed: false,
+      onDestroy(f) {
+        callbacks.push(f);
+        return () => callbacks.splice(callbacks.indexOf(f), 1);
+      },
+    };
+    const inj = CraftInjector.create({
+      providers: [{ provide: DestroyRef, useValue: main }],
+    });
+    let n;
+    runInCraftContext(inj, () => {
+      n = craftUse(
+        state('n', 0, function* () {
+          inject(DestroyRef).onDestroy(() => l.push('insertion'));
+          yield* craftMethod('m', () => {
+            inject(DestroyRef).onDestroy(() => l.push('methode'));
+          });
+        }),
+      );
+      craftUse(n.m());
+    });
+    const avant = callbacks.length > 0;
+    for (const f of [...callbacks]) f();
+    return [avant, l.slice()];
+  });
+  essai('ecoute tardive', () =>
+    dans(() => {
+      const reg = ɵinjectCraftPrimitiveRegistry();
+      const l = [];
+      const n = craftUse(state('n', 0, mets));
+      craftUse(n.mets(1));
+      const stop = reg.onChange((a) => l.push('un ' + a));
+      craftUse(n.mets(1));
+      craftUse(n.mets(2));
+      const stop2 = reg.onChange((a) => l.push('deux ' + a));
+      craftUse(n.mets(3));
+      stop();
+      craftUse(n.mets(4));
+      stop2();
+      craftUse(n.mets(5));
+      return l;
+    }),
+  );
+  essai('ecoute commencee dans un lot, apres une ecriture', () =>
+    dans(() => {
+      const reg = ɵinjectCraftPrimitiveRegistry();
+      const l = [];
+      const n = craftUse(state('n', 0, mets));
+      craftBatch(() => {
+        reg.onChange((a) => l.push(a));
+        craftUse(n.mets(1));
+      });
+      return l;
+    }),
+  );
+  essai('ecoute commencee dans un effet relance', () =>
+    dans(() => {
+      const reg = ɵinjectCraftPrimitiveRegistry();
+      const l = [];
+      const n = craftUse(state('n', 0, mets));
+      const t = craftSignal(0);
+      let pose = false;
+      effect(() => {
+        t();
+        if (!pose) {
+          pose = true;
+          reg.onChange((a) => l.push(a));
+        }
+      });
+      t.set(1);
+      craftUse(n.mets(1));
+      return l;
+    }),
+  );
+  essai('ecoute apres destruction', () =>
+    dans(() => {
+      const reg = ɵinjectCraftPrimitiveRegistry();
+      const l = [];
+      const proprietaire = CraftInjector.create({
+        providers: [],
+        parent: inject(CraftInjector),
+      });
+      const n = runInCraftContext(proprietaire, () =>
+        craftUse(state('n', 0, mets)),
+      );
+      proprietaire.destroy();
+      reg.onChange((a) => l.push(a));
+      lu(() => craftUse(n.mets(1)));
+      return [l, reg.list().length];
+    }),
+  );
+  essai('methode appelee d’abord dans une vue gardee', () =>
+    dans(() => {
+      const l = [];
+      const source = craftSignal(0);
+      const vue = ɵcreateReserve();
+      const n = ɵrunInReserve(vue, () =>
+        craftUse(
+          state('n', 0, function* () {
+            yield* craftMethod('suis', () => {
+              effect(() => l.push(source()));
+            });
+          }),
+        ),
+      );
+      const autre = ɵcreateReserve();
+      ɵrunInReserve(autre, () => craftUse(n.suis()));
+      ɵholdReserve(vue);
+      source.set(1);
+      ɵholdReserve(autre);
+      source.set(2);
+      ɵwakeReserves([vue]);
+      source.set(3);
+      ɵwakeReserves([autre]);
+      return l;
+    }),
+  );
+  essai('methode appelee depuis l’effet d’une autre vue', () =>
+    dans(() => {
+      const l = [];
+      const source = craftSignal(0);
+      const vue = ɵcreateReserve();
+      const n = craftUse(
+        state('n', 0, function* () {
+          yield* craftMethod('suis', () => {
+            effect(() => l.push(source()));
+          });
+        }),
+      );
+      ɵrunInReserve(vue, () => effect(() => craftUse(n.suis())));
+      ɵholdReserve(vue);
+      source.set(1);
+      ɵwakeReserves([vue]);
+      source.set(2);
+      return l;
+    }),
+  );
+  essai('etat cree dans l’insertion d’un autre', () =>
+    dans(() => {
+      const vu = [];
+      const n = craftUse(
+        state('dehors', 'D', function* () {
+          const dedans = yield* state('petit', 'd', function* () {
+            yield* craftMethod('qui', () => {
+              vu.push(contexte(), inject(ɵHOST_TAG_LIST));
+            });
+          });
+          yield* craftMethod('moi', () => {
+            vu.push(contexte(), inject(ɵHOST_TAG_LIST));
+          });
+          yield* craftExpose('dedans', dedans);
+        }),
+      );
+      craftUse(n.dedans.qui());
+      craftUse(n.moi());
+      return vu;
+    }),
+  );
+  essai('craftMethod dans la fabrique d’un etat imbrique', () =>
+    dans(() => {
+      const vu = [];
+      const n = craftUse(
+        state('dehors', 'D', function* () {
+          const dedans = yield* state('dedans', function* () {
+            yield* craftMethod('fab', () => {
+              vu.push(contexte());
+            }).pipe(withProviders(() => []));
+            const f = yield* craftMethod('fab2', () => {
+              vu.push(contexte());
+            });
+            craftUse(f());
+            return 'd';
+          });
+          craftUse(dedans());
+        }),
+      );
+      return vu;
+    }),
+  );
+  essai('craftMethod creee dans une fonction exposee', () =>
+    dans(() => {
+      const vu = [];
+      const n = craftUse(
+        state('n', 0, function* () {
+          yield* craftExpose('fabrique', () => {
+            const f = craftUse(
+              craftMethod('tard', () => {
+                vu.push(contexte(), inject(ɵHOST_TAG_LIST));
+              }),
+            );
+            craftUse(f());
+          });
+        }),
+      );
+      lu(() => craftUse(n.fabrique()));
+      return vu;
+    }),
+  );
+  essai('plusieurs insertions', () =>
+    dans(() => {
+      const vu = [];
+      const n = craftUse(
+        state(
+          'n',
+          0,
+          function* () {
+            yield* craftMethod('a', () => {
+              vu.push(contexte()?.[1], inject(ɵHOST_TAG_LIST));
+            });
+          },
+          function* () {
+            yield* craftMethod('b', () => {
+              vu.push(contexte()?.[1], inject(ɵHOST_TAG_LIST));
+            });
+          },
+        ),
+      );
+      craftUse(n.a());
+      craftUse(n.b());
+      return vu;
+    }),
+  );
+  essai('withProviders, enveloppe et observateur', () =>
+    dans(() => {
+      const l = [];
+      const enveloppe = provideFnWrapper(
+        'I understand the risk of runtime DI',
+        function* (f, self, args) {
+          l.push('enveloppe ' + inject(ɵHOST_TAG_LIST).join('/'));
+          return yield* f.apply(self, args);
+        },
+      );
+      const observateur = provideFnWrapObserver(() => l.push('observe'));
+      const n = craftUse(
+        state('n', 0, function* () {
+          yield* craftMethod('simple', () => l.push('simple'));
+          yield* craftMethod('propre', () => l.push('propre')).pipe(
+            withProviders(() => [enveloppe]),
+          );
+        }).pipe(withProviders(() => [enveloppe, observateur])),
+      );
+      l.push('cree');
+      craftUse(n.simple());
+      craftUse(n.propre());
+      return l;
+    }),
+  );
+  essai('membres', () =>
+    dans(() => {
+      const n = craftUse(state('n', { a: 1 }, mets));
+      const cles = [Reflect.ownKeys(n).map(String), Object.keys(n)];
+      return [
+        cles,
+        craftUse(n.hasException()),
+        craftUse(n.exceptions()),
+        craftUse(n.hasSchema()),
+        craftUse(n()),
+      ];
+    }),
+  );
+  essai('membre hasException expose par l’insertion', () =>
+    dans(() => {
+      const n = craftUse(
+        state('n', 0, function* () {
+          yield* craftExpose('hasException', () => 'de l’insertion');
+        }),
+      );
+      return lu(() => craftUse(n.hasException()));
+    }),
+  );
+  essai('instantane', () =>
+    dans((inj) => {
+      craftUse(state('n', 1, mets));
+      craftUse(state('p', 2));
+      const app = ɵinjectAppSnapshotRegistry();
+      const un = app.snapshot();
+      inj.destroy();
+      return [un, app.snapshot()];
+    }),
+  );
+  essai('restauration et amorcage', () =>
+    dans(() => {
+      const reg = ɵinjectCraftPrimitiveRegistry();
+      const a = craftUse(state('n', 1, mets));
+      const adresse = reg.list()[0].address;
+      reg.restore({ [adresse]: 5, [adresse.replace('#1', '#2')]: 6 });
+      const b = craftUse(state('n', 1, mets));
+      reg.prime({ 'p#1': 9 });
+      const [exemple] = [adresse.replace(/n#1$/, 'p#1')];
+      reg.prime({ [exemple]: 9 });
+      const c = craftUse(state('p', 1));
+      return [adresse, craftUse(a()), craftUse(b()), craftUse(c())];
+    }),
+  );
+  writeFileSync(process.env.SORTIE, JSON.stringify(o, null, 1));
+});

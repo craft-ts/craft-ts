@@ -1,0 +1,4 @@
+// Sonde P0 : ce que la page reçoit à la place de `@craft-ts/component` dans les
+// variantes `rapide` et `plancher`. Les exports nommés l'emportent sur l'étoile.
+export * from '@craft-ts/component';
+export { bootstrapCraft, provideCraftRootComponent } from './rt-e1';

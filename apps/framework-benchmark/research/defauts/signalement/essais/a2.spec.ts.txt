@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+// Fausse alerte : `selectOrCreate` dans une liaison (forme de apps/demo
+// examples/primitives/granular-mutation). La liaison lit le registre des
+// entrées, crée la sienne, puis lit son statut : la vue est juste.
+import { mutation } from '@craft-ts/core';
+import { expect, it, vi } from 'vitest';
+import { button, craftComponent, div, span } from '@craft-ts/component';
+import { renderCraftComponent } from '../../libs/component/src/lib/testing';
+
+it('selectOrCreate dans une liaison disabled et dans un texte', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  let release!: () => void;
+  const Page: any = (craftComponent as any)('SelectOrCreatePage', function* (): any {
+    const rename: any = yield* (mutation as any)('rename', {
+      method: (id: string) => id,
+      identifier: (id: string) => id,
+      loader: ({ params }: { params: string }) => new Promise((resolve) => { release = () => resolve({ id: params }); }),
+    });
+    (globalThis as any).rename = rename;
+    return div([
+      button('Rename', {
+        type: 'button',
+        disabled: function* (): any { return (yield* rename.selectOrCreate('u1').status()) === 'loading'; },
+        *click(): any { yield* rename.mutate('u1'); },
+      }, ['go ']),
+      span(() => rename.selectOrCreate('u2').status()),
+    ]);
+  });
+  const view: any = await (renderCraftComponent as any)(Page);
+  const control = view.nativeElement.querySelector('button') as HTMLButtonElement;
+  const etat = () => `disabled=${control.disabled} texte=${JSON.stringify(view.nativeElement.textContent)}`;
+  const messages = () => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[craft render]'));
+  console.log('@@ au montage :', etat(), '| messages =', messages().length);
+  for (const m of messages()) console.log('@@   ', m.slice(0, 170));
+  expect(control.disabled).toBe(false);
+  control.click();
+  await new Promise((r) => setTimeout(r, 10));
+  await view.flush?.();
+  console.log('@@ pendant la mutation :', etat(), '| entrée u1 existe =', (globalThis as any).rename.select('u1') !== undefined);
+  expect(control.disabled).toBe(true);
+  release();
+  await new Promise((r) => setTimeout(r, 10));
+  await view.flush?.();
+  console.log('@@ après la mutation :', etat(), '| messages =', messages().length);
+  expect(control.disabled).toBe(false);
+  warn.mockRestore();
+  view.destroy();
+});

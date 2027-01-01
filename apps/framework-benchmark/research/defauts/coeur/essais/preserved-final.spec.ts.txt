@@ -1,0 +1,46 @@
+import { signal, createCraftChildInjector, DestroyRef } from '../../../libs/core/src/lib/host/craft-compat';
+import { craftBatch, ɵcreateReserve, ɵrunInReserve, ɵholdReserve, ɵwakeReserves, craftWatch } from '../../../libs/core/src/lib/host/craft-signal';
+import { setupCraftServiceTest } from '../../../libs/core/src/lib/setup-craft-service-test';
+import { preservedResource as neu } from '../../../libs/core/src/lib/preserved-resource';
+import { preservedResource as old } from './old-preserved';
+const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+function side(make: any, stream: boolean, dflt: any) {
+  const { injector } = setupCraftServiceTest(); const page = createCraftChildInjector([], injector, 'page');
+  const params = signal<any>('p0'); const jobs: any[] = []; const seen: string[] = []; const reserve = ɵcreateReserve();
+  const res = page.run(() => ɵrunInReserve(reserve, () => make({ params, defaultValue: dflt, loader: ({ params: p }: any) => new Promise((ok, ko) => jobs.push({ ok, ko, p })) }))) as any;
+  const read = () => { let v: any; try { v = res.value(); } catch (e) { v = 'T' + e; } return JSON.stringify([res.status(), v ?? null, res.hasValue(), res.isLoading(), String(res.error()), res.state() ?? null]); };
+  const w = craftWatch(() => { seen.push(read()); });
+  page.run(() => page.get(DestroyRef)).onDestroy(() => seen.push('hook:' + read()));
+  return { page, params, jobs, seen, res, read, reserve, w };
+}
+const names = ['param', 'undef', 'ok', 'ko', 'reload', 'cancel', 'set', 'update', 'vset', 'vupdate', 'restore', 'restoreError', 'hold', 'wake', 'batchset', 'kill', 'destroy', 'batchkill'];
+it('same resource before and after its owner ends', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const diffs = new Map<string, { n: number; ex: string }>(); let alive = 0, runs = 0;
+  for (let seed = 1; seed <= 4000; seed++) {
+    const r = rng(seed); const dflt = seed % 2 ? undefined : 'D';
+    const a = side(old, false, dflt), b = side(neu, false, dflt); let dead = false, manual = false, held = false; const trail: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      let op = names[Math.floor(r() * names.length)]; const pick = r();
+      if (['kill', 'destroy', 'batchkill'].includes(op) && r() < 0.7) op = 'ok';
+      if (op === 'kill' || op === 'batchkill') { if (dead) continue; dead = true; }
+      if (op === 'destroy') manual = true;
+      if (op === 'hold') { if (held) continue; held = true; } if (op === 'wake') { if (!held) continue; held = false; }
+      trail.push(op); const errs: string[] = [];
+      for (const s of [a, b]) { try {
+        const j = s.jobs[Math.floor(pick * s.jobs.length)];
+        ({ param: () => s.params.set('p' + (i % 3)), undef: () => s.params.set(undefined), ok: () => j?.ok('v' + i), ko: () => j?.ko(new Error('e' + i)), reload: () => s.res.reload(), cancel: () => s.res.cancelLoading(), set: () => s.res.set('s' + i), update: () => s.res.update((v: any) => v + '+'), vset: () => s.res.value.set('V' + i), vupdate: () => s.res.value.update((v: any) => v + '*'), restore: () => s.res.restore('r' + i), restoreError: () => s.res.restoreError(new Error('x')), hold: () => ɵholdReserve(s.reserve), wake: () => ɵwakeReserves([s.reserve]), batchset: () => craftBatch(() => { s.res.set('b' + i); s.params.set('q' + i); }), kill: () => s.page.destroy(), destroy: () => s.res.destroy(), batchkill: () => craftBatch(() => s.page.destroy()) } as any)[op]();
+        errs.push('');
+      } catch (e) { errs.push(String(e)); } }
+      await flush(); runs++; if (!dead) alive++;
+      const x = a.read(), y = b.read(); const sx = a.seen.splice(0).join('|'), sy = b.seen.splice(0).join('|');
+      if (x !== y || errs[0] !== errs[1] || sx.split('|').at(-1) !== sy.split('|').at(-1) || a.jobs.length !== b.jobs.length) {
+        const key = `${dead ? 'owner dead' : 'OWNER ALIVE'}${manual ? '+destroy()' : ''} op=${op} ${x !== y ? 'STATE' : 'notifications'}`;
+        const d = diffs.get(key) ?? { n: 0, ex: `${trail.slice(-5)} | old ${x} seen ${sx} | new ${y} seen ${sy} ${errs}` }; d.n++; diffs.set(key, d); break;
+      }
+    }
+    a.w.destroy(); b.w.destroy();
+  }
+  console.log(`steps ${runs}, alive ${alive}`); for (const [k, d] of [...diffs].sort((p, q) => q[1].n - p[1].n)) console.log(k, d.n, '\n   ', d.ex);
+}, 600000);

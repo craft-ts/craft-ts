@@ -1,0 +1,58 @@
+// @ts-nocheck
+// Sonde S0 : deux cas rares, lus dans le code puis essayés. Ils peuvent différer
+// de `main` (voir README). Même emploi que `comportement.spec.ts.txt`.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext } from './host/craft-compat';
+import { craftBatch } from './host/craft-signal';
+import { state } from './state';
+import { craftMethod } from './craft-method';
+import { craftUse } from './craft-use';
+import { ɵinjectCraftPrimitiveRegistry } from './craft-primitive-registry';
+import { injectStateMethodRuntimeContext } from './state-method-runtime-context';
+
+const dans = (f) =>
+  runInCraftContext(CraftInjector.create({ providers: [] }), f);
+
+it('limites', () => {
+  const o = {};
+  o['ecrire puis ecouter, dans le meme lot'] = dans(() => {
+    const reg = ɵinjectCraftPrimitiveRegistry();
+    const l = [];
+    const n = craftUse(
+      state('n', 0, function* ({ set }) {
+        yield* craftMethod('mets', (v) => set(v));
+      }),
+    );
+    craftBatch(() => {
+      craftUse(n.mets(1));
+      reg.onChange((a) => l.push(a));
+    });
+    return l;
+  });
+  o['methode de fabrique qui cree une craftMethod apres coup'] = dans(() => {
+    const vu = [];
+    let fab;
+    craftUse(
+      state(
+        'n',
+        function* () {
+          fab = yield* craftMethod('fab', () => {
+            const f = craftUse(
+              craftMethod('tard', () => {
+                const c = injectStateMethodRuntimeContext();
+                vu.push(c ? String(c.originalSource).slice(0, 40) : null);
+              }),
+            );
+            craftUse(f());
+          });
+          return 0;
+        },
+        function* () {},
+      ),
+    );
+    craftUse(fab());
+    return vu;
+  });
+  writeFileSync(process.env.SORTIE, JSON.stringify(o, null, 1));
+});

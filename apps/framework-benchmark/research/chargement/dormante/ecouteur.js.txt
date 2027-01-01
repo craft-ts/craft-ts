@@ -1,0 +1,55 @@
+// Seul JavaScript de la page dormante, en ligne après le HTML prébâti.
+// `preparer.mjs` remplace PRECHARGE (liste de fichiers) et ENTREE, puis minifie.
+(() => {
+  const file = [];
+  let commence = false;
+  const retenus = ['click', 'keydown', 'submit'];
+  // `pointerdown` et `focusin` réveillent sans rien retenir. Pas de survol.
+  const hatifs = ['pointerdown', 'focusin'];
+
+  const reveiller = () => {
+    if (commence) return;
+    commence = true;
+    for (const href of PRECHARGE) {
+      const lien = document.createElement('link');
+      lien.rel = 'modulepreload';
+      lien.crossOrigin = '';
+      lien.href = href;
+      document.head.append(lien);
+    }
+    import(ENTREE)
+      .then((module) => module.reveiller())
+      .then(() => {
+        for (const type of retenus) removeEventListener(type, retenir, true);
+        for (const type of hatifs) removeEventListener(type, reveiller, true);
+        for (const [cible, evenement] of file) {
+          if (!cible.isConnected) continue;
+          if (evenement.type === 'submit')
+            cible.requestSubmit(evenement.submitter);
+          else
+            cible.dispatchEvent(
+              new evenement.constructor(evenement.type, evenement),
+            );
+        }
+      })
+      .catch((erreur) => {
+        // Visible, et vue par les bancs comme une erreur de page.
+        setTimeout(() => {
+          throw erreur;
+        });
+      });
+  };
+
+  const retenir = (e) => {
+    reveiller();
+    if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.type === 'click' && e.target.closest('a[target]')) return;
+    e.stopImmediatePropagation();
+    // Jamais sur `keydown` : Entrée ou Espace ne produiraient plus leur clic.
+    if (e.type !== 'keydown') e.preventDefault();
+    file.push([e.target, e]);
+  };
+
+  for (const type of retenus) addEventListener(type, retenir, true);
+  for (const type of hatifs) addEventListener(type, reveiller, true);
+})();

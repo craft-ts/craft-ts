@@ -1,0 +1,157 @@
+// @ts-nocheck
+// Jumelle Solid de la page « Commandes » (research/enregistrement/e1/page/).
+// `solid-js` 1.9.18, routeur officiel `@solidjs/router` 1.0.3 (la 2 demande
+// Solid 2). La liste des articles emploie `For`, comme on l'écrirait : la clé
+// est la valeur, pas la position (voir README.md, « Une différence de sens »).
+import {
+  createContext, createResource, createSignal, For, Show, useContext,
+} from 'solid-js';
+import { render } from 'solid-js/web';
+import { Route, Router, useNavigate } from '@solidjs/router';
+
+// Lu une seule fois : l'URL change ensuite avec les routes.
+const N = Number(new URLSearchParams(location.search).get('n') ?? 0);
+const ARTICLES =
+  N > 0
+    ? Array.from({ length: N }, (_, i) => `Article ${i + 1}`)
+    : ['Papier', 'Encre', 'Colle'];
+
+// -- Service « commandes » --------------------------------------------------
+function creerCommandes() {
+  const [filtre, choisir] = createSignal('ouvertes');
+  const [expediees, setExpediees] = createSignal(0);
+  const [liste] = createResource(filtre, async (etat) => {
+    const reponse = await fetch(`/api/commandes?etat=${etat}&n=${N}`);
+    return reponse.json();
+  });
+  return {
+    filtre, choisir, expediees, liste,
+    expedier: () => setExpediees((n) => n + 1),
+  };
+}
+const CommandesContext = createContext();
+const useCommandes = () => useContext(CommandesContext);
+
+// -- Service « brouillon » --------------------------------------------------
+function creerBrouillon() {
+  const [reference, setReference] = createSignal('CMD');
+  const [articles, setArticles] = createSignal(ARTICLES);
+  return {
+    reference, articles,
+    // Refuse tout ce qui n'est pas une majuscule, et plus de 6 caractères.
+    ecrire: (v) => setReference((avant) => (/^[A-Z]{0,6}$/.test(v) ? v : avant)),
+    ajouter: () => setArticles((l) => [...l, `Article ${l.length + 1}`]),
+    retirerPremier: () => setArticles((l) => l.slice(1)),
+  };
+}
+const BrouillonContext = createContext();
+const useBrouillon = () => useContext(BrouillonContext);
+
+function LigneCommande(props) {
+  const commandes = useCommandes();
+  const [quantite, setQuantite] = createSignal(1);
+  const [ouverte, setOuverte] = createSignal(false);
+  return (
+    <li class="ligne">
+      <strong>{props.commande.client}</strong>
+      <button type="button" onClick={() => setQuantite((n) => Math.max(0, n - 1))}>−</button>
+      <span class="quantite">{quantite()}</span>
+      <button type="button" onClick={() => setQuantite((n) => n + 1)}>+</button>
+      <button type="button" aria-expanded={ouverte()} onClick={() => setOuverte((o) => !o)}>Détails</button>
+      <button type="button" onClick={() => commandes.expedier()}>Expédier</button>
+      <Show when={ouverte()}>
+        <p class="detail">{`${props.commande.article}, ${quantite() * props.commande.prix} €`}</p>
+      </Show>
+    </li>
+  );
+}
+
+const FILTRES = [['ouvertes', 'Ouvertes'], ['closes', 'Closes']];
+function PageCommandes() {
+  const commandes = creerCommandes();
+  return (
+    <CommandesContext.Provider value={commandes}>
+      <section class="commandes">
+        <h1>Commandes</h1>
+        <div class="filtres">
+          <For each={FILTRES}>
+            {([cle, texte]) => (
+              <button type="button" aria-pressed={commandes.filtre() === cle} onClick={() => commandes.choisir(cle)}>{texte}</button>
+            )}
+          </For>
+        </div>
+        <p class="bilan">{`${commandes.expediees()} expédiée(s)`}</p>
+        <Show when={!commandes.liste.loading} fallback={<p class="attente">Chargement…</p>}>
+          <ul>
+            <For each={commandes.liste()}>{(commande) => <LigneCommande commande={commande} />}</For>
+          </ul>
+        </Show>
+      </section>
+    </CommandesContext.Provider>
+  );
+}
+
+function LigneArticle(props) {
+  const [vu, setVu] = createSignal(0);
+  return (
+    <li>
+      <span>{props.article}</span>
+      <button type="button" onClick={() => setVu((n) => n + 1)}>{`vu ${vu()}`}</button>
+    </li>
+  );
+}
+
+function PageBrouillon() {
+  const brouillon = creerBrouillon();
+  return (
+    <BrouillonContext.Provider value={brouillon}>
+      <section class="brouillon">
+        <h1>Nouvelle commande</h1>
+        <label>
+          {'Référence '}
+          <input
+            type="text"
+            value={brouillon.reference()}
+            onInput={(e) => {
+              brouillon.ecrire(e.currentTarget.value);
+              // Champ contrôlé : une saisie refusée ne change pas le signal.
+              e.currentTarget.value = brouillon.reference();
+            }}
+          />
+        </label>
+        <p class="apercu">{`Réf. ${brouillon.reference()}`}</p>
+        <h2>Articles</h2>
+        <ul>
+          <For each={brouillon.articles()}>{(article) => <LigneArticle article={article} />}</For>
+        </ul>
+        <button type="button" onClick={() => brouillon.ajouter()}>Ajouter</button>
+        <button type="button" onClick={() => brouillon.retirerPremier()}>Retirer le premier</button>
+      </section>
+    </BrouillonContext.Provider>
+  );
+}
+
+function App(props) {
+  const navigate = useNavigate();
+  return (
+    <div class="app">
+      <header>
+        <nav>
+          <button type="button" onClick={() => navigate('/')}>Commandes</button>
+          <button type="button" onClick={() => navigate('/brouillon')}>Nouvelle</button>
+        </nav>
+      </header>
+      {props.children}
+    </div>
+  );
+}
+
+render(
+  () => (
+    <Router root={App}>
+      <Route path="/" component={PageCommandes} />
+      <Route path="/brouillon" component={PageBrouillon} />
+    </Router>
+  ),
+  document.getElementById('mount'),
+);

@@ -1,0 +1,5 @@
+<script>
+  import Branche from './Branche.svelte';
+  import { s } from './state.svelte.js';
+</script>
+<div>{#if s.d % 2 === 0}<Branche nom="A" />{:else}<Branche nom="B" />{/if}</div>

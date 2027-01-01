@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Second passage, tirage n°3 : programmes AVEC machines et historique (include, etats imbriques, services, machines imbriquees, destruction, persistance).
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+const B = '/tmp/claude-0/s/797446161097/scratchpad/wt-registre/tmp/etat-prod/relecture/v/';
+const VA = process.env.VA ?? 'main', VB = process.env.VB ?? 'prod', NB = +(process.env.NB ?? 3000), G0 = +(process.env.G0 ?? 0);
+const charge = async (v) => { const b = B + v + '/libs/core/src/lib/'; const p = [];
+  for (const f of ['host/craft-compat', 'host/craft-signal', 'state', 'craft-method', 'craft-use', 'with-providers', 'source$', 'on$', 'craft-service', 'craft-computed', 'craft-state-machine', 'craft-machine-history', 'browser-boundaries', 'reactive-read', 'query', 'craft-expose', 'insert-select']) { try { p.push(await import(/* @vite-ignore */ b + f + '.ts')); } catch (e) { if (!/craft-expose/.test(f)) throw e; } }
+  return Object.assign({}, ...p.map((m) => ({ ...m }))); };
+const rng = (s) => () => ((s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) | 0), ((s ^ (s >>> 13)) >>> 0) / 4294967296);
+const pair = { '~standard': { version: 1, vendor: 't', validate: (v) => typeof v === 'number' && v % 2 === 0 ? { value: v } : { issues: [{ message: 'impair ' + v }] } } };
+const stat = { photos: 0, cles: 0, retours: 0, inclus: 0 };
+function joue(L, P, compte) {
+  sessionStorage.clear();
+  const l = []; const note = (x) => { if (l.length < 6000) l.push(x); };
+  const lu = (f) => { try { return f(); } catch (e) { return 'ERR ' + String(e?.message ?? e).slice(0, 90); } };
+  const u = L.craftUse;
+  const racine = L.CraftInjector.create({ providers: [L.provideStorageService(function* () { return yield* L.SessionStorageService(); })].flat() });
+  const injs = [racine], E = [], M = []; const src = L.craftSignal(0); let pas = 0, nsrv = 0;
+  const corps = (t) => function* ({ set, state }) { yield* L.craftMethod('mets', (v) => set(v)); if (t.imb) { const p = yield* L.state('p', t.imb === 2 ? state : 0, function* ({ set }) { yield* L.craftMethod('mets', (v) => set(v)); }); yield* L.craftMethod('pmets', (v) => u(p.mets(v))); yield* L.craftMethod('voir', () => u(p())); } };
+  const G = L.craftService({ name: 'Glob', providedIn: 'global' }, function* () { yield* L.state('gs', 0, function* ({ set }) { yield* L.craftMethod('mets', (v) => set(v)); }); });
+  const cree = (t) => {
+    const base = t.type === 'derive' ? src.asReadonly() : t.type === 'suit' && E.length ? E[t.de % E.length] : t.type === 'calc' && E.length ? L.computed(() => { const v = u(E[t.de % E.length]()); return typeof v === 'number' ? v + 1 : 0; }) : t.type === 'fab' ? function* () { return 0; } : 0;
+    const conf = t.schema ? { $self: base, schema: pair } : base;
+    if (t.type === 'glob') return u(G.Glob()).gs;
+    if (t.type === 'serv') { const S = L.craftService({ name: 'S', providedIn: 'toProvide' }, function* () { yield* L.state('ss', 0, function* ({ set }) { yield* L.craftMethod('mets', (v) => set(v)); }); }); const i = L.CraftInjector.create({ providers: [S.provideS()].flat(), parent: L.inject(L.CraftInjector) }); return L.runInCraftContext(i, () => u(S.S()).ss); }
+    let g = t.ins === 0 ? L.state(t.nom, conf) : t.ins === 2 ? L.state(t.nom, conf, corps(t), L.insertDeepYieldable()) : L.state(t.nom, conf, corps(t));
+    if (t.wp) g = g.pipe(L.withProviders(() => [{ provide: 'x' + t.nom, useValue: 1 }]));
+    return u(g);
+  };
+  const ajoute = (i, t) => { const r = lu(() => { E.push(L.runInCraftContext(i, () => cree(t))); return 'ok'; }); note(r); };
+  const machine = (i, m) => { const r = lu(() => { const inclus = m.inclus.map((k) => k >= 90 ? {} : E[k % (E.length || 1)]).map((e, x) => m.sousRef && e?.p ? e.p : e); if (compte) stat.inclus += inclus.length;
+      const h = L.withStateMachineHistory({ ...(inclus.length ? { include: inclus } : {}), ...(m.persiste ? { persist: { storeName: 'a', key: () => 'k' + m.nom } } : {}), ...(m.limite ? { limit: 3 } : {}) }, L.withBackNavigation());
+      const ref = L.runInCraftContext(i, () => u(L.craftStateMachine(m.nom, function* () { const edit$ = yield* L.source$('edit$'); injs.push(L.CraftInjector.create({ providers: [], parent: L.inject(L.CraftInjector) })); for (const t of m.dedans) E.push(cree(t)); return { edit$ }; },
+        function* (c, tr) { return { a: L.transitionStep(function* () { yield* L.initStateMachine(() => tr()); yield* L.on$(c.edit$, () => tr()); }), b: L.transitionStep(function* () { yield* L.on$(c.edit$, () => tr()); }) }; }, function* () { return { a: {}, b: {} }; }, h)));
+      M.push(ref); return 'ok'; }); note('M ' + r); };
+  const photo = (m) => lu(() => u(m.history()).map((e) => [e.step, JSON.stringify(e.snapshot)]));
+  if (compte && process.env.TRACE) globalThis.__t = l; const op = (q) => { const [k, a, b, c] = q;
+    if (k === 'inj') lu(() => injs.push(L.CraftInjector.create({ providers: [], parent: injs[a % injs.length] })));
+    else if (k === 'etat') ajoute(injs[a % injs.length], b);
+    else if (k === 'machine') machine(injs[a % injs.length], b);
+    else if (k === 'ecrit') lu(() => a === -1 ? src.set(b) : u(E[a % (E.length || 1)][c ? 'pmets' : 'mets'](b)));
+    else if (k === 'va') lu(() => M[a % (M.length || 1)].context.edit$.emit());
+    else if (k === 'retour') { const m = M[a % (M.length || 1)]; if (m) { const r = lu(() => b ? m.forward() : m.back()); if (compte) stat.retours++; note(['R', typeof r === 'object' || typeof r === 'function' ? lu(() => u(r)) : r, lu(() => u(m.currentStep())), lu(() => u(m.canGoBack())), lu(() => u(m.canGoForward()))]); } }
+    else if (k === 'tue') { if (a % injs.length) lu(() => injs[a % injs.length].destroy()); }
+    else if (k === 'effet') note(lu(() => { L.runInCraftContext(injs[a % injs.length], () => L.effect(() => note('x' + pas0 + ':' + b.map((x) => lu(() => u(E[x % (E.length || 1)]()))).join('/')))); return 'ok'; }));
+  }; let pas0 = 0;
+  for (const q of P) { pas++; pas0 = pas; note('|' + q[0]); op(q); note(E.map((e) => [lu(() => u(e())), lu(() => e.voir ? u(e.voir()) : null)])); if (q[0] === 'va' || q[0] === 'machine' || q[0] === 'retour') { const ph = M.map(photo); if (compte) { stat.photos += ph.length; stat.cles += JSON.stringify(ph).split('#').length - 1; } note(ph); } }
+  note(lu(() => JSON.stringify(sessionStorage).replace(/\\*"at\\*":\d+/g, '')));
+  lu(() => racine.destroy()); return l;
+}
+function tire(g) { const r = rng(g), n = (k) => Math.floor(r() * k), P = [];
+  const etat = () => ({ nom: ['e', 'e', 'f'][n(3)], type: ['v', 'v', 'v', 'derive', 'suit', 'calc', 'fab', 'serv', 'glob'][n(9)], schema: n(5) === 0, ins: [0, 1, 1, 1, 2][n(5)], imb: n(3), wp: n(6) === 0, de: n(6) });
+  const mach = () => ({ nom: ['m', 'm', 'k'][n(3)], inclus: n(2) ? Array.from({ length: 1 + n(3) }, () => n(12) === 0 ? 99 : n(8)) : [], sousRef: n(3) === 0, persiste: n(4) === 0, limite: n(5) === 0, dedans: Array.from({ length: n(4) }, etat) });
+  P.push(['inj', 0], ['etat', n(2), etat()], ['etat', n(2), etat()], ['machine', n(2), mach()]);
+  for (let k = 0; k < 22; k++) { const a = n(24); P.push(a < 2 ? ['inj', n(6)] : a < 5 ? ['etat', n(6), etat()] : a < 6 ? ['machine', n(6), mach()] : a < 7 ? ['effet', n(4), [n(5), n(5)]] : a < 13 ? ['ecrit', n(6) === 0 ? -1 : n(8), n(9), n(3) === 0] : a < 17 ? ['va', n(3)] : a < 22 ? ['retour', n(3), n(4) === 0] : ['tue', n(6)]); }
+  return P; }
+it('mach', async () => { const A = await charge(VA), C = await charge(VB); const out = { n: 0, ex: [], err: 0, lignes: 0, erreurs: {} };
+  const diff = (P, c) => { const a = joue(A, P, c), b = joue(C, P); if (c) { out.lignes += a.length; for (const x of JSON.stringify(a).match(/ERR [^"\\]{0,60}/g) ?? []) out.erreurs[x] = (out.erreurs[x] ?? 0) + 1; } return JSON.stringify(a) !== JSON.stringify(b); };
+  for (let g = 1; g <= NB; g++) { let P = tire((g + G0) * 7919 + 700001); if (diff(P, true)) { out.n++; if (out.ex.length < 6) { let c = true; while (c) { c = false; for (let k = P.length - 1; k >= 0; k--) { const Q = P.filter((_, j) => j !== k); if (diff(Q)) { P = Q; c = true; } } } out.ex.push([P, joue(A, P), joue(C, P)]); } } }
+  out.stat = stat; if (process.env.TRACE) out.trace = globalThis.__t; writeFileSync(process.env.SORTIE, JSON.stringify(out, null, 1)); }, 1200000);

@@ -1,0 +1,634 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a8c63628..b362a350 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,27 @@
+ ## Unreleased
+ 
++### ⚠️ Breaking changes
++
++- **core: effects created in the same turn as a `state` run in the order they
++  have when created later.** Creating a named state read its value once, to
++  name its members. Until the end of that turn, the effects that read the value
++  then ran before the ones that read `exceptions()`, `hasException()` or
++  `hasSchema()`, even when created after them. The value is no longer read at
++  creation: an effect that reads `exceptions()`, created before one that reads
++  the value, now runs before it after a write, as it already did when both were
++  created a turn later. Nothing changes when the value was read earlier in that
++  turn, by an insertion for instance.
++  - Effects that only read see the same values, as many times.
++  - If one of them writes to that state, the other may run fewer times and see
++    fewer passing values: with a first effect that reads `exceptions()` and
++    writes `3`, a second one that reads the value saw `1` then `3` after a write
++    of `1`, and now sees `3` only. To see every value, create the reader of the
++    value first.
++- **core: `hasSchema`, `exceptions` and `hasException` of a `state` are created
++  when they are first read.** Reading, listing and copying them is unchanged.
++  Assigning one on the state throws at the assignment; it used to throw at the
++  next read. Replace it on a copy: `{ ...count, hasException: fake }`.
++
+ ### 🩹 Fixes
+ 
+ - **A route exception handler with a type argument is named.**
+diff --git a/libs/core/src/lib/craft-method-replay-registry.ts b/libs/core/src/lib/craft-method-replay-registry.ts
+index 927a20d5..0bb194f7 100644
+--- a/libs/core/src/lib/craft-method-replay-registry.ts
++++ b/libs/core/src/lib/craft-method-replay-registry.ts
+@@ -3,7 +3,11 @@ import {
+   CraftInjector,
+   runInCraftContext,
+ } from './host/craft-compat';
+-import { ɵHOST_TAG_LIST, ɵcraftValueService } from './craft-service';
++import {
++  ɵHOST_TAG_LIST,
++  ɵwithoutReactiveMembers,
++  ɵcraftValueService,
++} from './craft-service';
+ 
+ export type CraftReplayMethod = (
+   receiver: unknown,
+@@ -84,7 +88,7 @@ function normalizeReplayMethodAddress(address: string): string {
+ 
+ const craftMethodReplayRegistryService = ɵcraftValueService(
+   { name: 'CraftMethodReplayRegistry', providedIn: 'global' },
+-  () => new CraftMethodReplayRegistryState(),
++  () => ɵwithoutReactiveMembers(new CraftMethodReplayRegistryState()),
+ ) as unknown as {
+   CraftMethodReplayRegistry: () => Generator<
+     never,
+diff --git a/libs/core/src/lib/craft-primitive-gen.ts b/libs/core/src/lib/craft-primitive-gen.ts
+index 72c95943..e684e63c 100644
+--- a/libs/core/src/lib/craft-primitive-gen.ts
++++ b/libs/core/src/lib/craft-primitive-gen.ts
+@@ -392,13 +392,29 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+   ref: Ref,
+   options?: {
+     /**
+-     * `false` for a ref that is already named and must not be read at
+-     * creation — reading the members of a computed's reactive value
+-     * evaluates it (`craftComputed`, `craftMethod`, `craftEffect`).
++     * `false` for a ref whose members are named elsewhere and must not be read
++     * at creation — reading the members of a reactive value evaluates it
++     * (`state`, `craftComputed`, `craftMethod`, `craftEffect`).
+      */
+     markMembers?: boolean;
+   },
+ ): NamedCraftPrimitiveGen<Name, Ref> {
++  const namedRef = nameRef(name, ref, options);
++  const gen = (function* () {
++    yield exposeRequest(name, namedRef);
++    return namedRef;
++  })();
++
++  return Object.assign(gen, {
++    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
++  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
++}
++
++function nameRef<Ref>(
++  name: string,
++  ref: Ref,
++  options: Parameters<typeof createNamedPrimitiveGen>[2],
++): Ref {
+   // Creating a primitive never subscribes whoever creates it: a component
+   // factory runs inside its render effect, and reading a member of a reactive
+   // ref reads its value. A subscription there runs the factory again, which
+@@ -406,26 +422,26 @@ export function createNamedPrimitiveGen<Name extends string, Ref>(
+   if (options?.markMembers !== false) {
+     untracked(() => markNamedReactiveProperties(ref));
+   }
+-  const namedRef = isSignal(ref) ? markYieldableValue(ref, name) : ref;
+-  const gen = (function* () {
+-    // One object, two roles: the tracked-deps no-op every driver knows, and
+-    // the exposure a `craftService` collects.
+-    yield {
+-      [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
+-      [CRAFT_EXPOSE_MARKER]: true,
+-      providedIn: 'global',
+-      resolve: () => undefined,
+-      name,
+-      ref: namedRef,
+-    } as never;
+-    return namedRef;
+-  })();
++  return isSignal(ref) ? markYieldableValue(ref, name) : ref;
++}
+ 
+-  return Object.assign(gen, {
+-    [CRAFT_PRIMITIVE_GEN_MARKER]: true,
+-  }) as unknown as NamedCraftPrimitiveGen<Name, Ref>;
++/**
++ * One object, two roles: the tracked-deps no-op every driver knows, and the
++ * exposure a `craftService` collects.
++ */
++function exposeRequest(name: string, ref: unknown): never {
++  return {
++    [SERVICE_TRACKED_DEPS_REQUEST_MARKER]: true,
++    [CRAFT_EXPOSE_MARKER]: true,
++    providedIn: 'global',
++    resolve: resolveNothing,
++    name,
++    ref,
++  } as never;
+ }
+ 
++const resolveNothing = () => undefined;
++
+ /**
+  * A named primitive whose ref is created when `yield*` drives it, not when it
+  * is called: what `.pipe(withProviders(...))` adds is in the scope before the
+@@ -453,7 +469,9 @@ export function createLazyNamedPrimitiveGen<Name extends string, Ref>(
+     const ref = declarationInjector
+       ? runInCraftContext(declarationInjector, create)
+       : create();
+-    return yield* createNamedPrimitiveGen(name, ref, options);
++    const namedRef = nameRef(name, ref, options);
++    yield exposeRequest(name, namedRef);
++    return namedRef;
+   })();
+ 
+   return Object.assign(gen, {
+diff --git a/libs/core/src/lib/craft-primitive-registry.ts b/libs/core/src/lib/craft-primitive-registry.ts
+index 3ef0b566..25cd8b1f 100644
+--- a/libs/core/src/lib/craft-primitive-registry.ts
++++ b/libs/core/src/lib/craft-primitive-registry.ts
+@@ -6,7 +6,7 @@ import {
+   untracked,
+   type CraftInjector,
+ } from './host/craft-compat';
+-import { ɵcraftValueService } from './craft-service';
++import { ɵwithoutReactiveMembers, ɵcraftValueService } from './craft-service';
+ import { ɵHOST_TAG_LIST } from './craft-service';
+ import { ɵcurrentInjector, ɵloopGuardPrimitiveCreated } from './loop-guard';
+ import { ɵwithCraftReplay } from './craft-replay';
+@@ -239,15 +239,10 @@ class CraftPrimitiveRegistryState {
+     const exactReplayAddress = this.replaySnapshotValues.has(address)
+       ? address
+       : undefined;
+-    const normalizedAddress = ɵnormalizePrimitiveAddress(address);
+     const hasEquivalentLivePrimitive =
+       // Only a snapshot has a value to withhold, and most sessions have none:
+       // do not walk every live primitive for each one created.
+-      this.replaySnapshotValues.size > 0 &&
+-      [...this.entries.keys()].some(
+-        (candidate) =>
+-          ɵnormalizePrimitiveAddress(candidate) === normalizedAddress,
+-      );
++      this.replaySnapshotValues.size > 0 && this.hasLiveEquivalent(address);
+     // A normalized replay address can identify a primitive only across
+     // lifetimes. While an equivalent instance is still registered, the value
+     // belongs to that instance; a route swap may create its replacement
+@@ -289,6 +284,13 @@ class CraftPrimitiveRegistryState {
+     };
+   }
+ 
++  private hasLiveEquivalent(address: string): boolean {
++    const normalized = ɵnormalizePrimitiveAddress(address);
++    return [...this.entries.keys()].some(
++      (candidate) => ɵnormalizePrimitiveAddress(candidate) === normalized,
++    );
++  }
++
+   list(): readonly CraftPrimitiveEntry[] {
+     return [...this.entries.values()];
+   }
+@@ -418,6 +420,8 @@ class CraftPrimitiveRegistryState {
+   }
+ 
+   private primeEntry(entry: CraftPrimitiveEntry): void {
++    // Only a hydration primes values: without one, no address to compare.
++    if (this.primedInstances.size === 0) return;
+     const declaration = ɵnormalizePrimitiveAddress(entry.address);
+     const instances = this.primedInstances.get(declaration);
+     if (!instances) return;
+@@ -501,6 +505,7 @@ class CraftPrimitiveRegistryState {
+   }
+ 
+   private resolveReplaySnapshotAddress(address: string): string | undefined {
++    if (this.replaySnapshotValues.size === 0) return undefined;
+     if (this.replaySnapshotValues.has(address)) return address;
+     const normalized = ɵnormalizePrimitiveAddress(address);
+     const matches = [...this.replaySnapshotValues.keys()].filter(
+@@ -551,7 +556,7 @@ export function ɵnormalizePrimitiveAddress(address: string): string {
+ 
+ const craftPrimitiveRegistryService = ɵcraftValueService(
+   { name: 'CraftPrimitiveRegistry', providedIn: 'global' },
+-  () => new CraftPrimitiveRegistryState(),
++  () => ɵwithoutReactiveMembers(new CraftPrimitiveRegistryState()),
+ ) as unknown as {
+   CraftPrimitiveRegistry: () => Generator<
+     never,
+diff --git a/libs/core/src/lib/craft-service.ts b/libs/core/src/lib/craft-service.ts
+index abf384ec..161b880c 100644
+--- a/libs/core/src/lib/craft-service.ts
++++ b/libs/core/src/lib/craft-service.ts
+@@ -112,6 +112,7 @@ export {
+   ɵHOST_NAME_META_DATA,
+   ɵprovideHostName,
+   ɵcreateHostTaggedInjector,
++  ɵwithoutReactiveMembers,
+ } from './craft-service/service-runtime';
+ export { createExposedServiceValue } from './craft-service/service-exposure';
+ export {
+diff --git a/libs/core/src/lib/craft-service/service-runtime.ts b/libs/core/src/lib/craft-service/service-runtime.ts
+index a79a2475..f8d34a24 100644
+--- a/libs/core/src/lib/craft-service/service-runtime.ts
++++ b/libs/core/src/lib/craft-service/service-runtime.ts
+@@ -8,8 +8,12 @@ import { recordInputReader } from './input-readers';
+ import { ɵassertServiceHasContext } from '../host/craft-injector';
+ import {
+   assertInCraftContext,
+-  createCraftChildInjector,
+   DestroyRef,
++  ɵcreatePreparedChildInjector,
++  ɵendsWithDestroyRefOf,
++  ɵextendChildInjectorProviders,
++  ɵinjectorInstance,
++  ɵprepareChildInjectorProviders,
+   CraftInjector,
+   inject,
+   CraftToken,
+@@ -1102,6 +1106,17 @@ const ENGINE_BUILT_SERVICES = new WeakSet<object>();
+ /** The engine-built instances already named. */
+ const NAMED_SERVICES = new WeakSet<object>();
+ 
++/**
++ * Craft's own registries hold no reactive member, now or later: there is
++ * nothing to name, and they are resolved for each primitive created.
++ */
++export function ɵwithoutReactiveMembers<Service extends object>(
++  service: Service,
++): Service {
++  NAMED_SERVICES.add(service);
++  return service;
++}
++
+ /** Names the reactive members of a resolved service, once when engine-built. */
+ function nameServiceMembers(value: unknown): unknown {
+   // Inline on purpose: as a type predicate function, this check raises the type
+@@ -1282,6 +1297,35 @@ export function ɵprovideHostName(name: string): Provider[] {
+   ];
+ }
+ 
++/** What a tagged injector says of the host it stands for. */
++type HostTag = Readonly<{ name: string; tags: readonly string[] }>;
++
++const hostTagOf = (injector: CraftInjector): HostTag =>
++  ɵinjectorInstance(injector) as HostTag;
++
++let hostTagProviders:
++  | ReturnType<typeof ɵprepareChildInjectorProviders>
++  | undefined;
++
++/** Prepared once: what differs from a host to the next is its `HostTag`. */
++function preparedHostTagProviders() {
++  return (hostTagProviders ??= ɵprepareChildInjectorProviders(
++    [
++      ɵprovideServiceReading(
++        ɵHOST_NAME_META_DATA,
++        (injector) => hostTagOf(injector).name,
++      ),
++    ],
++    [
++      {
++        token: ɵHOST_TAG_LIST,
++        useFactory: (injector) => hostTagOf(injector).tags,
++        ɵtransient: true,
++      },
++    ],
++  ));
++}
++
+ export function ɵcreateHostTaggedInjector(
+   injector: CraftInjector,
+   hostName: string,
+@@ -1294,13 +1338,16 @@ export function ɵcreateHostTaggedInjector(
+ 
+   let parentDestroyRef: DestroyRef | null = null;
+   try {
+-    parentDestroyRef = inject(DestroyRef, { optional: true });
++    const ambient = inject(CraftInjector);
++    // Destroyed as a child of `injector` already, when that is what the
++    // ambient DestroyRef ends too.
++    if (!ɵendsWithDestroyRefOf(ambient, injector)) {
++      parentDestroyRef = inject(DestroyRef, { optional: true });
++    }
+   } catch {
+     // not in an injection context
+   }
+ 
+-  // EXPERIMENT (option A): stamp the instance ordinal that provideHostName's
+-  // factory would have produced, which this useValue would otherwise discard.
+   // A host that can exist several times at once carries which one it is, the
+   // way a component tag already does. A singleton does not: a number on a host
+   // there is exactly one of reads as noise, and would change every log line and
+@@ -1311,24 +1358,25 @@ export function ɵcreateHostTaggedInjector(
+       : hostName,
+   );
+ 
+-  const envInjector = createCraftChildInjector(
+-    [
+-      ɵprovideHostName(hostName),
+-      { provide: ɵHOST_TAG_LIST, useValue: mergedTags },
+-      ...extraProviders,
+-    ],
+-    injector as CraftInjector,
+-    `HostTag(${hostName})`,
++  const prepared = preparedHostTagProviders();
++  const envInjector = ɵcreatePreparedChildInjector(
++    extraProviders.length > 0
++      ? ɵextendChildInjectorProviders(prepared, extraProviders)
++      : prepared,
++    injector,
++    { name: hostName, tags: mergedTags } satisfies HostTag,
+   );
+ 
+-  const detachFromParent = parentDestroyRef?.onDestroy(() => {
+-    if (!envInjector.destroyed) {
+-      envInjector.destroy();
+-    }
+-  });
+-  // Short-lived effects/hosts can end before the surrounding component. Do
+-  // not keep their already destroyed tagged injector in its destroy callbacks.
+-  envInjector.get(DestroyRef).onDestroy(() => detachFromParent?.());
++  if (parentDestroyRef) {
++    const detachFromParent = parentDestroyRef.onDestroy(() => {
++      if (!envInjector.destroyed) {
++        envInjector.destroy();
++      }
++    });
++    // Short-lived effects/hosts can end before the surrounding component. Do
++    // not keep their already destroyed tagged injector in its destroy callbacks.
++    envInjector.get(DestroyRef).onDestroy(() => detachFromParent());
++  }
+ 
+   return envInjector;
+ }
+diff --git a/libs/core/src/lib/host/craft-compat.ts b/libs/core/src/lib/host/craft-compat.ts
+index d49403fb..f98f8e08 100644
+--- a/libs/core/src/lib/host/craft-compat.ts
++++ b/libs/core/src/lib/host/craft-compat.ts
+@@ -8,6 +8,7 @@ import {
+   createCraftInjector,
+   getCurrentCraftInjector,
+   ɵcreateChildFromProviderSet,
++  ɵextendCraftProviders,
+   ɵprepareCraftProviders,
+   type CraftInjector as CraftInjectorApi,
+   type CraftInjectToken,
+@@ -696,6 +697,51 @@ export function ɵcreatePreparedChildInjector(
+   return child;
+ }
+ 
++/** `prepared` with `providers` of one injector added to them. */
++export function ɵextendChildInjectorProviders(
++  prepared: ɵCraftProviderSet,
++  providers: readonly unknown[],
++): ɵCraftProviderSet {
++  return ɵextendCraftProviders(prepared, toCraftProviders(providers));
++}
++
++/**
++ * Whether `injector` is destroyed with the `DestroyRef` that `ambient` answers:
++ * that ref is the one attached to an injector above `injector`, which destroys
++ * its children before it calls the ref. Registering the destruction of a child
++ * of `injector` on it would then be done twice. An owner that closes that ref
++ * before it destroys itself is the exception: the order then comes from the ref.
++ */
++export function ɵendsWithDestroyRefOf(
++  ambient: CraftInjector,
++  injector: CraftInjector,
++): boolean {
++  type Declaring = DestroyRefHolder & {
++    ɵdeclared?(token: object): CraftProvider | undefined;
++    ɵclosesDestroyRefFirst?: true;
++  };
++  let owner: Declaring | null | undefined = ambient;
++  let declared: CraftProvider | undefined;
++  while (owner) {
++    // Not a native injector: nothing says what it does of its children.
++    if (!owner.ɵdeclared) return false;
++    declared = owner.ɵdeclared(DestroyRef);
++    if (declared) break;
++    owner = owner.ɵparent;
++  }
++  if (!owner || !declared || owner.ɵclosesDestroyRefFirst) return false;
++  const attached =
++    declared === ATTACHED_DESTROY_REF ||
++    ('useValue' in declared && declared.useValue === owner.ɵdestroyRef);
++  if (!attached) return false;
++  let current: Declaring | null | undefined = injector;
++  while (current && current !== owner) {
++    if (!current.ɵdeclared) return false;
++    current = current.ɵparent;
++  }
++  return current === owner;
++}
++
+ /** What the creator of `injector` attached to it, if anything. */
+ export function ɵinjectorInstance(injector: CraftInjector): unknown {
+   return (injector as CraftInjector & { ɵinstance?: unknown }).ɵinstance;
+diff --git a/libs/core/src/lib/host/craft-injector.ts b/libs/core/src/lib/host/craft-injector.ts
+index 102848c2..8ee69552 100644
+--- a/libs/core/src/lib/host/craft-injector.ts
++++ b/libs/core/src/lib/host/craft-injector.ts
+@@ -177,9 +177,12 @@ const NO_DECLARATIONS: Declarations = new Map();
+ /** Passed down a lookup that was given no fallback: a miss throws. */
+ const NO_FALLBACK = Symbol('CraftInjector.noFallback');
+ 
+-function declare(providers: readonly CraftProvider[]): Declarations {
+-  if (providers.length === 0) return NO_DECLARATIONS;
+-  const declarations: Declarations = new Map();
++function declare(
++  providers: readonly CraftProvider[],
++  base: Declarations = NO_DECLARATIONS,
++): Declarations {
++  if (providers.length === 0) return base;
++  const declarations: Declarations = new Map(base);
+   for (const provider of providers) {
+     const token = provider.token;
+     if (provider.multi || provider.collection) {
+@@ -217,6 +220,17 @@ export function ɵprepareCraftProviders(
+   return { providers: kept, declarations: declare(kept) };
+ }
+ 
++/** `set` with `providers` declared after its own; `set` itself is left alone. */
++export function ɵextendCraftProviders(
++  set: ɵCraftProviderSet,
++  providers: readonly CraftProvider[],
++): ɵCraftProviderSet {
++  return {
++    providers: [...set.providers, ...providers],
++    declarations: declare(providers, set.declarations),
++  };
++}
++
+ /**
+  * A child of `parent` built from prepared declarations. A parent that is not a
+  * native injector creates the child its own way, from the same providers.
+@@ -382,6 +396,11 @@ class NativeCraftInjector implements CraftInjector {
+     throw missingProviderError(token);
+   }
+ 
++  /** @internal What this very injector declares for `token`. */
++  ɵdeclared(token: object): CraftProvider | undefined {
++    return this.declarations.get(token)?.provider;
++  }
++
+   getOptional<T>(token: object): T | null {
+     if (token === this) {
+       return this as unknown as T;
+diff --git a/libs/core/src/lib/host/craft-test-bed.ts b/libs/core/src/lib/host/craft-test-bed.ts
+index 159d9412..01c6609b 100644
+--- a/libs/core/src/lib/host/craft-test-bed.ts
++++ b/libs/core/src/lib/host/craft-test-bed.ts
+@@ -90,6 +90,9 @@ class CraftTestBedRuntime {
+         createCraftInjector([]),
+         'CraftTestBed',
+       );
++      // disposeInjector closes its DestroyRef first: what is created under it
++      // still registers its destruction there.
++      Object.assign(this.injector, { ɵclosesDestroyRefFirst: true });
+     }
+     return this.injector;
+   }
+diff --git a/libs/core/src/lib/state.ts b/libs/core/src/lib/state.ts
+index 109c933f..097928d6 100644
+--- a/libs/core/src/lib/state.ts
++++ b/libs/core/src/lib/state.ts
+@@ -64,6 +64,7 @@ import {
+   createYieldableInsertionMethod,
+   isCraftMethod,
+   isNonYieldableInsertionMethod,
++  markYieldableValue,
+   yieldableInvocation,
+   type BrandReactiveProperties,
+   type YieldableInsertionMethods,
+@@ -94,6 +95,7 @@ import {
+   isYieldableReactiveValue,
+   rawReactiveValue,
+   nameInsertedReactiveValue,
++  RAW_REACTIVE_VALUE,
+   type DeepYieldableReactiveValue,
+   type DeepYieldableReaderOf,
+   type YieldableReactiveValue,
+@@ -603,14 +605,58 @@ export function state(
+   const name = isNamed ? nameOrStateConfig : 'state';
+   const config = isNamed ? stateConfig : nameOrStateConfig;
+   return isNamed
+-    ? createLazyNamedPrimitiveGen(name, (scopeProviders) =>
+-        createStateRef(name, config, scopeProviders, ...insertions),
++    ? createLazyNamedPrimitiveGen(
++        name,
++        (scopeProviders) => {
++          const ref = createStateRef(
++            name,
++            config,
++            scopeProviders,
++            ...insertions,
++          );
++          // The raw signal is no public member, so no facade will name it: it
++          // keeps the name that naming the members used to give it.
++          markYieldableValue(rawReactiveValue(ref), String(RAW_REACTIVE_VALUE));
++          return ref;
++        },
++        // The facade names each public member when it is read: naming them here
++        // would build a facade for every one of them, and read the state.
++        { markMembers: false },
+       )
+     : createPrimitiveGen(
+         untracked(() => createStateRef(name, config, [], ...[])),
+       );
+ }
+ 
++/**
++ * A member most states are never asked for: its signal is created when it is
++ * first read, then kept like any other member.
++ */
++function defineOnFirstRead(
++  target: object,
++  key: string,
++  create: () => unknown,
++): void {
++  let created = false;
++  let value: unknown;
++  Object.defineProperty(target, key, {
++    get: () => {
++      if (!created) {
++        created = true;
++        value = create();
++      }
++      return value;
++    },
++    // Still writable, as the data property it stands for.
++    set: (next: unknown) => {
++      created = true;
++      value = next;
++    },
++    enumerable: true,
++    configurable: true,
++  });
++}
++
+ function createStateRef<StateType>(
+   name: string,
+   // oxlint-disable-next-line @typescript-eslint/no-explicit-any
+@@ -949,19 +995,27 @@ function createStateRef<StateType>(
+   );
+ 
+   assignMembers(readonlyStateSignal, insertionsOutput.exposedInsertionsOutput);
+-  const stateOutput = Object.assign(readonlyStateSignal, {
+-    hasSchema: craftSignal(schema !== undefined),
+-    exceptions: craftComputed(() => {
++  const stateOutput = readonlyStateSignal as unknown as StateOutput<
++    StateType,
++    {}
++  >;
++  defineOnFirstRead(stateOutput, 'hasSchema', () =>
++    craftSignal(schema !== undefined),
++  );
++  defineOnFirstRead(stateOutput, 'exceptions', () =>
++    craftComputed(() => {
+       // Keep the exception signal reactive when a derived source changes.
+       stateSignal();
+       const parse = latestStateException ? { state: latestStateException } : {};
+       return { list: Object.values(parse), parse };
+     }),
+-    hasException: craftComputed(() => {
++  );
++  defineOnFirstRead(stateOutput, 'hasException', () =>
++    craftComputed(() => {
+       stateSignal();
+       return latestStateException !== undefined;
+     }),
+-  }) as unknown as StateOutput<StateType, {}>;
++  );
+ 
+   for (const property of getDeepYieldablePropertyInsertions(insertions)) {
+     const exposedName = `deepYieldable${property.charAt(0).toUpperCase()}${property.slice(1)}`;
+diff --git a/libs/core/src/lib/take-app-snapshot.ts b/libs/core/src/lib/take-app-snapshot.ts
+index d22611f1..9b391580 100644
+--- a/libs/core/src/lib/take-app-snapshot.ts
++++ b/libs/core/src/lib/take-app-snapshot.ts
+@@ -4,7 +4,11 @@ import {
+   runInCraftContext,
+   type CraftInjector,
+ } from './host/craft-compat';
+-import { type CraftServiceProvider, ɵcraftValueService } from './craft-service';
++import {
++  type CraftServiceProvider,
++  ɵwithoutReactiveMembers,
++  ɵcraftValueService,
++} from './craft-service';
+ import { subject } from './stream-kernel';
+ import { provideFnWrapper } from './fn-wrapper';
+ import { isCraftControlFlow } from './craft-control-flow';
+@@ -143,7 +147,7 @@ export class InsertionSnapshotRegistry {
+ 
+ const appSnapshotRegistryService = ɵcraftValueService(
+   { name: 'AppSnapshotRegistry', providedIn: 'global' },
+-  () => new AppSnapshotRegistryState(),
++  () => ɵwithoutReactiveMembers(new AppSnapshotRegistryState()),
+ ) as unknown as {
+   AppSnapshotRegistry: () => Generator<never, AppSnapshotRegistry, unknown>;
+   APP_SNAPSHOT_REGISTRY_META_DATA: { inject(): AppSnapshotRegistry };

@@ -1,0 +1,40 @@
+// Code des zones, inséré par prepare.mjs dans la copie d'alien-signals, juste
+// après `const queued = [];`. Une zone regroupe les effets créés dans une vue.
+let zoneCourante;
+let ordre = 0;
+export const zoneActive = () => zoneCourante;
+export const creerZone = () => ({ parent: zoneCourante, gelee: false, perimes: [] });
+/** La zone gelée la plus haute qui contient `zone`, sinon rien. */
+export function zoneGelee(zone) {
+    let trouvee;
+    for (let z = zone; z !== undefined; z = z.parent)
+        if (z.gelee)
+            trouvee = z;
+    return trouvee;
+}
+export function dansZone(zone, fn) {
+    const avant = zoneCourante;
+    zoneCourante = zone;
+    try {
+        return fn();
+    }
+    finally {
+        zoneCourante = avant;
+    }
+}
+export function geler(zone) {
+    zone.gelee = true;
+}
+/** Remet dans la file, dans l'ordre de création, les effets réveillés pendant le gel. */
+export function degeler(zone) {
+    zone.gelee = false;
+    const perimes = zone.perimes;
+    if (perimes.length === 0)
+        return;
+    zone.perimes = [];
+    perimes.sort((a, b) => a.ordre - b.ordre);
+    for (const e of perimes)
+        queued[queuedLength++] = e;
+    if (!batchDepth && !runDepth)
+        flush();
+}

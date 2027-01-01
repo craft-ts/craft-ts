@@ -1,0 +1,147 @@
+// Façade de la sonde E0, la même pour les deux modes : elle exporte un
+// `bootstrapCraft` qui ajoute les fournisseurs d'enregistrement au vrai
+// démarrage du mode, puis pose `globalThis.__sonde`. `prepare.mjs` remplace
+// `__MOTEUR__`, `__DEPOT__` et `ACTIF`. L'enregistreur et le contrôleur de
+// rejeu sont ceux de `libs/core` et `libs/ai`, inchangés.
+import { bootstrapCraft as amorcer } from '__MOTEUR__';
+import {
+  provideCorrelationIdTracking,
+  runInCraftContext,
+} from '@craft-ts/core';
+import {
+  ɵcaptureCraftReplayTarget as capturer,
+  ɵresolveCraftReplayTarget as resoudre,
+  ɵinjectCraftPrimitiveRegistry,
+  ɵsetCraftReplayMode,
+} from '@craft-ts/core/internal';
+import { provideCraftDebugSessionCapture } from '__DEPOT__/libs/ai/src/lib/send-context-to-ai.ts';
+import { ɵinjectSendContextSession } from '__DEPOT__/libs/ai/src/lib/send-context-session.ts';
+import {
+  createReplayController,
+  getReplaySteps,
+} from '__DEPOT__/libs/ai/src/lib/debug-session-replay.ts';
+
+/** `actif` : enregistre sans qu'on le demande dans l'URL (mesures). */
+const ACTIF: boolean = false;
+/** `?sonde=1` enregistre ; `?sonde=corr` ajoute corrélation, survol, focus. */
+const param = new URLSearchParams(location.search).get('sonde');
+const enregistre = ACTIF || param !== null;
+const g = globalThis as any;
+let session: any;
+
+export function bootstrapCraft(options: any): any {
+  const app = amorcer(
+    enregistre
+      ? {
+          ...options,
+          config: {
+            ...options.config,
+            providers: [
+              ...options.config.providers,
+              ...(param === 'corr' ? provideCorrelationIdTracking() : []),
+              ...provideCraftDebugSessionCapture({
+                recording: true,
+                captureInputValues: true,
+                captureHover: param === 'corr',
+                captureFocusActive: param === 'corr',
+              }),
+            ],
+          },
+        }
+      : options,
+  );
+  if (enregistre)
+    session = runInCraftContext(app.injector, () =>
+      ɵinjectSendContextSession(),
+    );
+  const registre = runInCraftContext(app.injector, () =>
+    ɵinjectCraftPrimitiveRegistry(),
+  );
+  const mount = () => document.getElementById('mount')!;
+  g.__sonde = {
+    session: () => session?.exportSessionJson(),
+    /** Une ligne par élément de `#mount` : son adresse et sa résolution. */
+    adresses: () =>
+      [...mount().querySelectorAll('*')].map((element) => {
+        const target = capturer(element)!;
+        const found: any = resoudre(target);
+        return [
+          element.localName,
+          `${target.componentPath}/${target.localTargetPath}`,
+          target.stability ?? 'stable',
+          found.status +
+            (found.element === undefined
+              ? ''
+              : found.element === element
+                ? '='
+                : '!'),
+        ].join(' ');
+      }),
+    /** Commentaires `craft-…` : seul l'interpréteur actuel en écrit. */
+    reperesMoteur: () => {
+      const walker = document.createTreeWalker(mount(), NodeFilter.SHOW_COMMENT);
+      let count = 0;
+      while (walker.nextNode())
+        if ((walker.currentNode as Comment).data.startsWith('craft-')) count++;
+      return count;
+    },
+    /** « Rejouer en mode complet » : voir README.md. */
+    rejouer: async (json: string) => {
+      const recorded = JSON.parse(json);
+      const journal: any[] = [];
+      const steps = getReplaySteps(recorded.events);
+      ɵsetCraftReplayMode(true);
+      const controller = createReplayController(recorded, {
+        mode: 'interaction',
+        stateSource: 'recomputed',
+        interactionTargetTimeoutMs: 300,
+        observedEvents: () => session?.events ?? [],
+        readState: () => registre.capture(),
+        restoreState: (state: any, event: any) => {
+          journal.push({
+            type: 'restauration',
+            m: `${event?.sequence} ${event?.name}`,
+          });
+          registre.restore(state);
+        },
+        onError: (m: string) => journal.push({ type: 'erreur', m }),
+        onWarning: (m: string) => journal.push({ type: 'alerte', m }),
+      } as any);
+      const initial = g.__bench.snapshot();
+      const etapes: any[] = [];
+      while (controller.index() < steps.length) {
+        const index = controller.index();
+        const event: any = steps[index];
+        // Ce que vaut l'adresse enregistrée juste avant que le pas soit joué.
+        const target = event.payload?.replayTarget;
+        let cible: any;
+        if (target !== undefined) {
+          const found: any = resoudre(target);
+          const selector = event.payload.selector;
+          cible = {
+            status: found.status,
+            memeQueSelecteur:
+              found.element !== undefined &&
+              typeof selector === 'string' &&
+              document.querySelector(selector) === found.element,
+          };
+        }
+        const ecart = await controller.step();
+        etapes.push({
+          id: event.id,
+          kind: event.kind,
+          name: event.name,
+          dom: g.__bench.snapshot(),
+          ...(cible ? { cible } : {}),
+          ...(ecart ? { ecart } : {}),
+        });
+        if (controller.index() === index) break;
+      }
+      const jouees = controller.index();
+      controller.stop();
+      ɵsetCraftReplayMode(false);
+      return { total: steps.length, jouees, initial, etapes, journal };
+    },
+  };
+  return app;
+}

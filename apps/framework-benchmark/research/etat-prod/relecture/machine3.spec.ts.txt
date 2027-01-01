@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Sonde P1 : l'historique d'une machine lit les états par le registre. On relève
+// des valeurs, jamais des adresses, et l'on compare main à l'état de production.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { CraftInjector, runInCraftContext, inject } from './host/craft-compat';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftUse as u } from './craft-use';
+import { craftUnique } from './craft-unique';
+import {
+  provideStorageService,
+  SessionStorageService,
+} from './browser-boundaries';
+import { state } from './state';
+import { source$ } from './source$';
+import { on$ } from './on$';
+import { craftMethod } from './craft-method';
+import { insertDeepYieldable } from './reactive-read';
+import {
+  craftStateMachine,
+  initStateMachine,
+  transitionStep,
+} from './craft-state-machine';
+import {
+  withBackNavigation,
+  withStateMachineHistory,
+} from './craft-machine-history';
+
+const lu = (f) => {
+  try {
+    return f();
+  } catch (e) {
+    return 'ERR ' + String(e.message ?? e).slice(0, 120);
+  }
+};
+const mets = function* ({ set }) {
+  yield* craftMethod('to', (v) => set(v));
+};
+const machine = (nom, options, dedans) =>
+  u(
+    craftStateMachine(
+      nom,
+      function* () {
+        const edit$ = yield* source$('edit$');
+        const extra = dedans ? yield* dedans() : {};
+        return { edit$, ...extra };
+      },
+      function* (context, transit) {
+        return {
+          reading: transitionStep(function* () {
+            yield* initStateMachine(() => transit());
+            yield* on$(context.edit$, () => transit());
+          }),
+          editing: transitionStep(function* () {
+            yield* on$(context.edit$, () => transit());
+          }),
+        };
+      },
+      function* () {
+        return { reading: {}, editing: {} };
+      },
+      withStateMachineHistory(options, withBackNavigation()),
+    ),
+  );
+const photos = (m) => lu(() => u(m.history()).map((e) => e.snapshot));
+const valeurs = (m) => lu(() => u(m.history()).map((e) => Object.values(e.snapshot)));
+function banc(f) {
+  CraftTestBed.resetTestingModule();
+  CraftTestBed.configureTestingModule({
+    providers: [
+      provideStorageService(function* () {
+        return yield* SessionStorageService();
+      }),
+    ],
+  });
+  return lu(() => CraftTestBed.runInCraftContext(() => f(inject(CraftInjector))));
+}
+/** Écrire, avancer, écrire, revenir, relire. */
+function tour(m, ecritures, lectures) {
+  const l = [];
+  m.context.edit$.emit();
+  ecritures('1');
+  m.context.edit$.emit();
+  ecritures('2');
+  m.context.edit$.emit();
+  l.push(valeurs(m), lu(lectures));
+  lu(() => m.back()); lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.back()); lu(() => m.back());
+  l.push(lu(lectures));
+  lu(() => m.forward());
+  l.push(lu(lectures));
+  return l;
+}
+
+
+
+import { craftEffect } from './craft-effect';
+import { craftSignal } from './host/craft-signal';
+const cas = {
+  'persistance: cles et contenu enregistres': () => {
+    sessionStorage.clear(); localStorage.clear(); let g, t;
+    const m = machine('m', { persist: craftUnique({ storeName: 'app', key: 'livre' }) }, function* () {
+      g = u(state('gauche', 0, function* () { const x = yield* state('texte', 'g0', mets); yield* craftMethod('to', (v) => u(x.to(v))); }));
+      t = u(state('titre', 't0', mets)); return {};
+    });
+    m.context.edit$.emit(); u(g.to('g1')); u(t.to('t1')); m.context.edit$.emit();
+    const lire = (st) => Object.fromEntries(Array.from({ length: st.length }, (_, k) => [st.key(k), JSON.parse(st.getItem(st.key(k)))]));
+    return JSON.parse(JSON.stringify([lire(sessionStorage), lire(localStorage)], (k, v) => (k === 'at' || k === 'timestamp' ? 0 : v)));
+  },
+  'etat ne dans un effet, sous la machine': () => {
+    const s = craftSignal(1);
+    const m = machine('m', {}, function* () { yield* craftEffect('cree', () => { const v = s(); u(state('local' + v, v)); }); return {}; });
+    const l = [];
+    const f = () => CraftTestBed.tick?.();
+    f(); m.context.edit$.emit(); s.set(2); f(); m.context.edit$.emit(); s.set(3); f(); m.context.edit$.emit();
+    return [photos(m), l];
+  },
+};
+it('machine', () => { const o = {}; for (const [k, f] of Object.entries(cas)) o[k] = banc(f); writeFileSync(process.env.SORTIE, JSON.stringify(o)); });

@@ -1,0 +1,705 @@
+{
+  "passes": 15,
+  "charges": 5,
+  "n": 200,
+  "variantes": ["main", "temoin", "solid", "strict", "pr"],
+  "navigateur": "159.0.8154.112",
+  "chargeMachine": {
+    "debut": [0.41, 1.78, 2.33],
+    "fin": [1.1, 1.59, 2.16]
+  },
+  "octets": {
+    "main": 405395,
+    "temoin": 405395,
+    "solid": 34586,
+    "strict": 405673,
+    "pr": 406357
+  },
+  "domsDifferents": [],
+  "temoin": {
+    "demarrage": {
+      "ecarts": [
+        1.2, 10.5, 1.1, 0.6, 1.9, 10.2, 6.5, 0.6, 11.2, 18.1, 7.5, 15.4, 7.2,
+        6.3, 11.9
+      ],
+      "median": 7.219251336169319,
+      "maximum": 18.145161290345293
+    },
+    "aller": {
+      "ecarts": [
+        6.9, 2.8, 13.2, 7.4, 1.5, 1.8, 14.2, 0.7, 4.2, 21.6, 7.4, 16.9, 0.7,
+        0.6, 12.8
+      ],
+      "median": 6.871609402941292,
+      "maximum": 21.59292035431197
+    },
+    "retour": {
+      "ecarts": [
+        9.7, 21.3, 3.1, 2.9, 6.4, 2.5, 7.9, 20.6, 18, 12.1, 1.3, 22.6, 12, 2.5,
+        8.1
+      ],
+      "median": 8.146067415447412,
+      "maximum": 22.620519160533313
+    }
+  },
+  "lectures": {
+    "main": {
+      "demarrage": {
+        "mediane": 145.3,
+        "rapportAMain": 1,
+        "rapportASolid": 6.209,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      },
+      "aller": {
+        "mediane": 58.8,
+        "rapportAMain": 1,
+        "rapportASolid": 5.654,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      },
+      "retour": {
+        "mediane": 77.2,
+        "rapportAMain": 1,
+        "rapportASolid": 6.598,
+        "ecartPourcent": 0,
+        "ecartApparie": 0,
+        "lisible": null
+      }
+    },
+    "temoin": {
+      "demarrage": {
+        "mediane": 148.1,
+        "rapportAMain": 1.019,
+        "rapportASolid": 6.329,
+        "ecartPourcent": 1.9,
+        "ecartApparie": 1.9,
+        "lisible": null
+      },
+      "aller": {
+        "mediane": 59.8,
+        "rapportAMain": 1.017,
+        "rapportASolid": 5.75,
+        "ecartPourcent": 1.7,
+        "ecartApparie": 2.8,
+        "lisible": null
+      },
+      "retour": {
+        "mediane": 86.5,
+        "rapportAMain": 1.12,
+        "rapportASolid": 7.393,
+        "ecartPourcent": 12,
+        "ecartApparie": 6.4,
+        "lisible": null
+      }
+    },
+    "solid": {
+      "demarrage": {
+        "mediane": 23.4,
+        "rapportAMain": 0.161,
+        "rapportASolid": 1,
+        "ecartPourcent": -83.9,
+        "ecartApparie": -83.6,
+        "lisible": true
+      },
+      "aller": {
+        "mediane": 10.4,
+        "rapportAMain": 0.177,
+        "rapportASolid": 1,
+        "ecartPourcent": -82.3,
+        "ecartApparie": -82.7,
+        "lisible": true
+      },
+      "retour": {
+        "mediane": 11.7,
+        "rapportAMain": 0.152,
+        "rapportASolid": 1,
+        "ecartPourcent": -84.8,
+        "ecartApparie": -85.1,
+        "lisible": true
+      }
+    },
+    "strict": {
+      "demarrage": {
+        "mediane": 136.8,
+        "rapportAMain": 0.942,
+        "rapportASolid": 5.846,
+        "ecartPourcent": -5.8,
+        "ecartApparie": -6.2,
+        "lisible": false
+      },
+      "aller": {
+        "mediane": 60.9,
+        "rapportAMain": 1.036,
+        "rapportASolid": 5.856,
+        "ecartPourcent": 3.6,
+        "ecartApparie": 1,
+        "lisible": false
+      },
+      "retour": {
+        "mediane": 72.1,
+        "rapportAMain": 0.934,
+        "rapportASolid": 6.162,
+        "ecartPourcent": -6.6,
+        "ecartApparie": -5.3,
+        "lisible": false
+      }
+    },
+    "pr": {
+      "demarrage": {
+        "mediane": 134.1,
+        "rapportAMain": 0.923,
+        "rapportASolid": 5.731,
+        "ecartPourcent": -7.7,
+        "ecartApparie": -7,
+        "lisible": false
+      },
+      "aller": {
+        "mediane": 54.3,
+        "rapportAMain": 0.923,
+        "rapportASolid": 5.221,
+        "ecartPourcent": -7.7,
+        "ecartApparie": -11.5,
+        "lisible": false
+      },
+      "retour": {
+        "mediane": 74.9,
+        "rapportAMain": 0.97,
+        "rapportASolid": 6.402,
+        "ecartPourcent": -3,
+        "ecartApparie": -3.6,
+        "lisible": false
+      }
+    }
+  },
+  "brut": [
+    {
+      "passe": 0,
+      "variante": "main",
+      "demarrage": 131.5,
+      "aller": 55.299999999813735,
+      "retour": 76.10000000009313
+    },
+    {
+      "passe": 0,
+      "variante": "temoin",
+      "demarrage": 129.89999999990687,
+      "aller": 51.5,
+      "retour": 68.70000000018626
+    },
+    {
+      "passe": 0,
+      "variante": "solid",
+      "demarrage": 21.299999999813735,
+      "aller": 8.300000000279397,
+      "retour": 10.5
+    },
+    {
+      "passe": 0,
+      "variante": "strict",
+      "demarrage": 123.39999999990687,
+      "aller": 50.60000000009313,
+      "retour": 66
+    },
+    {
+      "passe": 0,
+      "variante": "pr",
+      "demarrage": 122.3000000002794,
+      "aller": 45.6999999997206,
+      "retour": 69.60000000009313
+    },
+    {
+      "passe": 1,
+      "variante": "main",
+      "demarrage": 138,
+      "aller": 56.5,
+      "retour": 72.20000000018626
+    },
+    {
+      "passe": 1,
+      "variante": "pr",
+      "demarrage": 131.20000000018626,
+      "aller": 50,
+      "retour": 69.89999999990687
+    },
+    {
+      "passe": 1,
+      "variante": "strict",
+      "demarrage": 127.5,
+      "aller": 52.59999999962747,
+      "retour": 68.40000000037253
+    },
+    {
+      "passe": 1,
+      "variante": "solid",
+      "demarrage": 20.200000000186265,
+      "aller": 8.200000000186265,
+      "retour": 10.299999999813735
+    },
+    {
+      "passe": 1,
+      "variante": "temoin",
+      "demarrage": 152.5,
+      "aller": 58.10000000009313,
+      "retour": 87.60000000009313
+    },
+    {
+      "passe": 2,
+      "variante": "solid",
+      "demarrage": 23.59999999962747,
+      "aller": 9.600000000093132,
+      "retour": 11
+    },
+    {
+      "passe": 2,
+      "variante": "strict",
+      "demarrage": 135.60000000009313,
+      "aller": 60.89999999990687,
+      "retour": 71.3000000002794
+    },
+    {
+      "passe": 2,
+      "variante": "pr",
+      "demarrage": 141,
+      "aller": 57.1999999997206,
+      "retour": 83.39999999990687
+    },
+    {
+      "passe": 2,
+      "variante": "main",
+      "demarrage": 144.1999999997206,
+      "aller": 59.89999999990687,
+      "retour": 93.10000000009313
+    },
+    {
+      "passe": 2,
+      "variante": "temoin",
+      "demarrage": 145.8000000002794,
+      "aller": 67.79999999981374,
+      "retour": 90.1999999997206
+    },
+    {
+      "passe": 3,
+      "variante": "solid",
+      "demarrage": 21.40000000037253,
+      "aller": 8.5,
+      "retour": 10.599999999627471
+    },
+    {
+      "passe": 3,
+      "variante": "temoin",
+      "demarrage": 131.39999999990687,
+      "aller": 52.299999999813735,
+      "retour": 73.29999999981374
+    },
+    {
+      "passe": 3,
+      "variante": "main",
+      "demarrage": 130.60000000009313,
+      "aller": 48.6999999997206,
+      "retour": 71.20000000018626
+    },
+    {
+      "passe": 3,
+      "variante": "pr",
+      "demarrage": 132.70000000018626,
+      "aller": 52.299999999813735,
+      "retour": 69.30000000074506
+    },
+    {
+      "passe": 3,
+      "variante": "strict",
+      "demarrage": 122.40000000037253,
+      "aller": 57.299999999813735,
+      "retour": 78
+    },
+    {
+      "passe": 4,
+      "variante": "pr",
+      "demarrage": 139,
+      "aller": 56.700000000186265,
+      "retour": 77.6000000005588
+    },
+    {
+      "passe": 4,
+      "variante": "main",
+      "demarrage": 145.30000000074506,
+      "aller": 58.89999999944121,
+      "retour": 74.8999999994412
+    },
+    {
+      "passe": 4,
+      "variante": "temoin",
+      "demarrage": 148.09999999962747,
+      "aller": 59.799999999813735,
+      "retour": 79.70000000018626
+    },
+    {
+      "passe": 4,
+      "variante": "solid",
+      "demarrage": 22.5,
+      "aller": 10.400000000372529,
+      "retour": 11.700000000186265
+    },
+    {
+      "passe": 4,
+      "variante": "strict",
+      "demarrage": 130.70000000018626,
+      "aller": 59.5,
+      "retour": 67.79999999981374
+    },
+    {
+      "passe": 5,
+      "variante": "pr",
+      "demarrage": 124.19999999925494,
+      "aller": 50.700000000186265,
+      "retour": 70.29999999981374
+    },
+    {
+      "passe": 5,
+      "variante": "strict",
+      "demarrage": 125.30000000074506,
+      "aller": 55.299999999813735,
+      "retour": 72
+    },
+    {
+      "passe": 5,
+      "variante": "solid",
+      "demarrage": 20.399999999441206,
+      "aller": 10,
+      "retour": 10.600000000558794
+    },
+    {
+      "passe": 5,
+      "variante": "temoin",
+      "demarrage": 129,
+      "aller": 55.60000000055879,
+      "retour": 73.29999999981374
+    },
+    {
+      "passe": 5,
+      "variante": "main",
+      "demarrage": 143.70000000018626,
+      "aller": 56.59999999962747,
+      "retour": 75.20000000018626
+    },
+    {
+      "passe": 6,
+      "variante": "temoin",
+      "demarrage": 136.40000000037253,
+      "aller": 56.10000000055879,
+      "retour": 83.5
+    },
+    {
+      "passe": 6,
+      "variante": "solid",
+      "demarrage": 23.399999999441206,
+      "aller": 11.200000000186265,
+      "retour": 11.400000000372529
+    },
+    {
+      "passe": 6,
+      "variante": "strict",
+      "demarrage": 136.79999999981374,
+      "aller": 61.700000000186265,
+      "retour": 74.19999999925494
+    },
+    {
+      "passe": 6,
+      "variante": "pr",
+      "demarrage": 142,
+      "aller": 57,
+      "retour": 78.29999999981374
+    },
+    {
+      "passe": 6,
+      "variante": "main",
+      "demarrage": 145.90000000037253,
+      "aller": 65.40000000037253,
+      "retour": 77.3999999994412
+    },
+    {
+      "passe": 7,
+      "variante": "temoin",
+      "demarrage": 153.70000000018626,
+      "aller": 58.40000000037253,
+      "retour": 96.20000000018626
+    },
+    {
+      "passe": 7,
+      "variante": "main",
+      "demarrage": 152.80000000074506,
+      "aller": 58.799999999813735,
+      "retour": 79.79999999981374
+    },
+    {
+      "passe": 7,
+      "variante": "pr",
+      "demarrage": 134.09999999962747,
+      "aller": 58.799999999813735,
+      "retour": 82.29999999981374
+    },
+    {
+      "passe": 7,
+      "variante": "strict",
+      "demarrage": 140.79999999981374,
+      "aller": 57.90000000037253,
+      "retour": 71.09999999962747
+    },
+    {
+      "passe": 7,
+      "variante": "solid",
+      "demarrage": 23.200000000186265,
+      "aller": 11.299999999813735,
+      "retour": 13.5
+    },
+    {
+      "passe": 8,
+      "variante": "strict",
+      "demarrage": 145.90000000037253,
+      "aller": 62.30000000074506,
+      "retour": 76
+    },
+    {
+      "passe": 8,
+      "variante": "pr",
+      "demarrage": 127.40000000037253,
+      "aller": 53,
+      "retour": 74.29999999981374
+    },
+    {
+      "passe": 8,
+      "variante": "main",
+      "demarrage": 146.1000000005588,
+      "aller": 64.59999999962747,
+      "retour": 78.5
+    },
+    {
+      "passe": 8,
+      "variante": "temoin",
+      "demarrage": 162.5,
+      "aller": 67.29999999981374,
+      "retour": 92.6000000005588
+    },
+    {
+      "passe": 8,
+      "variante": "solid",
+      "demarrage": 24.5,
+      "aller": 10.299999999813735,
+      "retour": 13.300000000745058
+    },
+    {
+      "passe": 9,
+      "variante": "strict",
+      "demarrage": 148.20000000018626,
+      "aller": 61.90000000037253,
+      "retour": 77
+    },
+    {
+      "passe": 9,
+      "variante": "solid",
+      "demarrage": 24.09999999962747,
+      "aller": 10.799999999813735,
+      "retour": 14.100000000558794
+    },
+    {
+      "passe": 9,
+      "variante": "temoin",
+      "demarrage": 175.79999999981374,
+      "aller": 68.70000000018626,
+      "retour": 87.79999999981374
+    },
+    {
+      "passe": 9,
+      "variante": "main",
+      "demarrage": 148.79999999981374,
+      "aller": 56.5,
+      "retour": 99.8999999994412
+    },
+    {
+      "passe": 9,
+      "variante": "pr",
+      "demarrage": 135.29999999981374,
+      "aller": 54.299999999813735,
+      "retour": 76.70000000018626
+    },
+    {
+      "passe": 10,
+      "variante": "main",
+      "demarrage": 151,
+      "aller": 67.59999999962747,
+      "retour": 95.6000000005588
+    },
+    {
+      "passe": 10,
+      "variante": "temoin",
+      "demarrage": 162.29999999981374,
+      "aller": 72.6000000005588,
+      "retour": 96.79999999981374
+    },
+    {
+      "passe": 10,
+      "variante": "solid",
+      "demarrage": 25.700000000186265,
+      "aller": 11.700000000186265,
+      "retour": 13.299999999813735
+    },
+    {
+      "passe": 10,
+      "variante": "strict",
+      "demarrage": 152.8999999994412,
+      "aller": 69.19999999925494,
+      "retour": 83.09999999962747
+    },
+    {
+      "passe": 10,
+      "variante": "pr",
+      "demarrage": 134.20000000018626,
+      "aller": 55,
+      "retour": 84.30000000074506
+    },
+    {
+      "passe": 11,
+      "variante": "main",
+      "demarrage": 146.3999999994412,
+      "aller": 62.09999999962747,
+      "retour": 80.8999999994412
+    },
+    {
+      "passe": 11,
+      "variante": "pr",
+      "demarrage": 141.29999999981374,
+      "aller": 54.5,
+      "retour": 74.8999999994412
+    },
+    {
+      "passe": 11,
+      "variante": "strict",
+      "demarrage": 144.20000000018626,
+      "aller": 67.70000000018626,
+      "retour": 84.3999999994412
+    },
+    {
+      "passe": 11,
+      "variante": "solid",
+      "demarrage": 25.899999999441206,
+      "aller": 11.099999999627471,
+      "retour": 14.300000000745058
+    },
+    {
+      "passe": 11,
+      "variante": "temoin",
+      "demarrage": 168.90000000037253,
+      "aller": 72.6000000005588,
+      "retour": 99.20000000018626
+    },
+    {
+      "passe": 12,
+      "variante": "solid",
+      "demarrage": 26,
+      "aller": 11.900000000372529,
+      "retour": 13.600000000558794
+    },
+    {
+      "passe": 12,
+      "variante": "strict",
+      "demarrage": 167.09999999962747,
+      "aller": 66.29999999981374,
+      "retour": 80.1000000005588
+    },
+    {
+      "passe": 12,
+      "variante": "pr",
+      "demarrage": 135.30000000074506,
+      "aller": 57.5,
+      "retour": 80
+    },
+    {
+      "passe": 12,
+      "variante": "main",
+      "demarrage": 149.59999999962747,
+      "aller": 58.299999999813735,
+      "retour": 77.19999999925494
+    },
+    {
+      "passe": 12,
+      "variante": "temoin",
+      "demarrage": 138.80000000074506,
+      "aller": 58.69999999925494,
+      "retour": 86.5
+    },
+    {
+      "passe": 13,
+      "variante": "solid",
+      "demarrage": 24.799999999813735,
+      "aller": 10.700000000186265,
+      "retour": 12.699999999254942
+    },
+    {
+      "passe": 13,
+      "variante": "temoin",
+      "demarrage": 152.5,
+      "aller": 62.5,
+      "retour": 79.09999999962747
+    },
+    {
+      "passe": 13,
+      "variante": "main",
+      "demarrage": 143.40000000037253,
+      "aller": 62.89999999944121,
+      "retour": 77.20000000018626
+    },
+    {
+      "passe": 13,
+      "variante": "pr",
+      "demarrage": 127,
+      "aller": 51.69999999925494,
+      "retour": 74.40000000037253
+    },
+    {
+      "passe": 13,
+      "variante": "strict",
+      "demarrage": 129.30000000074506,
+      "aller": 55.5,
+      "retour": 67.5
+    },
+    {
+      "passe": 14,
+      "variante": "pr",
+      "demarrage": 122.20000000018626,
+      "aller": 45.299999999813735,
+      "retour": 68.69999999925494
+    },
+    {
+      "passe": 14,
+      "variante": "main",
+      "demarrage": 128.5,
+      "aller": 54.80000000074506,
+      "retour": 71.20000000018626
+    },
+    {
+      "passe": 14,
+      "variante": "temoin",
+      "demarrage": 143.79999999981374,
+      "aller": 61.799999999813735,
+      "retour": 77
+    },
+    {
+      "passe": 14,
+      "variante": "solid",
+      "demarrage": 22,
+      "aller": 9.400000000372529,
+      "retour": 11.099999999627471
+    },
+    {
+      "passe": 14,
+      "variante": "strict",
+      "demarrage": 144.09999999962747,
+      "aller": 61.10000000055879,
+      "retour": 72.09999999962747
+    }
+  ],
+  "note": "Série du coordinateur. Chaque passe est la médiane de cinq chargements ; le détail par chargement est retiré."
+}

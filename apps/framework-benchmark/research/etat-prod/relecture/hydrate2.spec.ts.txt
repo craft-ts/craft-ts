@@ -1,0 +1,30 @@
+// @vitest-environment jsdom
+// @ts-nocheck
+// Second passage : rendu serveur puis hydratation, AVEC LA MEME COPIE des deux cotes. Une machine nomme par `include` un etat ecrit par le navigateur avant qu'elle naisse.
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { craftService, state, craftMethod, craftSignal, withProviders, craftStateMachine, withStateMachineHistory, withBackNavigation, source$, on$, initStateMachine, transitionStep, provideStorageService, SessionStorageService, craftUse as u } from '@craft-ts/core';
+import { button, craftComponent, div, hydrateCraft, ifNode, p, provideCraftRootComponent, renderCraft, span } from '../index';
+import { uncheckedAppConfig } from '../../testing/unchecked-app-config';
+const mets = function* ({ set }) { yield* craftMethod('to', (v) => set(v)); };
+const machine = (filtre) => craftStateMachine('panneau', function* () { const edit$ = yield* source$('edit$'); return { edit$ }; }, function* (c, t) { return { a: transitionStep(function* () { yield* initStateMachine(() => t()); yield* on$(c.edit$, () => t()); }), b: transitionStep(function* () { yield* on$(c.edit$, () => t()); }) }; }, function* () { return { a: {}, b: {} }; }, withStateMachineHistory({ include: [filtre] }, withBackNavigation()));
+async function tour(app, avantClient, gestes) { const config = uncheckedAppConfig({ providers: [provideCraftRootComponent(app), provideStorageService(function* () { return yield* SessionStorageService(); })].flat() });
+  const l = []; const rendu = await renderCraft({ config, securityPolicy: { transfer: { mode: 'legacy' } } }); l.push(['envoye', rendu.snapshot.values]);
+  avantClient(); document.body.innerHTML = rendu.html; const host = document.querySelector('craft-root'); const h = hydrateCraft({ config, host }); const t = async () => { for (let k = 0; k < 5; k++) await new Promise((r) => setTimeout(r, 0)); };
+  await t(); l.push(['hydrate', host.textContent]); for (const g of gestes) { document.getElementById(g).click(); await t(); l.push([g, host.textContent]); } h.destroy(); return l; }
+const cas = {
+  // le navigateur remet une preference locale dans l'etat, puis cree la machine
+  async preferenceLocale() { const local = { v: undefined };
+    const { V, provideV } = craftService({ name: 'V', providedIn: 'toProvide' }, function* () { const filtre = yield* state('filtre', 'defaut', mets); if (local.v !== undefined) yield* filtre.to(local.v); yield* machine(filtre); });
+    const App = craftComponent('App', function* () { const v = yield* V(); return div([p(v.filtre), button('b', { id: 'b', click: function* () { yield* v.filtre.to('saisi'); } }, '')]); }).pipe(withProviders(() => [provideV()]));
+    return tour(App, () => (local.v = 'preference'), ['b']); },
+  // ouvert au serveur, ferme au navigateur ; l'utilisateur ecrit puis ouvre le panneau
+  async panneauOuvertPlusTard() { const depart = { v: true };
+    const { V, provideV } = craftService({ name: 'V', providedIn: 'toProvide' }, function* () { yield* state('filtre', 'defaut', mets); });
+    const { P, provideP } = craftService({ name: 'P', providedIn: 'toProvide' }, function* () { const v = yield* V(); yield* machine(v.filtre); });
+    const ouvert = craftSignal(true);
+    const Panneau = craftComponent('Panneau', function* () { yield* P(); return span('panneau'); }).pipe(withProviders(() => [provideP()]));
+    const App = craftComponent('App2', function* () { const v = yield* V(); return div([p(v.filtre), button('ecrit', { id: 'ecrit', click: function* () { yield* v.filtre.to('saisi'); } }, ''), button('ouvre', { id: 'ouvre', click: () => ouvert.set(true) }, ''), ifNode('ouvert', function* () { return ouvert(); }, () => Panneau({}), () => span('ferme'))]); }).pipe(withProviders(() => [provideV()]));
+    return tour(App, () => ouvert.set(false), ['ecrit', 'ouvre']); },
+};
+it('hydrate2', async () => { const s = {}; for (const [k, f] of Object.entries(cas)) { sessionStorage.clear(); try { s[k] = await f(); } catch (e) { s[k] = 'LEVE ' + String(e?.stack ?? e).slice(0, 700); } } writeFileSync(process.env.SORTIE, JSON.stringify(s)); }, 60000);

@@ -1,0 +1,1289 @@
+{
+  "quoi": "Série indicative, avant le dernier tour de correction. Ce n'est pas R2 : elle dit seulement si la reprise (reserve) est plus légère que la candidate de R1 (reserve-v1) sur la page.",
+  "commits": {
+    "main": "31c7d2db60864fc7e7d006e901168e274ae50d49",
+    "v1": "eb3682c12ca25f449e01f68f8f6e5d291804ef16",
+    "reprise (commit local, non poussé)": "ea48438d009c0bc3016734caa15abd30316eddd6"
+  },
+  "passes": 15,
+  "charge": {
+    "avant": "0.10 0.90 1.56 1/171 16551",
+    "apres": "0.94 1.03 1.42 1/168 17864"
+  },
+  "medianesMs": {
+    "mount": {
+      "craft": 101.6,
+      "craft-aa": 100.5,
+      "sans": 103.4,
+      "reserve": 108,
+      "reserve-v1": 111.2,
+      "solid": 20.9
+    },
+    "toggle-one": {
+      "craft": 1.15,
+      "craft-aa": 1.15,
+      "sans": 1.15,
+      "reserve": 1.25,
+      "reserve-v1": 1.2,
+      "solid": 0.9
+    },
+    "counter": {
+      "craft": 0.6,
+      "craft-aa": 0.65,
+      "sans": 0.6,
+      "reserve": 0.65,
+      "reserve-v1": 0.6,
+      "solid": 0.7
+    },
+    "filter": {
+      "craft": 2.5,
+      "craft-aa": 2.5,
+      "sans": 2.5,
+      "reserve": 1.3,
+      "reserve-v1": 1.35,
+      "solid": 1.35
+    },
+    "unfilter": {
+      "craft": 8.5,
+      "craft-aa": 8.4,
+      "sans": 9.0,
+      "reserve": 0.9,
+      "reserve-v1": 0.95,
+      "solid": 2.55
+    },
+    "sort": {
+      "craft": 1.8,
+      "craft-aa": 1.85,
+      "sans": 1.85,
+      "reserve": 1.95,
+      "reserve-v1": 2.05,
+      "solid": 1.45
+    },
+    "tab": {
+      "craft": 7.95,
+      "craft-aa": 8.3,
+      "sans": 8.4,
+      "reserve": 7.6,
+      "reserve-v1": 7.85,
+      "solid": 2.65
+    },
+    "tab-back": {
+      "craft": 12.65,
+      "craft-aa": 12.85,
+      "sans": 12.8,
+      "reserve": 1.15,
+      "reserve-v1": 1.1,
+      "solid": 2.95
+    },
+    "theme": {
+      "craft": 2.65,
+      "craft-aa": 2.75,
+      "sans": 2.7,
+      "reserve": 2.95,
+      "reserve-v1": 3.25,
+      "solid": 1.3
+    },
+    "remount": {
+      "craft": 44.35,
+      "craft-aa": 45.05,
+      "sans": 44.85,
+      "reserve": 55.6,
+      "reserve-v1": 47,
+      "solid": 9.25
+    }
+  },
+  "surcoutMedianParPasseContreMain": {
+    "mount": {
+      "craft-aa": 0.011,
+      "sans": 0.01,
+      "reserve": 0.055,
+      "reserve-v1": 0.127
+    },
+    "toggle-one": {
+      "craft-aa": 0.0,
+      "sans": 0.0,
+      "reserve": 0.095,
+      "reserve-v1": 0.08
+    },
+    "counter": {
+      "craft-aa": 0.0,
+      "sans": -0.0,
+      "reserve": 0.077,
+      "reserve-v1": -0.077
+    },
+    "filter": {
+      "craft-aa": -0.02,
+      "sans": 0.022,
+      "reserve": -0.469,
+      "reserve-v1": -0.457
+    },
+    "unfilter": {
+      "craft-aa": 0.006,
+      "sans": 0.016,
+      "reserve": -0.894,
+      "reserve-v1": -0.89
+    },
+    "sort": {
+      "craft-aa": 0.028,
+      "sans": 0.028,
+      "reserve": 0.086,
+      "reserve-v1": 0.152
+    },
+    "tab": {
+      "craft-aa": 0.025,
+      "sans": 0.05,
+      "reserve": -0.067,
+      "reserve-v1": -0.013
+    },
+    "tab-back": {
+      "craft-aa": -0.011,
+      "sans": 0.033,
+      "reserve": -0.912,
+      "reserve-v1": -0.913
+    },
+    "theme": {
+      "craft-aa": 0.018,
+      "sans": 0.019,
+      "reserve": 0.093,
+      "reserve-v1": 0.176
+    },
+    "remount": {
+      "craft-aa": 0.011,
+      "sans": -0.024,
+      "reserve": 0.254,
+      "reserve-v1": 0.04
+    }
+  },
+  "ecartMaxDuTemoin": {
+    "mount": 0.294,
+    "toggle-one": 0.179,
+    "counter": 0.182,
+    "filter": 0.161,
+    "unfilter": 0.173,
+    "sort": 0.176,
+    "tab": 0.164,
+    "tab-back": 0.307,
+    "theme": 0.25,
+    "remount": 0.31
+  },
+  "tasMio": {
+    "craft": {
+      "apresMontage": 11.598,
+      "finDePasse": 12.928
+    },
+    "craft-aa": {
+      "apresMontage": 11.598,
+      "finDePasse": 12.936
+    },
+    "sans": {
+      "apresMontage": 11.637,
+      "finDePasse": 12.983
+    },
+    "reserve": {
+      "apresMontage": 11.949,
+      "finDePasse": 13.461
+    },
+    "reserve-v1": {
+      "apresMontage": 12.67,
+      "finDePasse": 14.029
+    },
+    "solid": {
+      "apresMontage": 2.988,
+      "finDePasse": 3.47
+    }
+  },
+  "echantillons": {
+    "craft": [
+      {
+        "mount": 90.8,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 2.35,
+        "unfilter": 8.55,
+        "sort": 1.9,
+        "tab": 7.25,
+        "tab-back": 11.65,
+        "theme": 2.6,
+        "remount": 41.15
+      },
+      {
+        "mount": 95,
+        "toggle-one": 1,
+        "counter": 0.6,
+        "filter": 2.5,
+        "unfilter": 7.95,
+        "sort": 1.8,
+        "tab": 8.25,
+        "tab-back": 14.5,
+        "theme": 2.45,
+        "remount": 44.35
+      },
+      {
+        "mount": 103.4,
+        "toggle-one": 1.05,
+        "counter": 0.55,
+        "filter": 2.2,
+        "unfilter": 8.3,
+        "sort": 1.65,
+        "tab": 7.9,
+        "tab-back": 12.45,
+        "theme": 2.4,
+        "remount": 40.65
+      },
+      {
+        "mount": 112.1,
+        "toggle-one": 1.1,
+        "counter": 0.6,
+        "filter": 2.45,
+        "unfilter": 9.15,
+        "sort": 1.8,
+        "tab": 8,
+        "tab-back": 15.3,
+        "theme": 2.65,
+        "remount": 47.0
+      },
+      {
+        "mount": 100.7,
+        "toggle-one": 1.1,
+        "counter": 0.65,
+        "filter": 2.8,
+        "unfilter": 10.4,
+        "sort": 1.8,
+        "tab": 8.55,
+        "tab-back": 11.4,
+        "theme": 2.95,
+        "remount": 44.9
+      },
+      {
+        "mount": 121.1,
+        "toggle-one": 1.25,
+        "counter": 0.65,
+        "filter": 2.3,
+        "unfilter": 8.2,
+        "sort": 1.75,
+        "tab": 7.95,
+        "tab-back": 12.0,
+        "theme": 2.7,
+        "remount": 47.15
+      },
+      {
+        "mount": 108.3,
+        "toggle-one": 1.2,
+        "counter": 0.6,
+        "filter": 2.5,
+        "unfilter": 7.85,
+        "sort": 1.7,
+        "tab": 8.1,
+        "tab-back": 11.85,
+        "theme": 2.6,
+        "remount": 39.1
+      },
+      {
+        "mount": 101.6,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 2.6,
+        "unfilter": 8.4,
+        "sort": 1.95,
+        "tab": 7.95,
+        "tab-back": 12.9,
+        "theme": 2.55,
+        "remount": 43.95
+      },
+      {
+        "mount": 102.4,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 3.1,
+        "unfilter": 8.95,
+        "sort": 1.85,
+        "tab": 7.9,
+        "tab-back": 15.2,
+        "theme": 2.75,
+        "remount": 46.95
+      },
+      {
+        "mount": 100.3,
+        "toggle-one": 1.3,
+        "counter": 0.65,
+        "filter": 2.7,
+        "unfilter": 9.9,
+        "sort": 2.1,
+        "tab": 9.85,
+        "tab-back": 13.8,
+        "theme": 2.95,
+        "remount": 47.1
+      },
+      {
+        "mount": 113.2,
+        "toggle-one": 1.4,
+        "counter": 0.65,
+        "filter": 2.6,
+        "unfilter": 10.2,
+        "sort": 1.75,
+        "tab": 9.65,
+        "tab-back": 12.65,
+        "theme": 2.85,
+        "remount": 56.2
+      },
+      {
+        "mount": 101.1,
+        "toggle-one": 1.4,
+        "counter": 0.65,
+        "filter": 2.5,
+        "unfilter": 8.5,
+        "sort": 1.95,
+        "tab": 8,
+        "tab-back": 13.05,
+        "theme": 2.85,
+        "remount": 40.9
+      },
+      {
+        "mount": 96.9,
+        "toggle-one": 1.15,
+        "counter": 0.7,
+        "filter": 2.35,
+        "unfilter": 9,
+        "sort": 1.85,
+        "tab": 7.8,
+        "tab-back": 12.75,
+        "theme": 3,
+        "remount": 48.0
+      },
+      {
+        "mount": 101.6,
+        "toggle-one": 1.2,
+        "counter": 0.55,
+        "filter": 2.3,
+        "unfilter": 8.1,
+        "sort": 1.65,
+        "tab": 7.95,
+        "tab-back": 11.35,
+        "theme": 2.5,
+        "remount": 40.75
+      },
+      {
+        "mount": 90.5,
+        "toggle-one": 1.15,
+        "counter": 0.55,
+        "filter": 2.3,
+        "unfilter": 8.05,
+        "sort": 1.65,
+        "tab": 7.3,
+        "tab-back": 12.15,
+        "theme": 2.55,
+        "remount": 40.85
+      }
+    ],
+    "craft-aa": [
+      {
+        "mount": 88.4,
+        "toggle-one": 1,
+        "counter": 0.6,
+        "filter": 2.25,
+        "unfilter": 7.95,
+        "sort": 1.7,
+        "tab": 7.45,
+        "tab-back": 12.25,
+        "theme": 2.65,
+        "remount": 41.6
+      },
+      {
+        "mount": 97.9,
+        "toggle-one": 1,
+        "counter": 0.6,
+        "filter": 2.25,
+        "unfilter": 8.55,
+        "sort": 1.75,
+        "tab": 7.35,
+        "tab-back": 12.5,
+        "theme": 2.5,
+        "remount": 41.45
+      },
+      {
+        "mount": 92.4,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 2.2,
+        "unfilter": 8.4,
+        "sort": 1.8,
+        "tab": 8.25,
+        "tab-back": 13.3,
+        "theme": 3.0,
+        "remount": 46.85
+      },
+      {
+        "mount": 98.2,
+        "toggle-one": 1.05,
+        "counter": 0.6,
+        "filter": 2.35,
+        "unfilter": 7.95,
+        "sort": 1.7,
+        "tab": 7.2,
+        "tab-back": 12.35,
+        "theme": 2.5,
+        "remount": 44.05
+      },
+      {
+        "mount": 104.8,
+        "toggle-one": 1.1,
+        "counter": 0.65,
+        "filter": 2.85,
+        "unfilter": 9.9,
+        "sort": 1.85,
+        "tab": 8.5,
+        "tab-back": 14.9,
+        "theme": 2.7,
+        "remount": 50.8
+      },
+      {
+        "mount": 98.8,
+        "toggle-one": 1.25,
+        "counter": 0.55,
+        "filter": 2.45,
+        "unfilter": 7.95,
+        "sort": 1.8,
+        "tab": 8.3,
+        "tab-back": 11.75,
+        "theme": 2.85,
+        "remount": 45.1
+      },
+      {
+        "mount": 100.5,
+        "toggle-one": 1.25,
+        "counter": 0.7,
+        "filter": 2.45,
+        "unfilter": 8.3,
+        "sort": 2,
+        "tab": 8.7,
+        "tab-back": 13.8,
+        "theme": 2.95,
+        "remount": 43.1
+      },
+      {
+        "mount": 131.5,
+        "toggle-one": 1.2,
+        "counter": 0.7,
+        "filter": 2.4,
+        "unfilter": 8.4,
+        "sort": 1.85,
+        "tab": 9.25,
+        "tab-back": 14.85,
+        "theme": 3.15,
+        "remount": 47.55
+      },
+      {
+        "mount": 105.4,
+        "toggle-one": 1.3,
+        "counter": 0.7,
+        "filter": 2.6,
+        "unfilter": 10.2,
+        "sort": 1.95,
+        "tab": 8.1,
+        "tab-back": 13.0,
+        "theme": 2.8,
+        "remount": 45.4
+      },
+      {
+        "mount": 97.6,
+        "toggle-one": 1.25,
+        "counter": 0.65,
+        "filter": 2.55,
+        "unfilter": 10.4,
+        "sort": 1.85,
+        "tab": 8.5,
+        "tab-back": 12.85,
+        "theme": 2.85,
+        "remount": 41.15
+      },
+      {
+        "mount": 114.4,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 2.5,
+        "unfilter": 9.5,
+        "sort": 1.95,
+        "tab": 8.85,
+        "tab-back": 13.85,
+        "theme": 2.75,
+        "remount": 45.05
+      },
+      {
+        "mount": 102.9,
+        "toggle-one": 1.2,
+        "counter": 0.65,
+        "filter": 2.6,
+        "unfilter": 9.15,
+        "sort": 2.1,
+        "tab": 8.45,
+        "tab-back": 12.9,
+        "theme": 2.75,
+        "remount": 45.05
+      },
+      {
+        "mount": 104.7,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 2.5,
+        "unfilter": 8.1,
+        "sort": 1.9,
+        "tab": 7.95,
+        "tab-back": 12.05,
+        "theme": 2.8,
+        "remount": 43.65
+      },
+      {
+        "mount": 109.3,
+        "toggle-one": 1.25,
+        "counter": 0.65,
+        "filter": 2.6,
+        "unfilter": 9.5,
+        "sort": 1.7,
+        "tab": 8.9,
+        "tab-back": 12.4,
+        "theme": 2.7,
+        "remount": 53.4
+      },
+      {
+        "mount": 89.2,
+        "toggle-one": 1.1,
+        "counter": 0.65,
+        "filter": 2.55,
+        "unfilter": 8.1,
+        "sort": 1.6,
+        "tab": 7.3,
+        "tab-back": 11.65,
+        "theme": 2.4,
+        "remount": 42.3
+      }
+    ],
+    "sans": [
+      {
+        "mount": 96.4,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 2.5,
+        "unfilter": 8.35,
+        "sort": 1.9,
+        "tab": 7.95,
+        "tab-back": 12.05,
+        "theme": 2.65,
+        "remount": 43.15
+      },
+      {
+        "mount": 108.7,
+        "toggle-one": 1.25,
+        "counter": 0.6,
+        "filter": 2.25,
+        "unfilter": 8.3,
+        "sort": 1.75,
+        "tab": 7.3,
+        "tab-back": 13.25,
+        "theme": 2.55,
+        "remount": 41.65
+      },
+      {
+        "mount": 92.2,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 2.5,
+        "unfilter": 9.1,
+        "sort": 1.8,
+        "tab": 9.4,
+        "tab-back": 15.35,
+        "theme": 3,
+        "remount": 52.8
+      },
+      {
+        "mount": 97.8,
+        "toggle-one": 1.1,
+        "counter": 0.5,
+        "filter": 2.7,
+        "unfilter": 9.3,
+        "sort": 1.9,
+        "tab": 8.7,
+        "tab-back": 13.5,
+        "theme": 2.6,
+        "remount": 45.25
+      },
+      {
+        "mount": 103.9,
+        "toggle-one": 1.15,
+        "counter": 0.55,
+        "filter": 2.75,
+        "unfilter": 9.0,
+        "sort": 1.85,
+        "tab": 8.35,
+        "tab-back": 12.75,
+        "theme": 2.7,
+        "remount": 48.7
+      },
+      {
+        "mount": 93.1,
+        "toggle-one": 1,
+        "counter": 0.6,
+        "filter": 2.1,
+        "unfilter": 7.75,
+        "sort": 1.7,
+        "tab": 8.25,
+        "tab-back": 11.15,
+        "theme": 2.35,
+        "remount": 43
+      },
+      {
+        "mount": 106.7,
+        "toggle-one": 1.2,
+        "counter": 0.65,
+        "filter": 2.6,
+        "unfilter": 9.75,
+        "sort": 1.7,
+        "tab": 9.3,
+        "tab-back": 12.45,
+        "theme": 2.6,
+        "remount": 48.3
+      },
+      {
+        "mount": 98.3,
+        "toggle-one": 1.25,
+        "counter": 0.7,
+        "filter": 2.4,
+        "unfilter": 9.4,
+        "sort": 2,
+        "tab": 9.55,
+        "tab-back": 12.75,
+        "theme": 3.2,
+        "remount": 42.9
+      },
+      {
+        "mount": 103.4,
+        "toggle-one": 1.25,
+        "counter": 0.85,
+        "filter": 2.35,
+        "unfilter": 9.3,
+        "sort": 2.05,
+        "tab": 7.9,
+        "tab-back": 13.2,
+        "theme": 2.85,
+        "remount": 44.85
+      },
+      {
+        "mount": 119.5,
+        "toggle-one": 1.05,
+        "counter": 0.6,
+        "filter": 2.4,
+        "unfilter": 7.3,
+        "sort": 1.95,
+        "tab": 8.5,
+        "tab-back": 14.05,
+        "theme": 2.8,
+        "remount": 45.4
+      },
+      {
+        "mount": 112.7,
+        "toggle-one": 1.25,
+        "counter": 0.6,
+        "filter": 2.5,
+        "unfilter": 9.25,
+        "sort": 1.8,
+        "tab": 8.4,
+        "tab-back": 13.9,
+        "theme": 3.15,
+        "remount": 51.9
+      },
+      {
+        "mount": 108,
+        "toggle-one": 1.6,
+        "counter": 0.65,
+        "filter": 2.6,
+        "unfilter": 8.55,
+        "sort": 2.2,
+        "tab": 8.4,
+        "tab-back": 15.85,
+        "theme": 2.7,
+        "remount": 47.6
+      },
+      {
+        "mount": 127.8,
+        "toggle-one": 1.15,
+        "counter": 0.7,
+        "filter": 2.65,
+        "unfilter": 9.7,
+        "sort": 1.85,
+        "tab": 8.25,
+        "tab-back": 12.8,
+        "theme": 2.85,
+        "remount": 42.4
+      },
+      {
+        "mount": 102.3,
+        "toggle-one": 1.05,
+        "counter": 0.5,
+        "filter": 2.35,
+        "unfilter": 8.3,
+        "sort": 1.7,
+        "tab": 7.9,
+        "tab-back": 11.75,
+        "theme": 2.6,
+        "remount": 43.9
+      },
+      {
+        "mount": 92.1,
+        "toggle-one": 1.2,
+        "counter": 0.65,
+        "filter": 2.55,
+        "unfilter": 7.7,
+        "sort": 2.25,
+        "tab": 8.6,
+        "tab-back": 12.55,
+        "theme": 2.7,
+        "remount": 42.55
+      }
+    ],
+    "reserve": [
+      {
+        "mount": 93.9,
+        "toggle-one": 1.3,
+        "counter": 0.7,
+        "filter": 1.4,
+        "unfilter": 0.9,
+        "sort": 2.05,
+        "tab": 8,
+        "tab-back": 1.25,
+        "theme": 2.95,
+        "remount": 56.45
+      },
+      {
+        "mount": 102.7,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 1.2,
+        "unfilter": 0.85,
+        "sort": 1.9,
+        "tab": 7.7,
+        "tab-back": 0.95,
+        "theme": 2.85,
+        "remount": 55.6
+      },
+      {
+        "mount": 108.8,
+        "toggle-one": 1.15,
+        "counter": 0.7,
+        "filter": 1.15,
+        "unfilter": 0.8,
+        "sort": 1.8,
+        "tab": 6.75,
+        "tab-back": 1.1,
+        "theme": 2.9,
+        "remount": 46.85
+      },
+      {
+        "mount": 104.5,
+        "toggle-one": 1.1,
+        "counter": 0.6,
+        "filter": 1.3,
+        "unfilter": 0.85,
+        "sort": 1.8,
+        "tab": 6.55,
+        "tab-back": 1.25,
+        "theme": 3.05,
+        "remount": 52.45
+      },
+      {
+        "mount": 110,
+        "toggle-one": 1.3,
+        "counter": 0.7,
+        "filter": 1.35,
+        "unfilter": 1.1,
+        "sort": 2.3,
+        "tab": 8.45,
+        "tab-back": 1.15,
+        "theme": 3.1,
+        "remount": 57.15
+      },
+      {
+        "mount": 97.6,
+        "toggle-one": 1.1,
+        "counter": 0.6,
+        "filter": 1.2,
+        "unfilter": 0.95,
+        "sort": 1.9,
+        "tab": 7.2,
+        "tab-back": 1.15,
+        "theme": 2.95,
+        "remount": 53.2
+      },
+      {
+        "mount": 107.8,
+        "toggle-one": 1.4,
+        "counter": 0.65,
+        "filter": 1.5,
+        "unfilter": 1,
+        "sort": 2.35,
+        "tab": 8.65,
+        "tab-back": 1.25,
+        "theme": 2.65,
+        "remount": 58.5
+      },
+      {
+        "mount": 112.2,
+        "toggle-one": 1.45,
+        "counter": 0.65,
+        "filter": 1.4,
+        "unfilter": 0.95,
+        "sort": 2,
+        "tab": 8.75,
+        "tab-back": 1.25,
+        "theme": 3.35,
+        "remount": 62.55
+      },
+      {
+        "mount": 108,
+        "toggle-one": 1.35,
+        "counter": 0.65,
+        "filter": 1.4,
+        "unfilter": 0.95,
+        "sort": 2.1,
+        "tab": 8.35,
+        "tab-back": 1.15,
+        "theme": 2.9,
+        "remount": 53.85
+      },
+      {
+        "mount": 99.2,
+        "toggle-one": 1.25,
+        "counter": 0.65,
+        "filter": 1.3,
+        "unfilter": 0.85,
+        "sort": 1.85,
+        "tab": 7.6,
+        "tab-back": 1.1,
+        "theme": 2.95,
+        "remount": 44.1
+      },
+      {
+        "mount": 114.7,
+        "toggle-one": 1.2,
+        "counter": 0.7,
+        "filter": 1.25,
+        "unfilter": 0.9,
+        "sort": 1.95,
+        "tab": 7.3,
+        "tab-back": 1,
+        "theme": 2.8,
+        "remount": 56.25
+      },
+      {
+        "mount": 115.4,
+        "toggle-one": 1.3,
+        "counter": 0.65,
+        "filter": 1.4,
+        "unfilter": 0.9,
+        "sort": 2.05,
+        "tab": 7.35,
+        "tab-back": 1.2,
+        "theme": 2.95,
+        "remount": 52.85
+      },
+      {
+        "mount": 125.1,
+        "toggle-one": 1.2,
+        "counter": 0.6,
+        "filter": 1.3,
+        "unfilter": 0.95,
+        "sort": 1.95,
+        "tab": 7.1,
+        "tab-back": 1.1,
+        "theme": 3.2,
+        "remount": 58.8
+      },
+      {
+        "mount": 110.6,
+        "toggle-one": 1.1,
+        "counter": 0.55,
+        "filter": 1.3,
+        "unfilter": 0.9,
+        "sort": 1.9,
+        "tab": 7.65,
+        "tab-back": 0.95,
+        "theme": 2.8,
+        "remount": 51.6
+      },
+      {
+        "mount": 106.2,
+        "toggle-one": 1.3,
+        "counter": 0.8,
+        "filter": 1.35,
+        "unfilter": 0.9,
+        "sort": 2.2,
+        "tab": 7.3,
+        "tab-back": 1.35,
+        "theme": 3.15,
+        "remount": 59.25
+      }
+    ],
+    "reserve-v1": [
+      {
+        "mount": 108,
+        "toggle-one": 1.25,
+        "counter": 0.6,
+        "filter": 1.25,
+        "unfilter": 0.95,
+        "sort": 1.9,
+        "tab": 7.25,
+        "tab-back": 1.2,
+        "theme": 3.15,
+        "remount": 42.8
+      },
+      {
+        "mount": 98.1,
+        "toggle-one": 1.2,
+        "counter": 0.5,
+        "filter": 1.3,
+        "unfilter": 0.8,
+        "sort": 1.8,
+        "tab": 7.45,
+        "tab-back": 0.95,
+        "theme": 2.8,
+        "remount": 45
+      },
+      {
+        "mount": 120.2,
+        "toggle-one": 1.2,
+        "counter": 0.5,
+        "filter": 1.1,
+        "unfilter": 0.9,
+        "sort": 1.9,
+        "tab": 7.5,
+        "tab-back": 0.95,
+        "theme": 3.35,
+        "remount": 50.95
+      },
+      {
+        "mount": 108.9,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 1.35,
+        "unfilter": 0.9,
+        "sort": 1.85,
+        "tab": 7.85,
+        "tab-back": 1,
+        "theme": 3.25,
+        "remount": 43.6
+      },
+      {
+        "mount": 115.3,
+        "toggle-one": 1.1,
+        "counter": 0.55,
+        "filter": 1.35,
+        "unfilter": 0.9,
+        "sort": 2.1,
+        "tab": 8.2,
+        "tab-back": 1.1,
+        "theme": 3.3,
+        "remount": 44.85
+      },
+      {
+        "mount": 104.2,
+        "toggle-one": 1.35,
+        "counter": 0.6,
+        "filter": 1.25,
+        "unfilter": 0.9,
+        "sort": 1.95,
+        "tab": 7.75,
+        "tab-back": 1,
+        "theme": 3.15,
+        "remount": 46.15
+      },
+      {
+        "mount": 111.2,
+        "toggle-one": 1.15,
+        "counter": 0.65,
+        "filter": 1.3,
+        "unfilter": 1,
+        "sort": 2.05,
+        "tab": 7.35,
+        "tab-back": 1.1,
+        "theme": 2.8,
+        "remount": 51.95
+      },
+      {
+        "mount": 115.8,
+        "toggle-one": 1.35,
+        "counter": 0.65,
+        "filter": 1.6,
+        "unfilter": 0.95,
+        "sort": 2.1,
+        "tab": 9.5,
+        "tab-back": 1.2,
+        "theme": 3.3,
+        "remount": 58.8
+      },
+      {
+        "mount": 117.4,
+        "toggle-one": 1.45,
+        "counter": 0.65,
+        "filter": 1.45,
+        "unfilter": 1.05,
+        "sort": 2.25,
+        "tab": 7.85,
+        "tab-back": 1.1,
+        "theme": 3.7,
+        "remount": 54.2
+      },
+      {
+        "mount": 105.8,
+        "toggle-one": 1.55,
+        "counter": 0.6,
+        "filter": 1.45,
+        "unfilter": 1,
+        "sort": 2.1,
+        "tab": 8.25,
+        "tab-back": 1.2,
+        "theme": 3,
+        "remount": 49.65
+      },
+      {
+        "mount": 113.1,
+        "toggle-one": 1.4,
+        "counter": 0.6,
+        "filter": 1.5,
+        "unfilter": 0.95,
+        "sort": 2.15,
+        "tab": 9.7,
+        "tab-back": 1.15,
+        "theme": 3.65,
+        "remount": 53.45
+      },
+      {
+        "mount": 118.1,
+        "toggle-one": 1.65,
+        "counter": 0.65,
+        "filter": 1.45,
+        "unfilter": 1,
+        "sort": 2.5,
+        "tab": 9.05,
+        "tab-back": 1.2,
+        "theme": 3.25,
+        "remount": 48.95
+      },
+      {
+        "mount": 106.7,
+        "toggle-one": 1.2,
+        "counter": 0.6,
+        "filter": 1.5,
+        "unfilter": 1,
+        "sort": 2.05,
+        "tab": 8.8,
+        "tab-back": 1.1,
+        "theme": 3.1,
+        "remount": 45.35
+      },
+      {
+        "mount": 118.5,
+        "toggle-one": 1.2,
+        "counter": 0.6,
+        "filter": 1.4,
+        "unfilter": 0.9,
+        "sort": 2.3,
+        "tab": 7.85,
+        "tab-back": 1.15,
+        "theme": 3.6,
+        "remount": 47
+      },
+      {
+        "mount": 102,
+        "toggle-one": 1.15,
+        "counter": 0.6,
+        "filter": 1.3,
+        "unfilter": 0.85,
+        "sort": 1.95,
+        "tab": 7.7,
+        "tab-back": 1.05,
+        "theme": 3.0,
+        "remount": 39.75
+      }
+    ],
+    "solid": [
+      {
+        "mount": 19,
+        "toggle-one": 0.8,
+        "counter": 0.75,
+        "filter": 1.2,
+        "unfilter": 2.6,
+        "sort": 1.4,
+        "tab": 2.6,
+        "tab-back": 2.95,
+        "theme": 1.35,
+        "remount": 9.2
+      },
+      {
+        "mount": 20.9,
+        "toggle-one": 0.6,
+        "counter": 0.65,
+        "filter": 1.3,
+        "unfilter": 2.35,
+        "sort": 1.4,
+        "tab": 2.55,
+        "tab-back": 2.5,
+        "theme": 1.3,
+        "remount": 8.95
+      },
+      {
+        "mount": 20.2,
+        "toggle-one": 1,
+        "counter": 0.6,
+        "filter": 1.25,
+        "unfilter": 2.45,
+        "sort": 1.35,
+        "tab": 2.65,
+        "tab-back": 2.9,
+        "theme": 1.15,
+        "remount": 8.4
+      },
+      {
+        "mount": 20.9,
+        "toggle-one": 0.75,
+        "counter": 0.7,
+        "filter": 1.4,
+        "unfilter": 2.55,
+        "sort": 1.75,
+        "tab": 2.95,
+        "tab-back": 3.2,
+        "theme": 1.3,
+        "remount": 10.6
+      },
+      {
+        "mount": 22.4,
+        "toggle-one": 0.95,
+        "counter": 0.6,
+        "filter": 1.3,
+        "unfilter": 2.55,
+        "sort": 1.45,
+        "tab": 2.45,
+        "tab-back": 2.95,
+        "theme": 1.35,
+        "remount": 9.2
+      },
+      {
+        "mount": 21,
+        "toggle-one": 0.7,
+        "counter": 0.7,
+        "filter": 1.3,
+        "unfilter": 2.35,
+        "sort": 1.55,
+        "tab": 2.5,
+        "tab-back": 2.7,
+        "theme": 1.25,
+        "remount": 8.95
+      },
+      {
+        "mount": 19.7,
+        "toggle-one": 0.9,
+        "counter": 0.7,
+        "filter": 1.25,
+        "unfilter": 2.25,
+        "sort": 1.4,
+        "tab": 2.3,
+        "tab-back": 3.15,
+        "theme": 1.2,
+        "remount": 9.45
+      },
+      {
+        "mount": 23.1,
+        "toggle-one": 0.9,
+        "counter": 0.85,
+        "filter": 1.45,
+        "unfilter": 2.6,
+        "sort": 1.6,
+        "tab": 2.85,
+        "tab-back": 3.55,
+        "theme": 1.55,
+        "remount": 10.15
+      },
+      {
+        "mount": 20.6,
+        "toggle-one": 0.9,
+        "counter": 0.85,
+        "filter": 1.7,
+        "unfilter": 2.6,
+        "sort": 1.6,
+        "tab": 2.95,
+        "tab-back": 3.25,
+        "theme": 1.6,
+        "remount": 10.35
+      },
+      {
+        "mount": 20.3,
+        "toggle-one": 0.95,
+        "counter": 0.8,
+        "filter": 1.45,
+        "unfilter": 2.55,
+        "sort": 1.5,
+        "tab": 2.75,
+        "tab-back": 3.35,
+        "theme": 1.55,
+        "remount": 11.7
+      },
+      {
+        "mount": 20.7,
+        "toggle-one": 0.85,
+        "counter": 0.75,
+        "filter": 1.25,
+        "unfilter": 3.05,
+        "sort": 1.4,
+        "tab": 2.75,
+        "tab-back": 3.3,
+        "theme": 1.35,
+        "remount": 9.95
+      },
+      {
+        "mount": 21.2,
+        "toggle-one": 1.05,
+        "counter": 0.65,
+        "filter": 1.5,
+        "unfilter": 2.3,
+        "sort": 1.4,
+        "tab": 2.8,
+        "tab-back": 2.9,
+        "theme": 1.3,
+        "remount": 9.35
+      },
+      {
+        "mount": 20.2,
+        "toggle-one": 1,
+        "counter": 0.7,
+        "filter": 1.45,
+        "unfilter": 3.05,
+        "sort": 1.45,
+        "tab": 2.55,
+        "tab-back": 3.4,
+        "theme": 1.8,
+        "remount": 8.9
+      },
+      {
+        "mount": 20.9,
+        "toggle-one": 1.05,
+        "counter": 0.8,
+        "filter": 1.35,
+        "unfilter": 2.75,
+        "sort": 1.45,
+        "tab": 2.35,
+        "tab-back": 2.85,
+        "theme": 1.25,
+        "remount": 9
+      },
+      {
+        "mount": 24.9,
+        "toggle-one": 0.9,
+        "counter": 0.7,
+        "filter": 1.35,
+        "unfilter": 2.25,
+        "sort": 1.5,
+        "tab": 2.65,
+        "tab-back": 2.9,
+        "theme": 1.3,
+        "remount": 9.25
+      }
+    ]
+  }
+}
