@@ -1074,6 +1074,14 @@ export class CraftRouterOutletController {
   }
 
   /**
+   * Internal: what this outlet displays is about to be taken down, with the
+   * outlet or on its own: the live guards of a page being left end first.
+   */
+  ɵpageUnmounting(): void {
+    this.dropLeftGuards();
+  }
+
+  /**
    * Internal: mounting what this outlet displays threw. The page gives way to
    * the error component, once the failure has gone on to its caller. A server
    * request, and a client taking over its HTML, only fail.

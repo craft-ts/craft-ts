@@ -94,6 +94,7 @@ export const CraftRouterOutlet = craftComponent(
       ɵonMountError: (error: unknown) => {
         if (isUnexpected(error)) outlet.ɵdisplayFailed();
       },
+      ɵonUnmount: () => outlet.ɵpageUnmounting(),
     });
   },
 ).pipe(

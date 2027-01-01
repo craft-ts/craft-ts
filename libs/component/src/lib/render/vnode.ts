@@ -1103,6 +1103,8 @@ export interface ComponentNode<
     > {
   /** Internal: told that mounting this node threw, before the failure goes on. */
   readonly ɵonMountError?: (error: unknown) => void;
+  /** Internal: told before this node, once mounted, is taken down. */
+  readonly ɵonUnmount?: () => void;
   /** Internal: set by the router outlet, whose inputs come from the route. */
   readonly ɵroutedInputs?: boolean;
   readonly kind: 'component';

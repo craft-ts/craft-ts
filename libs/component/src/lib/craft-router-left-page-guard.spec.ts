@@ -704,20 +704,26 @@ it('releases the watch once when chained navigations change nothing', async () =
   expect([...app.live]).toEqual([]);
 });
 
-it('releases the watch with an outlet destroyed during the departure', async () => {
-  const app = await mount();
-  await app.go('/p');
+it.each([
+  ['at the top', {}],
+  ['between sibling pages', { nested: true }],
+])(
+  'releases the watch before the page with an outlet destroyed during the departure, %s',
+  async (_, options) => {
+    const app = await mount(options);
+    await app.go('/p');
 
-  app.end();
-  await sleep();
+    app.end();
+    await sleep();
 
-  expect([...app.live]).toEqual([]);
-  expect(app.log.filter((entry) => entry === '-judgement')).toHaveLength(1);
-  const runs = app.runs();
-  app.allowed.set(false);
-  await sleep();
-  expect([app.runs(), app.handled()]).toEqual([runs, 0]);
-});
+    expect([...app.live]).toEqual([]);
+    expect(app.log).toEqual(['-judgement', '-page', '-route']);
+    const runs = app.runs();
+    app.allowed.set(false);
+    await sleep();
+    expect([app.runs(), app.handled()]).toEqual([runs, 0]);
+  },
+);
 
 it('releases the watch when a pending component replaces the page', async () => {
   const app = await mount({ pending: true });

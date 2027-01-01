@@ -163,6 +163,7 @@ export function mountNode(
           [],
           node.declarationContext as RenderContext | undefined,
         );
+        instance.beforeDestroy = node.ɵonUnmount;
         // Only what a template writes: a forwarded inputs object and the page
         // an outlet mounts are given more than they have to read.
         if (typeof node.props === 'object' && !node.ɵroutedInputs) {
