@@ -290,6 +290,9 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
 - A change of fragment (`#part`) never checks again. A route that only decodes its params with
   `pathParams` keeps its page.
 - A guard that redirects to the address it refuses stops there, and shows nothing.
+- A guard that throws a plain `Error` refuses its page: the outlet shows the
+  error component if there is one, and stays empty otherwise. The error goes to
+  `CraftErrorHandler`.
 - Redirections that lead to one another, through guards or through a `redirectTo`
   function, stop after 20 in a row without reaching a page, whichever outlets
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a

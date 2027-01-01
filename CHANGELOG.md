@@ -12,6 +12,9 @@
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
+- **core: a guard that throws is heard.** A plain `Error` thrown by
+  `canActivate` or a live guard left the outlet empty, or on its error component,
+  with nothing reported. It now goes to `CraftErrorHandler`.
 - **core, component: a cleanup that throws no longer leaves a navigation
   unanswered.** The guard of a child outlet failing in `onDestroy` as its parent
   page left stopped the render halfway. A re-render now reports such a failure

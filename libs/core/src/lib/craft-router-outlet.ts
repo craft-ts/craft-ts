@@ -1034,18 +1034,13 @@ export class CraftRouterOutletController {
           injector,
         );
         return;
-      case 'thrownError': {
-        const exception = isCraftException(outcome.error)
-          ? outcome.error
-          : null;
-        this.publishGlobalError(exception);
+      case 'thrownError':
         void this.showErrorComponent(
           this.errorComponentFor(level),
-          exception,
+          this.publishThrownError(outcome.error),
           injector,
         );
         return;
-      }
     }
   }
 
@@ -1595,8 +1590,7 @@ export class CraftRouterOutletController {
     });
     this.releaseLeftScopes();
     if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
-      const { error } = result.outcome;
-      this.publishGlobalError(isCraftException(error) ? error : null);
+      this.publishThrownError(result.outcome.error);
     }
   }
 
@@ -1806,6 +1800,17 @@ export class CraftRouterOutletController {
 
   private publishGlobalError(exception: AnyCraftException | null): void {
     ɵinjectCraftGlobalErrorIn(this.rootInjector).set(exception);
+  }
+
+  /**
+   * Publishes what a guard threw. A plain error is no exception anything can
+   * read: it is reported, or nobody hears of it.
+   */
+  private publishThrownError(error: unknown): AnyCraftException | null {
+    const exception = isCraftException(error) ? error : null;
+    this.publishGlobalError(exception);
+    if (!exception) this.errorHandler.handleError(error);
+    return exception;
   }
 
   private async resolvePendingComponent(meta: DisplaySettings): Promise<void> {

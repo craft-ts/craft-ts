@@ -85,6 +85,8 @@ interface Setup {
   readonly failingEnds?: readonly number[];
   /** A parent with no component guards the page too, on the same outlet. */
   readonly twoGuards?: boolean;
+  /** The guarded route has an error component of its own. */
+  readonly errorComponent?: boolean;
 }
 
 async function mount({
@@ -101,6 +103,7 @@ async function mount({
   guardEndThrows = false,
   failingEnds,
   twoGuards = false,
+  errorComponent = false,
 }: Setup = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -143,6 +146,7 @@ async function mount({
 
   const guarded = {
     component: Secret,
+    ...(errorComponent ? { errorComponent: { component: Failed } } : {}),
     canActivate: function* () {
       const run = ++runs;
       live.add(run);
@@ -1297,5 +1301,47 @@ describe('a refused page asked again once allowed, its guard failing to end', ()
     await attempt(() => app.go('/n'));
 
     expect(app.screen()[1]).toBe(shown);
+  });
+});
+
+describe.each([
+  ['with no error component', false, ''],
+  ['with an error component', true, 'FAILED'],
+] as const)('a guard that throws an Error, %s', (_, errorComponent, shown) => {
+  const reported = () =>
+    vi
+      .mocked(console.error)
+      .mock.calls.map(([error]) => String(error))
+      .filter((error) => error.includes('guard boom'));
+
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+    ['with View Transitions', { transitions: true }],
+  ])('is reported once as its page is asked, %s', async (_, options) => {
+    const app = await mount({ ...options, errorComponent, refusal: 'throw' });
+    await app.leave('/other');
+
+    app.allowed.set(false);
+    await app.go('/n');
+
+    const layout = app.base ? 'LAYOUT ' : '';
+    expect(app.screen()).toEqual([`${app.base}/n`, `${layout}${shown}`]);
+    expect(reported()).toEqual(['Error: guard boom']);
+  });
+
+  it.each([
+    ['its page shown', undefined],
+    ['its page being left', '/p'],
+  ])('is reported once as it is judged again, %s', async (_, departure) => {
+    const app = await mount({ errorComponent, refusal: 'throw' });
+    if (departure) await app.go(departure);
+
+    app.allowed.set(false);
+    await app.settle();
+    app.departure.open();
+    await app.settle();
+
+    expect(reported()).toEqual(['Error: guard boom']);
   });
 });
