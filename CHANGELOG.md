@@ -68,7 +68,8 @@
   waited for, and, left while its handler had yet to answer, it could stay under
   the next address, most of all with View Transitions. The outlet is now empty
   until the redirection lands. A page its guards allow again in the meantime is
-  gone back to if a navigation then leads nowhere.
+  gone back to if a navigation then leads nowhere. A navigation still waiting
+  for a page of a refused layout now answers `true`, as for any redirection.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
