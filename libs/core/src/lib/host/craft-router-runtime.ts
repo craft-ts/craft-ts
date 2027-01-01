@@ -17,7 +17,8 @@ export interface CraftHistory {
   skip(url: string, state?: unknown): void;
   /**
    * Goes back one entry when the one before belongs to the application, and
-   * says whether it did.
+   * says whether it did. Asked again before the browser has moved, it does not
+   * go further back, and says `true`.
    */
   back?(): boolean;
   /**
@@ -224,6 +225,9 @@ export function readWindowLocation(
 // A plain object keeps its own keys; any other state is wrapped.
 const HISTORY_INDEX_KEY = 'ɵcraftIndex';
 const HISTORY_STATE_KEY = 'ɵcraftState';
+// How long a traversal asked by the application is waited for. The browser says
+// nothing when it does not move: a `beforeunload` prompt that is dismissed.
+const TRAVERSAL_TIMEOUT_MS = 1000;
 
 function withHistoryIndex(state: unknown, index: number | undefined): unknown {
   if (index === undefined) return state;
@@ -273,6 +277,13 @@ export function createBrowserHistory(
   // to, and the writes waiting for the browser to be there.
   let restoring: number | undefined;
   let waiting: Array<() => void> = [];
+  // Set while the Back the application asked for has not landed: the browser
+  // counts a second one from there, and would go two pages back.
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  const landed = (): void => {
+    clearTimeout(leaving);
+    leaving = undefined;
+  };
   const restored = (): void => {
     restoring = undefined;
     const writes = waiting;
@@ -322,6 +333,8 @@ export function createBrowserHistory(
     state: unknown,
   ): void => {
     if (mode === 'push') {
+      // The application went elsewhere: the next Back is another one.
+      landed();
       if (currentIndex === undefined) {
         currentIndex = 0;
         win.history.replaceState(
@@ -364,6 +377,7 @@ export function createBrowserHistory(
   };
 
   const onPopState = (event: PopStateEvent): void => {
+    landed();
     const arrived = readHistoryState(event.state ?? win.history.state);
     if (restoring !== undefined) {
       const back = arrived.index === restoring;
@@ -377,6 +391,8 @@ export function createBrowserHistory(
     notify('browser');
   };
   win.addEventListener('popstate', onPopState);
+  // A page taken back from the back/forward cache left while waiting.
+  win.addEventListener('pageshow', landed);
   const onHashChange = (): void => {
     // Fired for the refused move itself while it is being undone.
     if (restoring !== undefined) return;
@@ -414,6 +430,9 @@ export function createBrowserHistory(
     back() {
       // The index is written by the router: above 0, the entry before is its own.
       if (!currentIndex) return false;
+      // Already on the way, or a refused move is still being undone.
+      if (leaving !== undefined || restoring !== undefined) return true;
+      leaving = setTimeout(landed, TRAVERSAL_TIMEOUT_MS);
       win.history.back();
       return true;
     },
@@ -430,6 +449,8 @@ export function createBrowserHistory(
       disposed = true;
       interceptors.clear();
       win.removeEventListener('popstate', onPopState);
+      win.removeEventListener('pageshow', landed);
+      landed();
       if (useHashLocation) win.removeEventListener('hashchange', onHashChange);
       listeners.clear();
     },
