@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Expect } from 'test-type';
+import { CraftInjector, inject, runInCraftContext } from './host/craft-compat';
 import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { craftUnique } from './craft-unique';
@@ -589,5 +590,80 @@ describe('machine history publishing a moment', () => {
 
     expect(seen).toEqual(['true|false']);
     watch.destroy();
+  });
+});
+
+describe('machine history with nested states of the same name', () => {
+  beforeEach(() => {
+    resetHistoryTestBed();
+  });
+
+  /** A panel holding a `text` of its own: every panel names it the same. */
+  function createPanel(name: string) {
+    return craftUse(
+      state(name, 'open', function* () {
+        yield* state('text', 'empty', function* ({ set }) {
+          yield* craftMethod('to', (value: string) => set(value));
+        });
+      }),
+    );
+  }
+
+  it('gives a nested state its own value back once its namesake is destroyed', () => {
+    const { machine, left, leftScope, right } = CraftTestBed.runInCraftContext(
+      () => {
+        let leftScope!: CraftInjector;
+        let left!: ReturnType<typeof createPanel>;
+        let right!: ReturnType<typeof createPanel>;
+        const machine = craftUse(
+          craftStateMachine(
+            'panels',
+            function* () {
+              // The left panel lives in a scope that closes before the machine.
+              leftScope = CraftInjector.create({
+                providers: [],
+                parent: inject(CraftInjector),
+              });
+              left = runInCraftContext(leftScope, () => createPanel('left'));
+              right = createPanel('right');
+              const edit$ = yield* source$('edit$');
+              const submit$ = yield* source$('submit$');
+              return { edit$, submit$ };
+            },
+            function* (context, transit) {
+              return {
+                reading: transitionStep(function* () {
+                  yield* initStateMachine(() => transit());
+                }),
+                editing: transitionStep(function* () {
+                  yield* on$(context.edit$, () => transit());
+                }),
+                saving: transitionStep(function* () {
+                  yield* on$(context.submit$, () => transit());
+                }),
+              };
+            },
+            function* () {
+              return { reading: {}, editing: {}, saving: {} };
+            },
+            withStateMachineHistory(withBackNavigation()),
+          ),
+        );
+        return { machine, left, leftScope, right };
+      },
+    );
+
+    craftUse(left.text.to('left text'));
+    craftUse(right.text.to('right text'));
+    machine.context.edit$.emit();
+
+    leftScope.destroy();
+    craftUse(right.text.to('right text, edited'));
+    machine.context.submit$.emit();
+
+    machine.back();
+
+    expect(craftUse(machine.currentStep())).toBe('editing');
+    expect(craftUse(right.text())).toBe('right text');
   });
 });

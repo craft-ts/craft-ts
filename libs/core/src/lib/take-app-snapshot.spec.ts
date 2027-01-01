@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { craftUse } from './craft-use';
 import { setupCraftServiceTest } from './setup-craft-service-test';
-import { AppSnapshotRegistry } from './take-app-snapshot';
+import {
+  AppSnapshotRegistry,
+  provideTakeAppSnapshot,
+  type SnapshotReport,
+} from './take-app-snapshot';
+import { CraftTestBed } from './host/craft-test-bed';
+import { craftMethod } from './craft-method';
+import { insertSelect } from './insert-select';
+import { insertStatePipe } from './insert-typed-pipes';
+import { state } from './state';
 import type { DestroyRef } from './host/craft-compat';
 
 describe('AppSnapshotRegistry', () => {
@@ -55,5 +64,52 @@ describe('AppSnapshotRegistry', () => {
     expect(registry.snapshot()).toEqual([]);
     expect(registry.activeEffects()).toEqual([]);
     injector.destroy();
+  });
+});
+
+describe('provideTakeAppSnapshot', () => {
+  afterEach(() => {
+    CraftTestBed.resetTestingModule();
+  });
+
+  it('reports the current value of a state, and of what its insertions select', () => {
+    let reports: SnapshotReport[] = [];
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideTakeAppSnapshot((taken) => {
+          reports = taken;
+        }),
+      ],
+    });
+    const cart = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        state(
+          'cart',
+          { owner: 'Ada', address: { city: 'Paris' } },
+          insertStatePipe(
+            insertSelect('address', function* ({ set }) {
+              yield* craftMethod('moveTo', (city: string) => set({ city }));
+            }),
+            function* () {
+              yield* craftMethod('pay', () => {
+                throw new Error('payment failed');
+              });
+            },
+          ),
+        ),
+      ),
+    );
+    craftUse(cart.selectAddress().moveTo('Lyon'));
+
+    expect(() => craftUse(cart.pay())).toThrow('payment failed');
+
+    expect(reports).toContainEqual({
+      source: 'state',
+      from: ['state:cart'],
+      state: {
+        value: { owner: 'Ada', address: { city: 'Lyon' } },
+        insertions: { selectAddress: { city: 'Lyon' } },
+      },
+    });
   });
 });

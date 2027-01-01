@@ -6,6 +6,7 @@ import {
   craftService,
   craftUntilSettled,
   CraftRouter,
+  provideCraftPublicOrigin,
   provideCraftRouter,
   provideCraftSsrPolicy,
   query,
@@ -95,10 +96,16 @@ function render(
   {
     root = App,
     handlerThrows = false,
-  }: { root?: typeof App | typeof Leaving; handlerThrows?: boolean } = {},
+    providers = [],
+  }: {
+    root?: typeof App | typeof Leaving | typeof Blocked;
+    handlerThrows?: boolean;
+    providers?: unknown[];
+  } = {},
 ) {
   const config = uncheckedAppConfig({
     providers: [
+      ...(providers as never[]),
       provideCraftRootComponent(root),
       provideCraftSsrPolicy({ mode: 'block' }),
       provideCraftRouter(
@@ -215,7 +222,7 @@ const REJECTS: [string, () => unknown[], unknown, number][] = [
         handleExceptions: answers(({ redirectUrl }) => redirectUrl('/go')),
       }),
     expect.any(Error),
-    0,
+    1,
   ],
   [
     'craft exception nothing handles',
@@ -599,4 +606,232 @@ describe('a failure reported in one render is reported again in another', () => 
 
     expect(reports).toEqual([down, down]);
   });
+});
+
+const unloaded = new Error('screen chunk');
+const unloadable = (ms = 5) =>
+  after(ms, () => {
+    throw unloaded;
+  });
+const chunkReports = () => reports.filter((error) => error === unloaded);
+
+describe('renderCraft and a lazy error component that fails to load', () => {
+  it.each<[string, () => unknown[], unknown, unknown[]?]>([
+    ['errorComponent', () => guarded(throws, lazyScreen(unloadable())), broken],
+    [
+      'withErrorComponent()',
+      () => guarded(throws),
+      broken,
+      [withErrorComponent({ loadComponent: unloadable() } as never)],
+    ],
+    [
+      'globalError()',
+      () =>
+        guarded(denied, {
+          handleExceptions: answers(({ globalError }) => globalError()),
+        }),
+      isDenied,
+      [withErrorComponent({ loadComponent: unloadable() } as never)],
+    ],
+    [
+      'renderComponent()',
+      () => renders({ loadComponent: unloadable() }),
+      isDenied,
+    ],
+  ])(
+    'reports it once and rejects with the first cause: %s',
+    async (_, routes, cause, features) => {
+      const result = await outcome(render(routes(), features));
+
+      expect(result).toEqual({ rejected: cause });
+      expect(chunkReports()).toHaveLength(1);
+    },
+  );
+
+  it.each<[string, () => unknown[]]>([
+    ['guard throws', () => guarded(throws, lazyScreen(unloadable(25)))],
+    [
+      'child guard throws, then its parent is left',
+      () => layout({ canActivate: throws, ...lazyScreen(unloadable(25)) }),
+    ],
+  ])(
+    'reports it after another navigation replaced the failed one: %s',
+    async (_, routes) => {
+      const result = await outcome(
+        render(routes(), [], '/go', { root: Leaving }),
+      );
+
+      expect(result).toEqual({
+        resolved: expect.stringContaining('page reached'),
+      });
+      expect(chunkReports()).toHaveLength(1);
+    },
+  );
+
+  it('rejects with the first cause when the handler throws', async () => {
+    const written = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    const result = await outcome(
+      render(guarded(throws, lazyScreen(unloadable())), [], '/go', {
+        handlerThrows: true,
+      }),
+    );
+
+    expect(result).toEqual({ rejected: broken });
+    // The handler failed the render at the guard: the screen answers after it.
+    await wait(30);
+    expect(chunkReports()).toHaveLength(1);
+    written.mockRestore();
+  });
+});
+
+const Echo = craftComponent('RejectEcho', function* () {
+  const router = yield* CraftRouter();
+  return p(`at ${router.url}`);
+});
+
+describe('renderCraft and a guard that redirects to another host', () => {
+  const away = (target: string) =>
+    guarded(denied, {
+      handleExceptions: answers(({ redirectUrl }) => redirectUrl(target)),
+    });
+  const declared = [provideCraftPublicOrigin('https://app.example')];
+
+  // A target may hold a line break.
+  const OTHER = /"\/go"[^]*\.example\/x" goes to another host.*does not leave/;
+  const UNKNOWN =
+    /"\/go".*".*\.example\/x" is an absolute address, and the server does not know the one it is served from.*provideCraftPublicOrigin.*does not leave/;
+  const NOT_OURS =
+    /"\/go".*is not an address of the application.*does not leave/;
+
+  it.each<[string, string, RegExp, unknown[]?]>([
+    ['the public origin not declared', 'https://other.example/x', UNKNOWN],
+    ['not declared, without its scheme', '//other.example/x', UNKNOWN],
+    ['another host', 'https://other.example/x', OTHER, declared],
+    ['a tab in the slashes', '/\t/other.example/x', OTHER, declared],
+    ['a line break in the scheme', 'ht\ntp://other.example/x', OTHER, declared],
+    ['a leading control', '\u0001https://other.example/x', OTHER, declared],
+    [
+      'a leading control, not declared',
+      '\u0001https://other.example/x',
+      UNKNOWN,
+    ],
+    [
+      'another scheme of the public host',
+      'http://app.example/x',
+      NOT_OURS,
+      declared,
+    ],
+    [
+      'a user and a password',
+      'https://user:pw@app.example/echo',
+      NOT_OURS,
+      declared,
+    ],
+    ['a user', 'https://user@app.example/echo', NOT_OURS, declared],
+    ['a mail address', 'mailto:a@b.c', NOT_OURS, declared],
+    ['a script', 'javascript:alert(1)', NOT_OURS, declared],
+    [
+      'a blob of the public host',
+      'blob:https://app.example/x',
+      NOT_OURS,
+      declared,
+    ],
+  ])(
+    'rejects and reports once: %s',
+    async (_, target, said, providers = []) => {
+      const result = await outcome(
+        render(away(target), [], '/go', { providers }),
+      );
+
+      expect(result).toEqual({
+        rejected: expect.objectContaining({
+          message: expect.stringMatching(said),
+        }),
+      });
+      expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+    },
+  );
+
+  it.each(
+    ['http://', '//', 'https://['].flatMap((target) => [
+      [target, 'declared', declared] as const,
+      [target, 'not declared', []] as const,
+    ]),
+  )(
+    'rejects and reports once an address nothing reads: "%s", origin %s',
+    async (target, _, providers) => {
+      const result = await outcome(
+        render(away(target), [], '/go', { providers: [...providers] }),
+      );
+
+      expect(result).toEqual({
+        rejected: expect.objectContaining({
+          message: expect.stringContaining(
+            `"/go" to "${target}" is not an address the router can read`,
+          ),
+        }),
+      });
+      expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+    },
+  );
+
+  it.each([
+    'https://app.example/echo?a=1#b',
+    '//app.example/echo?a=1#b',
+    'HTTPS://APP.example:443/echo?a=1#b',
+    '/echo?a=1#b',
+    '\u0001https://app.example/echo?a=1#b',
+    '/ec\tho?a=1#b',
+  ])(
+    'renders the page of an address of the public host: %s',
+    async (target) => {
+      const result = await outcome(
+        render(
+          [...away(target), { path: 'echo', component: Echo }],
+          [],
+          '/go',
+          {
+            providers: declared,
+          },
+        ),
+      );
+
+      expect(result).toEqual({
+        resolved: expect.stringContaining('at /echo?a=1#b'),
+      });
+      expect(reports).toEqual([]);
+    },
+  );
+});
+
+const blocked = new DOMException('storage blocked', 'SecurityError');
+/** An application whose listener throws as the guard's redirection starts. */
+const Blocked = craftComponent('RejectBlockedApp', function* () {
+  const { events } = yield* CraftRouter();
+  events?.subscribe((event) => {
+    if (event.type === 'NavigationStart' && event.url === '/target') {
+      throw blocked;
+    }
+  });
+  return div([CraftRouterOutlet()]);
+});
+
+// A server has no history that refuses an address.
+it('rejects with a SecurityError thrown while a guard redirects', async () => {
+  const result = await outcome(
+    render(
+      guarded(denied, {
+        handleExceptions: answers(({ redirectUrl }) => redirectUrl('/target')),
+      }),
+      [],
+      '/go',
+      { root: Blocked },
+    ),
+  );
+
+  expect(result).toEqual({ rejected: blocked });
+  expect(reports).toEqual([blocked]);
 });
