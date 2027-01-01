@@ -120,6 +120,19 @@ async function mount({
       }),
     },
   };
+  // The same page under a layout, at `/s/n`.
+  const layout = {
+    path: 's',
+    component: craftComponent(`LeavesLayout${count++}`, () =>
+      div([p('A '), CraftRouterOutlet({})]),
+    ),
+    children: (
+      craftRoutes(`${name}layout`, [secret]) as unknown as Record<
+        string,
+        { toRoutes(): never[] }
+      >
+    )[`${name}layoutRoutes`]!.toRoutes(),
+  };
   const routes = craftRoutes(name, [
     { path: 'start', component: page('START') },
     { path: 'login', component: page('LOGIN') },
@@ -154,22 +167,8 @@ async function mount({
         return true;
       },
     },
-    ...(nested
-      ? [
-          {
-            path: 's',
-            component: craftComponent(`LeavesLayout${count++}`, () =>
-              div([p('A '), CraftRouterOutlet({})]),
-            ),
-            children: (
-              craftRoutes(`${name}layout`, [secret]) as unknown as Record<
-                string,
-                { toRoutes(): never[] }
-              >
-            )[`${name}layoutRoutes`]!.toRoutes(),
-          },
-        ]
-      : [secret]),
+    secret,
+    layout,
   ]);
   const swaps: (() => void)[] = [];
   window.history.replaceState(null, '', '/start');
