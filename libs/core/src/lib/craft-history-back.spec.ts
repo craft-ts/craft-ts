@@ -485,9 +485,7 @@ describe('asked while the browser is on the way', () => {
         'popstate',
         () => {
           dirty.set(false);
-          resolve(
-            Promise.all([blocker.proceed(), router.navigateByUrl('/d')]),
-          );
+          resolve(Promise.all([blocker.proceed(), router.navigateByUrl('/d')]));
         },
         { once: true },
       );

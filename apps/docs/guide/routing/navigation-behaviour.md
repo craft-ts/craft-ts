@@ -123,6 +123,19 @@ was written over it), `proceed()` navigates to the held URL instead.
 A held link or `navigate` is still a new entry, and `replaceUrl` still replaces
 the current one.
 
+While the browser is on its way, after `proceed()` or a `historyBack`, the last
+thing asked wins:
+
+- a navigation, with or without `replaceUrl`, changes the page at once; the
+  address is written once the browser is there, on top of the move;
+- an anchor is followed again once there. A Forward cannot land after an anchor,
+  which drops the entries ahead: `proceed()` then answers `false`;
+- a Back of the application answers `true` and goes no further, or `false` when
+  a navigation was asked in between.
+
+The router gives up on a Back of the application that has not moved after one
+second, and on `proceed()` after ten.
+
 For this the router keeps the position of each entry in `history.state`, under
 `ɵcraftIndex`, starting with the first one, and under `ɵcraftAnchors` the number
 of anchors followed on the page.

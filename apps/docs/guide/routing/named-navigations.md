@@ -95,10 +95,15 @@ link carries the address of `fallback`, for a middle click or a crawler, and goe
 there when the page was opened directly.
 
 - **One page at a time.** Until the browser has moved, a second click or call
-  goes no further. The Back button of the browser is not concerned: pressed
-  twice, it goes back two entries.
+  goes no further. The link also ignores a click the system counts as the second
+  of a double click, even once the page has changed. A second click on another
+  link of the page reached is followed. The Back button of the browser is not
+  concerned: pressed twice, it goes back two entries.
 - **Anchors are crossed.** After following `#anchor` links on a page, it returns
-  to the page before, not to the same page at another anchor.
+  to the page before, not to the same page at another anchor. This needs the
+  Navigation API: without it, a link with an anchor followed on the page sends
+  to `fallback`. So does, in Firefox, the same anchor followed twice. A fragment
+  opened by the router (`navigate`, a `craftLink`) counts as a page of its own.
 
 ### Read a service
 

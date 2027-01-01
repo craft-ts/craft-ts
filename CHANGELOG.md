@@ -58,10 +58,15 @@
 
 ### 🩹 Fixes
 
-- **core: one Back at a time.** A double click on a `historyBack` link, or two
-  calls before the browser had moved, went back two pages.
+- **core: one Back at a time.** Two `back()` calls before the browser had moved
+  went back two pages. A `historyBack` link now also ignores the second click of
+  a double click, when the page it reaches shows it again under the pointer.
+- **core: the last navigation asked wins.** While the browser is on its way (a
+  Back of the application, or `proceed()`), a navigation waits for it, and the
+  address is written once it is there.
 - **core: `historyBack` after an anchor** took its fallback although a page was
-  behind. It returns to the previous page, over the anchors.
+  behind. It returns to the previous page, over the anchors, in a browser with
+  the Navigation API; without it, it still takes its fallback.
 - **core: an address the history refuses** (another origin, a state that cannot
   be cloned, too many writes) no longer counts as an entry: `historyBack` could
   then leave the application.
