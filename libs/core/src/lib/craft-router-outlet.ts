@@ -630,6 +630,9 @@ export class CraftRouterOutletController {
           this.targetComponent.set(null);
           this.errorComponent.set(null);
         });
+        // The release asked below may be one already queued, which runs before
+        // the display lets go of a page taken off: its scope ends here.
+        this.releaseLeftScopes();
       }
     });
     // After the display is emptied just above.

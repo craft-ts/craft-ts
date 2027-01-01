@@ -11,7 +11,7 @@ import {
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent, CraftRouterOutlet, p } from '../index';
-import { runInCraftContext, signal } from './host-runtime';
+import { DestroyRef, inject, runInCraftContext, signal } from './host-runtime';
 import { renderCraftComponent } from './testing';
 
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 15));
@@ -44,12 +44,14 @@ async function mount({
   screen,
   transitions = false,
 }: {
-  target: '/login' | '/held';
+  target: '/login' | '/held' | '/nowhere';
   /** The handler renders a screen loaded on demand instead of redirecting. */
   screen?: 'loads' | 'fails';
   transitions?: boolean;
 }) {
   const allowed = signal(true);
+  /** The runs of the guard of `/n` whose scope has not ended. */
+  let live = 0;
   const held = gate();
   let open!: () => void;
   const screenAsked = new Promise<void>((resolve) => (open = resolve));
@@ -75,6 +77,8 @@ async function mount({
       path: 'n',
       component: page('SECRET'),
       canActivate: function* () {
+        live++;
+        inject(DestroyRef).onDestroy(() => live--);
         return allowed() ? true : craftException({ _tag: 'Denied' as const });
       },
       handleExceptions: {
@@ -138,7 +142,16 @@ async function mount({
     open();
     await settle();
   };
-  return { allowed, held, openScreen, router, settle, go, view };
+  return {
+    allowed,
+    held,
+    openScreen,
+    router,
+    settle,
+    go,
+    view,
+    live: () => live,
+  };
 }
 
 describe('a page refused leaves the screen', () => {
@@ -212,6 +225,16 @@ describe('a page refused leaves the screen', () => {
       expect(app.view()).toBe('START');
     },
   );
+
+  it('ends the page refused when its redirection shows nothing', async () => {
+    const app = await mount({ target: '/nowhere' });
+
+    app.allowed.set(false);
+    await app.settle();
+
+    expect(app.view()).toBe('');
+    expect(app.live()).toBe(0);
+  });
 
   it('comes back once allowed again, even after being refused twice', async () => {
     const app = await mount({ target: '/held' });
