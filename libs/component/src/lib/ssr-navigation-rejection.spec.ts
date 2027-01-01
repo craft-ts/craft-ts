@@ -729,6 +729,29 @@ describe('renderCraft and a guard that redirects to another host', () => {
     },
   );
 
+  it.each(
+    ['http://', '//', 'https://['].flatMap((target) => [
+      [target, 'declared', declared] as const,
+      [target, 'not declared', []] as const,
+    ]),
+  )(
+    'rejects and reports once an address nothing reads: "%s", origin %s',
+    async (target, _, providers) => {
+      const result = await outcome(
+        render(away(target), [], '/go', { providers: [...providers] }),
+      );
+
+      expect(result).toEqual({
+        rejected: expect.objectContaining({
+          message: expect.stringContaining(
+            `"/go" to "${target}" is not an address the router can read`,
+          ),
+        }),
+      });
+      expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+    },
+  );
+
   it.each([
     'https://app.example/echo?a=1#b',
     '//app.example/echo?a=1#b',

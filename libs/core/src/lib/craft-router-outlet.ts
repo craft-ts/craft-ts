@@ -258,17 +258,26 @@ function readAbsoluteTarget(
   base: string | null,
 ): URL | Error | null {
   if (!/^\s*([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(target)) return null;
-  const url = base ? new URL(target, base) : null;
+  const cannot = (why: string): Error =>
+    new Error(
+      `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
+    );
   const served = base ? new URL(base) : null;
-  if (url && url.protocol === served?.protocol && url.host === served.host) {
-    return url;
+  let url: URL;
+  try {
+    // A host nothing has: only to read the address when ours is unknown.
+    url = new URL(target, served ?? 'http://unknown.invalid');
+  } catch {
+    return cannot('is not an address the router can read: redirect to a path');
   }
-  const why = served
-    ? 'goes to another host: redirect to a path of the application'
-    : 'names a host, and the server does not know its own: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path';
-  return new Error(
-    `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
-  );
+  if (!served) {
+    return cannot(
+      'names a host, and the server does not know its own: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path',
+    );
+  }
+  return url.protocol === served.protocol && url.host === served.host
+    ? url
+    : cannot('goes to another host: redirect to a path of the application');
 }
 
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
