@@ -324,6 +324,10 @@ the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/con
 `phase: 'active'`, so the target is never left rendered in an incoherent state. The reactive phase
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
 
+A refused page leaves the screen at once: it does not wait for the page its redirection leads to, and
+the outlet is empty until that one, or its pending component, is shown. If the guards allow the page again in the meantime and a
+navigation then leads nowhere, the router goes back to it.
+
 A page being left stays watched until the next one replaces it. If its guard now refuses, the page is
 taken off the screen at once. The outlet that is leaving it does not run `handleExceptions`: nothing
 redirects, no component is rendered, and the navigation going on keeps its address and its wait. A
