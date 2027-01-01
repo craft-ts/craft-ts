@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import {
   craftExpose,
+  CraftRouter,
   craftRoutes,
   craftUntilSettled,
   provideCraftRouter,
   queryParams,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { craftComponent, CraftRouterOutlet, p } from '../index';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { craftComponent, CraftRouterOutlet, div, p } from '../index';
+import { ɵcraftDraw } from '../../../core/src/lib/craft-drawing';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
 
@@ -140,5 +142,202 @@ describe.each([
     expect(app.errors()[0]).toContain('while being drawn');
     expect(app.url()).toMatch(/^\/w\?t=v\d+$/);
     expect(app.view()).toBe('W');
+  });
+});
+
+const word = {
+  decode: (value: string | string[]) => String(value),
+  encode: (value: unknown) => String(value),
+};
+
+const keyed = (key: string, extra: object = {}) => {
+  const name = `typedKey${count++}`;
+  return () =>
+    queryParams(
+      name,
+      { state: { [key]: { fallbackValue: '', codec: word } }, ...extra },
+      function* ({ patch }) {
+        yield* craftExpose('patch', patch);
+      },
+    );
+};
+
+const debounce = (timeMs: number) => ({
+  limitUrlUpdates: { method: 'debounce' as const, timeMs },
+});
+
+async function open(page: unknown) {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  window.history.replaceState(null, '', '/other');
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      provideCraftRouter(
+        compile(
+          { path: 'other', component: Other },
+          { path: 'w', component: page },
+        ) as never,
+      ),
+    ] as never,
+  });
+  destroy = () => rendered.destroy();
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const answers: Record<string, boolean> = {};
+  const go = (url: string) =>
+    void router.navigateByUrl(url).then(
+      (value) => (answers[url] = value),
+      () => (answers[url] = false),
+    );
+  const settle = async () => {
+    for (let turn = 0; turn < 6; turn++) {
+      await sleep();
+      await rendered.flush();
+    }
+  };
+  await settle();
+  return { rendered, router, answers, go, settle };
+}
+
+describe('the wait of a typed write made by a drawing', () => {
+  const uncaught = process.listeners('uncaughtException');
+  beforeEach(() => {
+    // The failures these pages raise are the point: they are not the test's.
+    process.removeAllListeners('uncaughtException');
+    process.on('uncaughtException', () => undefined);
+  });
+  afterEach(() => {
+    process.removeAllListeners('uncaughtException');
+    for (const listener of uncaught) process.on('uncaughtException', listener);
+  });
+
+  /** Whatever was raised, the next navigation is still answered. */
+  async function leaves(page: unknown) {
+    const app = await open(page);
+    app.go('/w');
+    await app.settle();
+    app.go('/other');
+    await app.settle();
+    return [app.answers['/w'], app.answers['/other']];
+  }
+
+  it.each([
+    ['at once', {}],
+    ['after a debounce', debounce(20)],
+  ])('is given back when the history refuses it, %s', async (_, extra) => {
+    const params = keyed('t', extra);
+    const W = craftComponent(`TypedRefused${count++}`, function* () {
+      const ref = yield* params();
+      yield* ref.patch({ t: 'on' });
+      return p('W');
+    });
+    const original = window.history.replaceState.bind(window.history);
+    vi.spyOn(window.history, 'replaceState').mockImplementation(
+      (data, unused, url) => {
+        if (String(url).includes('t=on')) throw new Error('history quota');
+        original(data, unused, url);
+      },
+    );
+
+    expect(await leaves(W)).toEqual([true, true]);
+  });
+
+  it.each([
+    ['at once', {}],
+    ['after a debounce', debounce(20)],
+  ])(
+    'is given back when the page throws as it is drawn again, %s',
+    async (_, extra) => {
+      const params = keyed('t', extra);
+      const W = craftComponent(`TypedThrows${count++}`, function* () {
+        const ref = yield* params();
+        if ((yield* ref()).t === 'on') throw new Error('drawn again');
+        yield* ref.patch({ t: 'on' });
+        return p('W');
+      });
+
+      expect(await leaves(W)).toEqual([true, true]);
+    },
+  );
+
+  it('is given back when another reader of the address throws', async () => {
+    const params = keyed('t');
+    const Reader = craftComponent(`TypedReader${count++}`, function* () {
+      const router = yield* CraftRouter();
+      if (router.url.includes('t=on')) throw new Error('reader');
+      return p('reader');
+    });
+    const Writer = craftComponent(`TypedWriter${count++}`, function* () {
+      const ref = yield* params();
+      yield* ref.patch({ t: 'on' });
+      return p('writer');
+    });
+    const W = craftComponent(`TypedBoth${count++}`, () =>
+      div([Writer({}), Reader({})]),
+    );
+
+    expect(await leaves(W)).toEqual([true, true]);
+  });
+
+  it('is given back when setting the state throws', async () => {
+    const params = keyed('t');
+    let write: (() => unknown) | undefined;
+    const W = craftComponent(`TypedSet${count++}`, function* () {
+      const ref = yield* params();
+      write = () => ref.patch({ t: 'boom' }).next();
+      return p(function* () {
+        if ((yield* ref()).t === 'boom') throw new Error('state refused');
+        return 'W';
+      });
+    });
+    const app = await open(W);
+    app.go('/w');
+    await app.settle();
+
+    expect(() => ɵcraftDraw(() => write!())).toThrow('state refused');
+    app.go('/other');
+    await app.settle();
+
+    expect(app.answers['/other']).toBe(true);
+  });
+
+  it('does not last as long as a debounce', async () => {
+    const params = keyed('t', debounce(2000));
+    const W = craftComponent(`TypedSlow${count++}`, function* () {
+      const ref = yield* params();
+      yield* ref.patch({ t: 'on' });
+      return p('W');
+    });
+    const app = await open(W);
+
+    app.go('/w');
+    await app.settle();
+
+    expect(app.answers['/w']).toBe(true);
+  });
+
+  it('takes one write for each of 25 components with a key of its own', async () => {
+    const kids = Array.from({ length: 25 }, (_, index) => {
+      const params = keyed(`k${index}`);
+      return craftComponent(`TypedOwn${count++}`, function* () {
+        const ref = yield* params();
+        yield* ref.patch({ [`k${index}`]: '1' });
+        return p('k');
+      });
+    });
+    const W = craftComponent(`TypedMany${count++}`, () =>
+      div(kids.map((kid) => kid({}))),
+    );
+    const app = await open(W);
+
+    app.go('/w');
+    await app.settle();
+
+    expect(
+      [...new URL(app.router.url, 'http://craft').searchParams.keys()].length,
+    ).toBe(25);
+    expect(console.error).not.toHaveBeenCalled();
   });
 });

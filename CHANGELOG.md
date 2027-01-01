@@ -21,7 +21,9 @@
   freezes the tab.** A body calling `patch`, `set`, `update` or `reset` at every
   drawing wrote the address for ever. Called while drawing, a write of the same
   values now does nothing. Writes that change them count like navigations called
-  while drawing: after 20 pages in a row, they are ignored and reported once.
+  while drawing: after 20 pages in a row, they are ignored and reported once. A
+  write delayed by `limitUrlUpdates` is not waited for by `navigate()`, and a
+  loop through it is slow but not cut.
 - **router: guards and `redirectTo` functions that navigate to each other are
   stopped.** A `canActivate` that navigates to a `redirectTo` leading back to it
   froze the tab. After 20 navigations called in a row by guards and `redirectTo`

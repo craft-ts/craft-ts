@@ -759,13 +759,11 @@ function createQueryParamsRef<
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastWrite = -Infinity;
   let destroyed = false;
-  // Lets go of the address a drawing wrote last and that is still to come.
-  let written: (() => void) | undefined;
+  // The ref is made again at each drawing: what is on its way is shared.
+  const ownKeys = Object.keys(queryParamsConfig).join('&');
   inject(DestroyRef).onDestroy(() => {
     destroyed = true;
     clearTimeout(timer);
-    // Without a timer the write is still to come, and lets go by itself.
-    if (timer !== undefined) written?.();
   });
   const serialize = (newState: QueryParamsToState<QueryParamsType>) =>
     // Only include params that differ from their fallback values (SEO optimization)
@@ -799,28 +797,37 @@ function createQueryParamsRef<
   ) => {
     const serializedParams = serialize(newState);
     let release: (() => void) | null | undefined;
+    let asked: string | undefined;
     if (ɵcraftIsDrawing()) {
       const next = serializeSearchParams(serializedParams);
       const now = serializeSearchParams(
         serialize(untracked(() => queryParamsState())),
       );
       // A page drawn again because of what it wrote would write it for ever.
-      if (next === now) return;
+      // The state goes back to the address until the write lands: one already
+      // on its way is not asked again.
+      if (next === now || next === drawnWrites.coming.get(ownKeys)) return;
+      asked = next;
       const { pathname } = history.get();
       release = drawnWrites.hold?.(`${pathname}${next}`, `${pathname}${now}`);
       if (release === null) return;
     }
 
     // Update the local state only after all codecs have encoded successfully.
-    originalSet(newState);
+    // The navigations wait for the write of a drawing: whatever fails, they
+    // must stop waiting.
+    try {
+      originalSet(newState);
+    } catch (error) {
+      release?.();
+      throw error;
+    }
 
     const mergedOptions = { ...defaults, ...options, ...navOptions };
 
     clearTimeout(timer);
-    timer = undefined;
-    // The write just dropped, if a drawing asked it, is replaced by this one.
-    written?.();
-    written = release ?? undefined;
+    // This write replaces what was on its way for these keys.
+    drawnWrites.coming.delete(ownKeys);
     // A pending debounce/throttle write is dropped once the owner is destroyed
     // (it would land on the next route); an unthrottled write keeps the
     // previous microtask behavior and always lands.
@@ -863,18 +870,31 @@ function createQueryParamsRef<
     };
     // Let go after the write: the page it draws again has taken its own hold.
     const done = release ?? undefined;
-    const writeThenLetGo = (timed = false) => {
-      write(timed);
+    const writeThenLetGo = () => {
+      if (drawnWrites.coming.get(ownKeys) === asked) {
+        drawnWrites.coming.delete(ownKeys);
+      }
+      try {
+        write();
+      } finally {
+        done?.();
+      }
+    };
+    // A navigation does not wait for a timer: what is asked for later is not
+    // part of the page it shows.
+    const writeLater = (delayMs: number) => {
+      timer = setTimeout(() => write(true), delayMs);
       done?.();
     };
     const limit = mergedOptions.limitUrlUpdates;
-    if (!limit) queueMicrotask(() => writeThenLetGo());
-    else if (limit.method === 'debounce')
-      timer = setTimeout(() => writeThenLetGo(true), limit.timeMs);
+    if (!limit) {
+      // Only a write sure to land: a timer is dropped with its owner.
+      if (asked !== undefined) drawnWrites.coming.set(ownKeys, asked);
+      queueMicrotask(writeThenLetGo);
+    } else if (limit.method === 'debounce') writeLater(limit.timeMs);
     else {
       const remaining = lastWrite + limit.timeMs - Date.now();
-      if (remaining > 0)
-        timer = setTimeout(() => writeThenLetGo(true), remaining);
+      if (remaining > 0) writeLater(remaining);
       else writeThenLetGo();
     }
   };

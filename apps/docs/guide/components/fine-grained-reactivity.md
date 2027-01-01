@@ -289,7 +289,11 @@ one address, with none that stays, is cut like 20 pages.
 
 The typed query params follow the same rule. A page that writes them while it is
 drawn is not written again for the same values, and writes that change them at
-every drawing are cut after 20 pages, with the same error.
+every drawing are cut after 20 pages, with the same error. A write that
+`limitUrlUpdates` delays with a timer is not waited for, so a loop through it is
+not cut: it runs at the pace of the timer, without freezing the tab. During
+hydration, a typed write made while drawing may be reported as a `text-mismatch`,
+since the server rendered the page before that write.
 
 A page behind a guard is drawn again when its query changes. If its components
 write different queries at every drawing, such a page never stays, and it is cut
