@@ -1262,7 +1262,7 @@ function provideCraftRouterRuntime(
             redirections = [];
             ɵfailCraftRender(ssrRuntime, error);
             // The source it read may have reported it already.
-            if (!ɵtakeReportedCraftFailure(error)) {
+            if (!ɵtakeReportedCraftFailure(error, errorHandler)) {
               errorHandler.handleError(error);
             }
           })

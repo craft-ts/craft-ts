@@ -165,7 +165,7 @@ export function craftResource<Value, Params>(
     if (signal) options.attempts?.settle(signal, { error });
     if (reportedFailure && Object.is(reportedFailure.error, error)) return;
     reportedFailure = { error };
-    ɵmarkCraftFailureReported(failure);
+    ɵmarkCraftFailureReported(failure, errorHandler);
     // A thrown value is not part of the typed exceptions: nothing else says it.
     untracked(() => errorHandler.handleError(error));
   };

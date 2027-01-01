@@ -12,7 +12,7 @@ import {
   withErrorComponent,
 } from '@craft-ts/core';
 import { ɵCraftErrorHandler } from '@craft-ts/core/internal';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asyncStateNode,
   craftComponent,
@@ -81,10 +81,25 @@ function compile(definitions: unknown[]) {
   return collection[`${name}Routes`].toRoutes();
 }
 
-function render(definitions: unknown[], features: unknown[] = [], url = '/go') {
+/** An application whose root goes to `/target` while the first page loads. */
+const Leaving = craftComponent('RejectLeavingApp', function* () {
+  const { navigateByUrl } = yield* CraftRouter();
+  setTimeout(() => void navigateByUrl('/target'), 5);
+  return div([CraftRouterOutlet()]);
+});
+
+function render(
+  definitions: unknown[],
+  features: unknown[] = [],
+  url = '/go',
+  {
+    root = App,
+    handlerThrows = false,
+  }: { root?: typeof App | typeof Leaving; handlerThrows?: boolean } = {},
+) {
   const config = uncheckedAppConfig({
     providers: [
-      provideCraftRootComponent(App),
+      provideCraftRootComponent(root),
       provideCraftSsrPolicy({ mode: 'block' }),
       provideCraftRouter(
         compile([...definitions, { path: 'target', component: Target }]),
@@ -95,6 +110,7 @@ function render(definitions: unknown[], features: unknown[] = [], url = '/go') {
         useValue: {
           handleError: (error: unknown) => {
             reports.push(error);
+            if (handlerThrows) throw handlerBroke;
           },
         },
       },
@@ -393,5 +409,192 @@ describe('renderCraft resolves what the application handles', () => {
       resolved: expect.stringContaining('craft-async-state'),
     });
     expect(reports).toEqual([down]);
+  });
+});
+
+const handlerBroke = new Error('handler broke');
+const drawBroke = new Error('screen broke');
+const BadScreen = craftComponent('RejectBadScreen', () => {
+  throw drawBroke;
+});
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const after =
+  <T>(ms: number, make: () => T) =>
+  async () => {
+    await wait(ms);
+    return make();
+  };
+const failsLate = after(25, () => {
+  throw broken;
+});
+const failsSoon = after(1, () => {
+  throw broken;
+});
+const lazyScreen = (loadComponent: () => Promise<unknown>) => ({
+  errorComponent: { loadComponent },
+});
+const renders = (target: object) =>
+  guarded(denied, {
+    handleExceptions: answers(({ renderComponent }) => renderComponent(target)),
+  });
+const layout = (child: object) =>
+  go({
+    component: craftComponent('RejectParent', () => div([CraftRouterOutlet()])),
+    children: compile([{ path: '', component: Target, ...child }]),
+  });
+const isDenied = expect.objectContaining({ _tag: 'Denied' });
+
+describe('renderCraft resolves when another navigation replaced the failed one', () => {
+  it.each<[string, () => unknown[], unknown[]?]>([
+    [
+      'guard throws, lazy error component fails late',
+      () => guarded(throws, lazyScreen(failsLate)),
+    ],
+    [
+      'loadComponent fails, lazy error component fails late',
+      () => go({ loadComponent: failsSoon, ...lazyScreen(failsLate) }),
+    ],
+    [
+      'loadComponent fails, lazy error component answers null late',
+      () =>
+        go({ loadComponent: failsSoon, ...lazyScreen(after(25, () => null)) }),
+    ],
+    [
+      'child guard throws, its lazy error component fails after the parent left',
+      () => layout({ canActivate: throws, ...lazyScreen(failsLate) }),
+    ],
+    [
+      'lazy error component of the router fails late',
+      () => guarded(throws),
+      [withErrorComponent({ loadComponent: failsLate } as never)],
+    ],
+  ])('%s', async (_, routes, features = []) => {
+    const result = await outcome(
+      render(routes(), features, '/go', { root: Leaving }),
+    );
+
+    expect(result).toEqual({
+      resolved: expect.stringContaining('page reached'),
+    });
+  });
+});
+
+describe('renderCraft and an error component that cannot be shown', () => {
+  it.each<[string, () => unknown[], unknown, unknown[]?]>([
+    [
+      'errorComponent that throws while drawing',
+      () => guarded(throws, { errorComponent: { component: BadScreen } }),
+      broken,
+    ],
+    [
+      'withErrorComponent() that throws while drawing',
+      () => guarded(denied),
+      isDenied,
+      [withErrorComponent({ component: BadScreen as never })],
+    ],
+    [
+      'renderComponent() that throws while drawing',
+      () => renders({ component: BadScreen }),
+      isDenied,
+    ],
+    [
+      'lazy errorComponent that throws while drawing',
+      () =>
+        go({
+          loadComponent: later,
+          ...lazyScreen(after(5, () => BadScreen)),
+        }),
+      broken,
+    ],
+  ])('rejects with the first cause: %s', async (_, routes, cause, features) => {
+    const result = await outcome(render(routes(), features));
+
+    expect(result).toEqual({ rejected: cause });
+    expect(reports).toContain(drawBroke);
+  });
+
+  it('waits for a lazy renderComponent()', async () => {
+    const result = await outcome(
+      render(renders({ loadComponent: after(15, () => Screen) })),
+    );
+
+    expect(result).toEqual({
+      resolved: expect.stringContaining('error screen'),
+    });
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['fails', failsLate],
+    ['answers null', after(15, () => null)],
+  ])('rejects when a lazy renderComponent() %s', async (_, loadComponent) => {
+    const result = await outcome(render(renders({ loadComponent })));
+
+    expect(result).toEqual({ rejected: isDenied });
+  });
+});
+
+describe('a CraftErrorHandler that throws during a server render', () => {
+  it.each<[string, () => unknown[], unknown]>([
+    ['guard that throws', () => guarded(throws), broken],
+    [
+      'guard that throws, with an error component',
+      () => guarded(throws, { errorComponent: { component: Screen } }),
+      broken,
+    ],
+    ['redirectTo that throws', () => go({ redirectTo: throws }), broken],
+    ['guard that reads a failed source', () => guarded(readsDown), down],
+    [
+      'error component that throws while drawing',
+      () => guarded(throws, { errorComponent: { component: BadScreen } }),
+      broken,
+    ],
+  ])('rejects with the original error: %s', async (_, routes, thrown) => {
+    const written = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await outcome(
+      render(routes(), [], '/go', { handlerThrows: true }),
+    );
+
+    expect(result).toEqual({ rejected: thrown });
+    expect(written).toHaveBeenCalledWith(handlerBroke);
+    written.mockRestore();
+  });
+});
+
+describe('a failure reported in one render is reported again in another', () => {
+  const Shows = craftComponent('RejectShowsAgain', function* () {
+    const store = yield* RejectDown();
+    return div([
+      slotted(
+        asyncStateNode(store.rejectFailed, {
+          loading: () => span('waiting'),
+        }),
+      ),
+      span(function* () {
+        return String(yield* store.rejectFailed.settledValue());
+      }),
+    ]);
+  });
+  const throwsDown = () => {
+    throw down;
+  };
+
+  it.each<[string, () => unknown[]]>([
+    ['a guard throws it', () => guarded(throwsDown)],
+    ['a redirectTo throws it', () => go({ redirectTo: throwsDown })],
+  ])('after a page that showed it: %s', async (_, routes) => {
+    await outcome(render(go({ component: Shows })));
+    await outcome(render(routes()));
+
+    expect(reports).toEqual([down, down]);
+  });
+
+  it('in two concurrent renders', async () => {
+    await Promise.all([
+      outcome(render(guarded(readsDown))),
+      outcome(render(guarded(readsDown))),
+    ]);
+
+    expect(reports).toEqual([down, down]);
   });
 });

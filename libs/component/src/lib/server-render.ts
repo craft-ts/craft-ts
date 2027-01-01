@@ -24,6 +24,7 @@ import {
   ɵinjectCraftAppState,
   ɵinjectCraftPublicOrigin,
   ɵCRAFT_HEAD_STORE,
+  ɵguardCraftErrorHandler,
   ɵprovideCraftFormRender,
   type ɵCraftHeadTag,
 } from '@craft-ts/core/internal';
@@ -130,17 +131,26 @@ async function renderCraftApp(
     (source, mode) => platform.serverResources?.decide(source, mode),
     defaultPolicy.ssr.sourceTimeoutMs,
   );
-  const injector = ɵcreateCraftApplicationInjector(
-    options.config,
-    [
-      provideCraftPlatform(platform),
-      provideCraftSsrRuntime(coordinator),
-      ...(requestedPolicy ? [provideCraftSecurityPolicy(requestedPolicy)] : []),
-      ...(options.cspNonce ? [provideCraftCspNonce(options.cspNonce)] : []),
-      ...(options.form ? [ɵprovideCraftFormRender(options.form)] : []),
-    ],
-    options.mode,
+  const providers: unknown[] = [
+    provideCraftPlatform(platform),
+    provideCraftSsrRuntime(coordinator),
+    ...(requestedPolicy ? [provideCraftSecurityPolicy(requestedPolicy)] : []),
+    ...(options.cspNonce ? [provideCraftCspNonce(options.cspNonce)] : []),
+    ...(options.form ? [ɵprovideCraftFormRender(options.form)] : []),
+  ];
+  const boot = (more: readonly unknown[]) =>
+    ɵcreateCraftApplicationInjector(
+      options.config,
+      [...providers, ...more],
+      options.mode,
+    );
+  // A first injector, which builds nothing, says which handler the app declares.
+  const errorHandler = ɵguardCraftErrorHandler(
+    boot([]),
+    () => injector,
+    coordinator,
   );
+  const injector: CraftInjector = boot([errorHandler]);
   let mounted: MountedCraftComponent<object> | undefined;
   try {
     const securityPolicy = runInCraftContext(injector, () =>

@@ -247,18 +247,19 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
-/** Fails with `cause` when there is no screen to show it. */
+/** Fails with `cause` when there is no screen to show it, and one is still due. */
 async function requireScreen(
   resolving: Promise<unknown>,
   cause: unknown,
+  stillDue: () => boolean,
 ): Promise<void> {
-  let screen: unknown;
+  let screen: unknown = null;
   try {
     screen = await resolving;
   } catch {
-    throw cause;
+    // A screen that fails to load is no screen.
   }
-  if (!screen) throw cause;
+  if (!screen && stillDue()) throw cause;
 }
 
 /**
@@ -1044,6 +1045,8 @@ export class CraftRouterOutletController {
           outcome.exception,
           injector,
           outcome.exception._tag,
+          false,
+          { cause: outcome.exception },
         );
         return;
       }
@@ -1440,6 +1443,7 @@ export class CraftRouterOutletController {
           injector,
           renderedException,
           true,
+          failure,
         ).catch((error: unknown) => this.errorHandler.handleError(error));
       this.settle.fail(this._wait);
       this.publishRouteActivation(
@@ -1456,7 +1460,12 @@ export class CraftRouterOutletController {
       if (failure) {
         this.ssrRuntime?.track(
           'route error screen',
-          requireScreen(resolving, failure.cause),
+          requireScreen(
+            resolving,
+            failure.cause,
+            // Not once another navigation has taken this one's place.
+            () => this._navId === navId && !this.isInLeftPage(),
+          ),
         );
       }
       resolved = await resolving;
@@ -1483,7 +1492,7 @@ export class CraftRouterOutletController {
       this.errorComponent.set(component);
       this.errorTarget.set(target);
     });
-    this.showComponent(component, injector, target, () => {
+    const shown = (): void => {
       this.state.set('error');
       this._frozen = true;
       // A failed `loadChildren` shows no route at all.
@@ -1497,7 +1506,15 @@ export class CraftRouterOutletController {
         _exception?._tag ?? 'Route activation failed.',
         component ? renderedException : undefined,
       );
-    });
+    };
+    try {
+      this.showComponent(component, injector, target, shown);
+    } catch (thrown) {
+      if (!this.ssrRuntime) throw thrown;
+      // An error screen that throws while drawing leaves the server nothing.
+      ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? thrown);
+      ɵhandleCraftError(this.errorHandler, thrown);
+    }
   }
 
   /** The page of this outlet is on screen: what the head may say of it. */
@@ -1882,7 +1899,8 @@ export class CraftRouterOutletController {
     const exception = isCraftException(error) ? error : null;
     this.publishGlobalError(exception);
     // A server render says a failed source once: the source did already.
-    const said = !!this.ssrRuntime && ɵtakeReportedCraftFailure(error);
+    const said =
+      !!this.ssrRuntime && ɵtakeReportedCraftFailure(error, this.errorHandler);
     if (!exception && !said) ɵhandleCraftError(this.errorHandler, error);
     return exception;
   }
