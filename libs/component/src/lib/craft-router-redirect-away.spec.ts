@@ -6,6 +6,7 @@ import {
   createBrowserPlatform,
   provideCraftPlatform,
   provideCraftRouter,
+  withCraftViewTransitions,
   withHashLocation,
 } from '@craft-ts/core';
 import {
@@ -34,29 +35,38 @@ beforeEach(() => {
 afterEach(() => {
   destroy?.();
   destroy = undefined;
+  Reflect.deleteProperty(document, 'startViewTransition');
   process.off('unhandledRejection', keep);
 });
 
 let collections = 0;
-async function mount(target: string, { hash = false } = {}) {
+const answers = (target: string) => ({
+  canActivate: () => craftException({ _tag: 'Denied' as const }, {}),
+  handleExceptions: {
+    Denied: craftExceptionHandler(function* ({
+      redirectUrl,
+    }: {
+      redirectUrl(url: string): unknown;
+    }) {
+      return redirectUrl(target) as never;
+    } as never),
+  },
+});
+
+async function mount(
+  target: string,
+  {
+    hash = false,
+    viewTransitions = false,
+    handlerGoes = undefined as string | undefined,
+  } = {},
+) {
   const name = `awayFrom${collections++}`;
   const collection = craftRoutes(name, [
     { path: 'home', component: Home },
     { path: 'next', component: Next },
-    {
-      path: 'refused',
-      component: Never,
-      canActivate: () => craftException({ _tag: 'Denied' as const }, {}),
-      handleExceptions: {
-        Denied: craftExceptionHandler(function* ({
-          redirectUrl,
-        }: {
-          redirectUrl(url: string): unknown;
-        }) {
-          return redirectUrl(target) as never;
-        } as never),
-      },
-    },
+    { path: 'refused', component: Never, ...answers(target) },
+    { path: 'back', component: Never, ...answers('/refused') },
     { path: 'user:42', component: Next },
     { path: '**', component: Any },
   ] as never) as unknown as Record<string, { toRoutes(): unknown[] }>;
@@ -67,20 +77,25 @@ async function mount(target: string, { hash = false } = {}) {
       ...(provideCraftRouter(
         collection[`${name}Routes`]!.toRoutes() as never,
         ...((hash ? [withHashLocation()] : []) as never[]),
+        ...((viewTransitions ? [withCraftViewTransitions()] : []) as never[]),
       ) as never as unknown[]),
       {
         provide: ɵCraftErrorHandler,
         useValue: {
-          handleError: (error: unknown) => void reports.push(error),
+          handleError: (error: unknown) => {
+            reports.push(error);
+            if (handlerGoes) void router.navigateByUrl(handlerGoes);
+          },
         },
       },
     ] as never,
   });
   destroy = () => view.destroy();
-  const router = runInCraftContext(
-    view.injector,
-    () => ɵinjectCraftRouterRuntime()!,
-  ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
+  const router: { navigateByUrl(url: string): Promise<boolean> } =
+    runInCraftContext(
+      view.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
   const settle = async () => {
     for (let turn = 0; turn < 8; turn++) {
       await new Promise((resolve) => setTimeout(resolve, 2));
@@ -134,6 +149,31 @@ it('does so on the first page too', async () => {
   expect(reports).toEqual([says('https://other.example/x')]);
   expect(unhandled).toEqual([]);
 });
+
+it.each(
+  [false, true].flatMap((viewTransitions) => [
+    ['another host', 'https://other.example/x', viewTransitions] as const,
+    ['a loop', '/back', viewTransitions] as const,
+  ]),
+)(
+  'shows the page CraftErrorHandler opens: %s, view transitions %s',
+  async (_, target, viewTransitions) => {
+    if (viewTransitions) {
+      Object.assign(document, {
+        startViewTransition: (swap: () => void) => void setTimeout(swap, 5),
+      });
+    }
+    const { router, settle, reports } = await mount(target, {
+      viewTransitions,
+      handlerGoes: '/next',
+    });
+    await router.navigateByUrl('/refused');
+    expect(await settle()).toBe('next');
+    expect(window.location.pathname).toBe('/next');
+    expect(reports).toHaveLength(1);
+    expect(unhandled).toEqual([]);
+  },
+);
 
 it.each(['//next', 'user:42', '/next'])(
   'writes behind the hash, and follows, a redirection to %j',

@@ -1197,10 +1197,11 @@ export class CraftRouterOutletController {
           : null;
     if (broken) {
       ɵfailCraftRender(this.ssrRuntime, broken);
-      ɵhandleCraftError(this.errorHandler, broken);
       redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
+      // Last: a handler that navigates finds the outlet free.
+      ɵhandleCraftError(this.errorHandler, broken);
       return;
     }
     // The history of a server reads a path only: a browser resolves the rest.
