@@ -2,13 +2,16 @@
 import {
   craftException,
   craftExceptionHandler,
+  craftExpose,
   CraftRouter,
   craftRoutes,
   craftRouteTarget,
+  craftService,
   craftUntilSettled,
   injectCraftGlobalError,
   provideCraftRouter,
   provideCraftViewTransitionsEnabled,
+  query,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -62,8 +65,8 @@ interface Setup {
   /** What the next page's guard answers. */
   readonly next?: boolean;
   readonly transitions?: boolean;
-  /** The next page has a pending component, due at once. */
-  readonly pending?: boolean;
+  /** The next page has a pending component, due at once or after this delay. */
+  readonly pending?: boolean | number;
   /** The guarded page and the next one are sibling children of one layout. */
   readonly nested?: boolean;
   /** The layout has two outlets, each showing the same child. */
@@ -184,7 +187,7 @@ async function mount({
         ? {
             pendingComponent: craftRouteTarget(Waiting),
             blankMs: 0,
-            stayMs: 0,
+            stayMs: pending === true ? 0 : pending,
             pendingMinMs: 0,
           }
         : {},
@@ -750,4 +753,217 @@ it('drops no swap of the next page when it refuses during a View Transition', as
 
   expect(app.screen()).toEqual(['/p', 'PAGE']);
   expect([...app.live]).toEqual([]);
+});
+
+it('judges nothing once the pending component has replaced the page', async () => {
+  const app = await mount({ pending: true });
+  await app.go('/p');
+  expect(app.screen()).toEqual(['/p', 'WAITING']);
+  const runs = app.runs();
+
+  app.allowed.set(false);
+  await app.settle();
+
+  expect([...app.screen(), app.runs(), app.handled()]).toEqual([
+    '/p',
+    'WAITING',
+    runs,
+    0,
+  ]);
+  app.departure.open();
+  await app.settle();
+  expect(app.screen()).toEqual(['/p', 'PAGE']);
+  expect([...app.live]).toEqual([]);
+});
+
+it('shows a pending component due after the refusal', async () => {
+  const app = await mount({ pending: 300 });
+  await app.go('/p');
+  app.allowed.set(false);
+  await app.settle();
+  expect(app.screen()).toEqual(['/p', '']);
+
+  await sleep(350);
+  await app.settle();
+  expect(app.screen()).toEqual(['/p', 'WAITING']);
+  app.departure.open();
+  await app.settle();
+  expect([...app.screen(), app.answers['/p']]).toEqual(['/p', 'PAGE', true]);
+  expect(app.log).toEqual(refusedLog);
+});
+
+/** Two judgements of one route, by its parameter. */
+it.each([
+  ['left', '1', ['/m/2', ''], ['/m/2', 'ITEM']],
+  ['next', '2', ['/login', 'LOGIN'], ['/login', 'LOGIN']],
+] as const)(
+  'keeps apart the guards of one route, the %s one refusing',
+  async (_, refusing, during, after) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const allowed = { '1': signal(true), '2': signal(true) };
+    const opening = gate();
+    const judged: string[] = [];
+    const Item = craftComponent(`LeftItem${count++}`, () => p('ITEM'));
+    const Login = craftComponent(`LeftItemLogin${count++}`, () => p('LOGIN'));
+    const handleExceptions = {
+      No: craftExceptionHandler(function* ({ redirectUrl }) {
+        return redirectUrl('/login');
+      }),
+    };
+    window.history.replaceState(null, '', '/m/1');
+    const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+      providers: [
+        provideCraftRouter(
+          compile(
+            { path: 'login', component: Login },
+            {
+              path: 'm/:id',
+              component: Item,
+              canActivate: function* (route: {
+                params: Record<string, string>;
+              }) {
+                const id = route.params['id'] as '1' | '2';
+                if (id === '2') yield* opening.wait();
+                judged.push(id);
+                return allowed[id]()
+                  ? true
+                  : craftException({ _tag: 'No' as const });
+              },
+              handleExceptions,
+            },
+          ) as never,
+        ),
+      ] as never,
+    });
+    destroy = () => rendered.destroy();
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    );
+    const settle = async () => {
+      for (let turn = 0; turn < 4; turn++) {
+        await sleep();
+        await rendered.flush();
+      }
+    };
+    const screen = () => [router.url, rendered.element.textContent];
+    await settle();
+    void router.navigateByUrl('/m/2');
+    await settle();
+
+    const before = judged.length;
+    allowed[refusing].set(false);
+    await settle();
+    // Only the guard that reads what changed judges again.
+    expect([screen(), judged.slice(before)]).toEqual(
+      refusing === '1' ? [during, ['1']] : [['/m/2', 'ITEM'], []],
+    );
+    opening.open();
+    await settle();
+
+    expect(screen()).toEqual(after);
+  },
+);
+
+describe('a guard of the page being left that reads a service of its route', () => {
+  const session = signal(true);
+  const { LeftSession, provideLeftSession } = craftService(
+    { name: 'LeftSession', providedIn: 'toProvide' },
+    function* () {
+      inject(DestroyRef).onDestroy(() => ends.push('-service'));
+      yield* craftExpose('open', session);
+      yield* query('access', {
+        params: () => String(session()),
+        loader: async ({ params }) => params === 'true',
+      });
+    },
+  );
+  const ends: string[] = [];
+
+  it.each([
+    [
+      'a value',
+      function* () {
+        return (yield* LeftSession.open())
+          ? true
+          : craftException({ _tag: 'No' as const });
+      },
+    ],
+    [
+      'a query',
+      function* () {
+        const service = yield* LeftSession();
+        return (yield* craftUntilSettled(service.access))
+          ? true
+          : craftException({ _tag: 'No' as const });
+      },
+    ],
+  ])('judges %s again during the departure', async (_, canActivate) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    session.set(true);
+    ends.length = 0;
+    const opening = gate();
+    let handled = 0;
+    const Secret = craftComponent(`LeftServed${count++}`, () => p('SECRET'));
+    const Page = craftComponent(`LeftServedNext${count++}`, () => p('PAGE'));
+    window.history.replaceState(null, '', '/n');
+    const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+      providers: [
+        provideCraftRouter(
+          compile(
+            {
+              path: 'n',
+              component: Secret,
+              providersFn: () => [provideLeftSession()],
+              canActivate,
+              handleExceptions: {
+                No: craftExceptionHandler(function* ({ stay }) {
+                  handled++;
+                  return stay();
+                }),
+              },
+            },
+            {
+              path: 'p',
+              component: Page,
+              canActivate: function* () {
+                yield* opening.wait();
+                return true;
+              },
+            },
+          ) as never,
+        ),
+      ] as never,
+    });
+    destroy = () => rendered.destroy();
+    const router = runInCraftContext(
+      rendered.injector,
+      () => ɵinjectCraftRouterRuntime()!,
+    );
+    const settle = async () => {
+      for (let turn = 0; turn < 4; turn++) {
+        await sleep();
+        await rendered.flush();
+      }
+    };
+    await settle();
+    expect(rendered.element.textContent).toBe('SECRET');
+    void router.navigateByUrl('/p');
+    await settle();
+    expect(ends).toEqual([]);
+
+    session.set(false);
+    await settle();
+
+    expect([router.url, rendered.element.textContent, handled]).toEqual([
+      '/p',
+      '',
+      0,
+    ]);
+    // The route goes with its page.
+    expect(ends).toEqual(['-service']);
+    opening.open();
+    await settle();
+    expect(rendered.element.textContent).toBe('PAGE');
+  });
 });
