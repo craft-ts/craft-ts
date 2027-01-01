@@ -361,21 +361,32 @@ export function createBrowserHistory(
       // A sandboxed frame refuses: the first push will number it.
     }
   }
-  let position = readEntryPosition(win);
+  // The entry the browser stands on, as it was last seen.
+  const look = () => ({
+    position: readEntryPosition(win),
+    href: win.location.href,
+  });
+  let seen = look();
 
   // A fragment link makes the browser add an entry the router did not write.
   const numberAnchorEntry = (
     event: PopStateEvent,
-    before: number | undefined,
+    before: ReturnType<typeof look>,
   ): void => {
     // jsdom says `undefined` where a browser says `null`.
     if ((event.state ?? null) !== null || currentIndex === undefined) return;
     if (!isSamePage(readWindowLocation(win, useHashLocation), current)) return;
-    // Only the browser knows whether it added an entry or wrote over one: the
-    // same address is both. Behind where the user was, the entry is an older
-    // one. Either way its place is unknown, and it stays unnumbered.
-    if (before === undefined || position === undefined) return;
-    const added = Math.sign(position - before);
+    // The same address again (`#` included) writes over its entry, whatever the
+    // position says: WebKit moves it and adds none. For another one only the
+    // position tells an added entry from a replaced or an older one, and an
+    // entry whose place is unknown stays unnumbered.
+    const added =
+      seen.href === before.href
+        ? 0
+        : before.position === undefined || seen.position === undefined
+          ? undefined
+          : Math.sign(seen.position - before.position);
+    if (added === undefined) return;
     if (added < 0) return;
     const index = currentIndex + added;
     win.history.replaceState(
@@ -471,7 +482,7 @@ export function createBrowserHistory(
         '',
         toExternalCraftRouterUrl(serializeLocation(current), useHashLocation),
       );
-      position = readEntryPosition(win);
+      seen = look();
     }
     return !refused;
   };
@@ -529,7 +540,7 @@ export function createBrowserHistory(
         refusedMove.gone = true;
       }
     }
-    position = readEntryPosition(win);
+    seen = look();
   };
 
   const write = (
@@ -620,8 +631,8 @@ export function createBrowserHistory(
   };
 
   const onPopState = (event: PopStateEvent): void => {
-    const before = position;
-    position = readEntryPosition(win);
+    const before = seen;
+    seen = look();
     // An anchor drops the entries ahead: a move forward will not be made.
     if (flight && flight.to > (currentIndex ?? 0) && isAnchorEntry(event)) {
       win.clearTimeout(flight.timer);

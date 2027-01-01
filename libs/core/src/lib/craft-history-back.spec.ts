@@ -315,6 +315,32 @@ describe('after an anchor', () => {
     expect(router.url).toBe('/a');
   });
 
+  // WebKit moves its position when the same address is followed again, and
+  // adds no entry.
+  it('counts one entry for an anchor followed twice', async () => {
+    let drift = 0;
+    Object.defineProperty(window, 'navigation', {
+      configurable: true,
+      value: {
+        get currentEntry() {
+          return { index: window.history.length - 1 + drift };
+        },
+      },
+    });
+    const { router, visit, back } = setup();
+    await visit('/b');
+    await anchor('x');
+    // The same click again, as WebKit reports it: the entry, its state dropped.
+    drift = 1;
+    window.history.replaceState(null, '');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await settled();
+
+    expect(back()).toBe(true);
+    await settled();
+    expect(router.url).toBe('/a');
+  });
+
   it('keeps the anchors crossed when the query is replaced over one', async () => {
     const { router, visit, back } = setup();
     await visit('/b');
