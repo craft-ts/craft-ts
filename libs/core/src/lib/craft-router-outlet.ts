@@ -384,6 +384,12 @@ export class CraftRouterOutletController {
   /** The scope of the page on screen, once what replaced it ended nowhere. */
   private _returnedTo: CraftRouteScope | null = null;
   private _routeNavigationId: number | undefined;
+  /**
+   * A departure that ends nowhere and a live refusal of the page it leaves may
+   * come in either order: the first is kept here for the second to answer, as
+   * the refusal or as the navigation that ended nowhere.
+   */
+  private _deadEnd: 'refused' | number | null = null;
 
   get isActivated(): boolean {
     return this._match !== null;
@@ -408,6 +414,10 @@ export class CraftRouterOutletController {
     const routerEventsSubscription = routerEvents?.subscribe((event) => {
       if (event.type !== 'NavigationStart') return;
       this._routeNavigationId = event.navigationId;
+      // The page found again is asked for, by this outlet or another one.
+      if (this._deadEnd === 'refused' && event.url === this._previousUrl) {
+        this._deadEnd = null;
+      }
       // Someone else navigates: what this outlet refused may be asked for again.
       if (!this._redirecting) {
         this._redirectedFrom = null;
@@ -517,6 +527,7 @@ export class CraftRouterOutletController {
     this._scope = null;
     this._adoptedOutcome = null;
     this._previousUrl = this.router.url;
+    this._deadEnd = null;
     this._pendingDeactivation = true;
     queueMicrotask(() => {
       if (this._pendingDeactivation) {
@@ -567,7 +578,8 @@ export class CraftRouterOutletController {
   /**
    * What replaced the address ends on no route: a page left for it and still on
    * screen is the page again, and its outlets show what they were kept from
-   * showing. Outer outlets are told first.
+   * showing. Outer outlets are told first. One a live guard has taken off the
+   * screen is gone back to.
    */
   private returnToPageOnScreen(cause: 'children' | 'redirection'): void {
     // The screen the application names for such a failure replaces the page.
@@ -577,6 +589,11 @@ export class CraftRouterOutletController {
     ) {
       return;
     }
+    if (this._deadEnd === 'refused') {
+      this.returnToRefusedPage();
+      return;
+    }
+    this._deadEnd = this._routeNavigationId ?? null;
     const displayed = this.displayedInjector();
     this._returnedTo = null;
     for (const scope of this._heldScopes) {
@@ -1133,7 +1150,10 @@ export class CraftRouterOutletController {
       // Before the page they guard goes: what a guard created ends first.
       this.dropLeftGuards();
       // Before rendering: a page may navigate while it is being drawn.
-      if (onCommit) this._appeared = true;
+      if (onCommit) {
+        this._appeared = true;
+        this._deadEnd = null;
+      }
       // A pending component is shown through its target alone.
       if (component || target) this._hasDisplayed = true;
       // One publication: CraftRouterOutlet reads the target, its inputs and its
@@ -1482,7 +1502,14 @@ export class CraftRouterOutletController {
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {
             if (result.kind === 'refused' || result.kind === 'exception') {
-              untracked(() => this.removeLeftPage(result));
+              untracked(() => {
+                this.removeLeftPage(result);
+                if (this._deadEnd === this._routeNavigationId) {
+                  this.returnToRefusedPage();
+                } else {
+                  this._deadEnd = 'refused';
+                }
+              });
             }
             return undefined;
           }
@@ -1525,6 +1552,16 @@ export class CraftRouterOutletController {
       const { error } = result.outcome;
       this.publishGlobalError(isCraftException(error) ? error : null);
     }
+  }
+
+  /**
+   * The departure ended nowhere and the page it left is off the screen: as when
+   * a departure is refused, the outlet goes back to it, and its guards and
+   * handlers answer.
+   */
+  private returnToRefusedPage(): void {
+    this._deadEnd = null;
+    void this.router.navigateByUrl(this._previousUrl, GUARD_ANSWER);
   }
 
   /** Ends the live guards of the page being left: it goes off the screen. */
