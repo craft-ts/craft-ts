@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // A page its live guard refuses does not stay on screen, whatever comes next.
 import {
+  CraftRouter,
   craftException,
   craftExceptionHandler,
   craftRoutes,
@@ -86,6 +87,11 @@ async function mount({
   const page = (text: string) =>
     craftComponent(`Leaves${text}${count++}`, () => p(text));
   const ErrorScreen = page('ERROR');
+  let block: CraftRouter['block'] | undefined;
+  const Start = craftComponent(`LeavesStart${count++}`, function* () {
+    ({ block } = yield* CraftRouter());
+    return p('START');
+  });
   const name = `leaves${count++}`;
   const secret = {
     path: 'n',
@@ -144,7 +150,7 @@ async function mount({
     )[`${name}layoutRoutes`]!.toRoutes(),
   };
   const routes = craftRoutes(name, [
-    { path: 'start', component: page('START') },
+    { path: 'start', component: Start },
     { path: 'login', component: page('LOGIN') },
     { path: 'x', component: page('PLAIN') },
     {
@@ -252,6 +258,10 @@ async function mount({
     live: () => live,
     liveAtHandler: () => liveAtHandler,
     runs: () => runs,
+    block: (...args: Parameters<CraftRouter['block']>) => {
+      if (!block) throw new Error('The start page was never shown.');
+      return block(...args);
+    },
   };
 }
 
@@ -789,9 +799,7 @@ describe('a page refused leaves the screen', () => {
         app.allowed.set(false);
         await app.settle();
         await app.openScreen();
-        const blocker = app.router.block({
-          when: ({ url }) => url === '/x',
-        });
+        const blocker = app.block({ when: ({ url }) => url === '/x' });
         await app.go('/x');
         app.allowed.set(true);
         await app.settle();
