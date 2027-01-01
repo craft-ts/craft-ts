@@ -9,7 +9,7 @@ export type CraftLocation = {
 /**
  * Makes again a Back or Forward that was refused: same entry, no new one.
  * `arriving` runs once the browser is there, before the listeners. Answers
- * whether it got there, or `null` when that entry no longer exists.
+ * whether it got there, or `null` when it has to be navigated to instead.
  */
 export type ɵCraftReplay = (arriving: () => void) => Promise<boolean> | null;
 
@@ -21,25 +21,14 @@ export type ɵCraftRefusedLocation = CraftLocation & {
 /** The last refused move: gone once another entry is written over it. */
 type RefusedMove = { index: number; url: string; gone: boolean };
 
-/**
- * A move the browser was asked to make and has not made yet: a refused move
- * being undone, a Back of the application, or a refused move made again.
- */
-/** An entry the browser stands on: its position, when it says, and its address. */
-type Seen = { readonly position: number | undefined; readonly href: string };
-
-type Flight = {
-  /** The index of the entry it leads to. */
-  readonly to: number;
-  readonly undo?: boolean;
-  readonly replay?: {
-    readonly arriving: () => void;
-    readonly done: (arrived: boolean) => void;
-    readonly fail: (error: unknown) => void;
-  };
-  timer?: number;
-  /** An anchor followed on the way, followed again once there. */
-  anchor?: string;
+/** A refused move being made again, waiting for the browser. */
+type Replay = {
+  readonly index: number;
+  readonly arriving: () => void;
+  readonly done: (arrived: boolean | Promise<boolean>) => void;
+  readonly timer: number;
+  /** The application asked for another page since. */
+  superseded?: boolean;
 };
 
 export interface CraftHistory {
@@ -52,10 +41,9 @@ export interface CraftHistory {
   replace(url: string, state?: unknown): void;
   skip(url: string, state?: unknown): void;
   /**
-   * Goes back to the previous page, over the anchors followed on this one, when
-   * the application wrote it, and says whether it did. Asked again before the
-   * browser has moved, it does not go further back: it says `true`, or `false`
-   * when something else was asked in between.
+   * Goes back one entry when the one before belongs to the application, and
+   * says whether it did. Asked again before the browser has moved, it does not
+   * go further back, and says `true`.
    */
   back?(): boolean;
   /**
@@ -262,45 +250,29 @@ export function readWindowLocation(
 // A plain object keeps its own keys; any other state is wrapped.
 const HISTORY_INDEX_KEY = 'ɵcraftIndex';
 const HISTORY_STATE_KEY = 'ɵcraftState';
-// How many anchors were followed on the page of an entry: as many entries to
-// cross, on top of one, to reach the page before.
-const HISTORY_ANCHORS_KEY = 'ɵcraftAnchors';
 // How long a traversal asked by the application is waited for. The browser says
-// nothing when it does not move: a `beforeunload` prompt that is dismissed.
-const TRAVERSAL_TIMEOUT_MS = 1000;
-// A move the visitor agreed to is not given up on as long as a slow browser may
-// still make it: giving up would ask them again.
+// nothing when it does not move.
+const BACK_TIMEOUT_MS = 1000;
 const REPLAY_TIMEOUT_MS = 10_000;
 
-function withHistoryIndex(
-  state: unknown,
-  index: number | undefined,
-  anchors = 0,
-): unknown {
+function withHistoryIndex(state: unknown, index: number | undefined): unknown {
   if (index === undefined) return state;
-  const position = anchors
-    ? { [HISTORY_INDEX_KEY]: index, [HISTORY_ANCHORS_KEY]: anchors }
-    : { [HISTORY_INDEX_KEY]: index };
-  if (state === null) return position;
+  if (state === null) return { [HISTORY_INDEX_KEY]: index };
   if (Object.getPrototypeOf(state) === Object.prototype) {
-    return Object.assign({}, state, position);
+    return Object.assign({}, state, { [HISTORY_INDEX_KEY]: index });
   }
-  return { [HISTORY_STATE_KEY]: state, ...position };
+  return { [HISTORY_STATE_KEY]: state, [HISTORY_INDEX_KEY]: index };
 }
 
 function readHistoryState(raw: unknown): {
   state: unknown;
   index: number | undefined;
-  anchors: number;
 } {
   if (typeof raw !== 'object' || raw === null || !(HISTORY_INDEX_KEY in raw)) {
-    return { state: raw ?? null, index: undefined, anchors: 0 };
+    return { state: raw ?? null, index: undefined };
   }
-  const {
-    [HISTORY_INDEX_KEY]: index,
-    [HISTORY_ANCHORS_KEY]: anchors,
-    ...rest
-  }: Record<string, unknown> = Object.fromEntries(Object.entries(raw));
+  const { [HISTORY_INDEX_KEY]: index, ...rest }: Record<string, unknown> =
+    Object.fromEntries(Object.entries(raw));
   const state =
     HISTORY_STATE_KEY in rest
       ? rest[HISTORY_STATE_KEY]
@@ -310,29 +282,7 @@ function readHistoryState(raw: unknown): {
   return {
     state,
     index: typeof index === 'number' ? index : undefined,
-    anchors: typeof anchors === 'number' ? anchors : 0,
   };
-}
-
-/** Whether two locations differ at most by their anchor. */
-function isSamePage(a: CraftLocation, b: CraftLocation): boolean {
-  return (
-    ɵnormalizePathname(a.pathname) === ɵnormalizePathname(b.pathname) &&
-    a.search === b.search
-  );
-}
-
-/** Where the browser stands in its history, for those that say it. */
-function readEntryPosition(win: Window): number | undefined {
-  if (!('navigation' in win)) return undefined;
-  const { navigation } = win;
-  if (typeof navigation !== 'object' || navigation === null) return undefined;
-  if (!('currentEntry' in navigation)) return undefined;
-  const entry = navigation.currentEntry;
-  if (typeof entry !== 'object' || entry === null || !('index' in entry)) {
-    return undefined;
-  }
-  return typeof entry.index === 'number' ? entry.index : undefined;
 }
 
 export function createBrowserHistory(
@@ -346,110 +296,113 @@ export function createBrowserHistory(
   const interceptors = new Set<(next: CraftLocation) => boolean>();
   let disposed = false;
   let current = readWindowLocation(win, useHashLocation);
-  let {
-    state: currentState,
-    index: currentIndex,
-    anchors: currentAnchors,
-  } = readHistoryState(win.history.state);
-  // The first entry is numbered at once: an entry that arrives without a number
-  // is then a new one, made by an anchor, not one traversed back to.
-  if (currentIndex === undefined) {
-    try {
-      win.history.replaceState(
-        withHistoryIndex(win.history.state ?? null, 0),
-        '',
-      );
-      currentIndex = 0;
-    } catch {
-      // A sandboxed frame refuses: the first push will number it.
-    }
-  }
-  // The entry the browser stands on, as it was last seen.
-  const look = (): Seen => ({
-    position: readEntryPosition(win),
-    href: win.location.href,
-  });
-  let seen = look();
-
-  // A fragment link makes the browser add an entry the router did not write.
-  const numberAnchorEntry = (
-    event: PopStateEvent,
-    before: Seen,
-  ): void => {
-    // jsdom says `undefined` where a browser says `null`.
-    if ((event.state ?? null) !== null || currentIndex === undefined) return;
-    if (!isSamePage(readWindowLocation(win, useHashLocation), current)) return;
-    // The same address again (`#` included) writes over its entry, whatever the
-    // position says: WebKit moves it and adds none. For another one only the
-    // position tells an added entry from a replaced or an older one, and an
-    // entry whose place is unknown stays unnumbered.
-    const added =
-      seen.href === before.href
-        ? 0
-        : before.position === undefined || seen.position === undefined
-          ? undefined
-          : Math.sign(seen.position - before.position);
-    if (added === undefined) return;
-    if (added < 0) return;
-    const index = currentIndex + added;
-    win.history.replaceState(
-      withHistoryIndex(null, index, currentAnchors + added),
-      '',
-    );
-    if (added && refusedMove && refusedMove.index >= index) {
-      refusedMove.gone = true;
+  let { state: currentState, index: currentIndex } = readHistoryState(
+    win.history.state,
+  );
+  // Set while a refused move is being undone: the index being traversed back
+  // to, and the writes waiting for the browser to be there.
+  let restoring: number | undefined;
+  let waiting: Array<() => void> = [];
+  const restored = (): void => {
+    restoring = undefined;
+    const writes = waiting;
+    waiting = [];
+    for (const apply of writes) {
+      try {
+        apply();
+      } catch (error) {
+        // Whoever asked for it is gone: report it, and write the next ones.
+        win.setTimeout(() => {
+          throw error;
+        });
+      }
     }
   };
 
-  // One move at a time: what is asked while the browser is on the way waits for
-  // it to be there, in order, so that the last asked is where it ends.
-  let flight: Flight | undefined;
-  const queue: Array<() => void> = [];
-  const drain = (): void => {
-    while (!flight && queue.length) queue.shift()?.();
-  };
-  const expire = (): void => {
-    const trip = flight;
-    flight = undefined;
-    trip?.replay?.done(false);
-    drain();
-  };
-  const fly = (trip: Flight, patience: number): void => {
-    flight = trip;
-    // In two steps: a busy page runs the first before the `popstate` it is
-    // waiting for, which then comes before the second.
-    trip.timer = win.setTimeout(() => {
-      trip.timer = win.setTimeout(expire, 50);
-    }, patience - 50);
+  // Set while the Back the application asked for has not landed: the browser
+  // counts a second one from there, and would go two pages back.
+  let leaving: number | undefined;
+  const landed = (): void => {
+    win.clearTimeout(leaving);
+    leaving = undefined;
   };
 
   let refusedMove: RefusedMove | undefined;
+  // A replay is a traversal `restoring` waits for, like the undoing of a refused
+  // move: once started, `restoring` is its entry.
+  let replaying: Replay | undefined;
+  // In hash mode, the address of an arrival that is not to be followed.
+  let ignored: string | undefined;
+  const endReplay = (arrived: boolean): void => {
+    win.clearTimeout(replaying?.timer);
+    replaying?.done(arrived);
+    replaying = undefined;
+  };
+  const startReplay = (): void => {
+    if (!replaying || currentIndex === undefined) return;
+    restoring = replaying.index;
+    win.history.go(replaying.index - currentIndex);
+  };
+  // The application asks for another page: it wins over the replay. Not started
+  // yet, the replay is dropped; on its way, only its position is taken.
+  const supersede = (): void => {
+    if (!replaying) return;
+    if (restoring === replaying.index) replaying.superseded = true;
+    else endReplay(true);
+  };
   const gaveUp = Promise.resolve(false);
   const alreadyThere = Promise.resolve(true);
   const replayOf =
     (move: RefusedMove): ɵCraftReplay =>
     (arriving) => {
       if (disposed) return gaveUp;
+      // While writes or a Back are pending, it is navigated to like any page.
       if (move.gone || currentIndex === undefined) return null;
-      // The visitor went there in the meantime.
+      if (waiting.length || leaving !== undefined) return null;
+      // The visitor went there in the meantime: `go(0)` would reload.
       if (currentIndex === move.index) {
         return serializeLocation(current) === move.url ? alreadyThere : null;
       }
-      return new Promise<boolean>((done, fail) => {
-        const start = (): void => {
-          if (disposed || move.gone || currentIndex === undefined) {
-            return done(false);
-          }
-          fly(
-            { to: move.index, replay: { arriving, done, fail } },
-            REPLAY_TIMEOUT_MS,
-          );
-          win.history.go(move.index - currentIndex);
+      endReplay(false);
+      return new Promise<boolean>((done) => {
+        replaying = {
+          index: move.index,
+          arriving,
+          done,
+          timer: win.setTimeout(() => {
+            const started = restoring === move.index;
+            endReplay(false);
+            if (started) restored();
+          }, REPLAY_TIMEOUT_MS),
         };
-        if (flight) queue.push(start);
-        else start();
+        // Otherwise it starts once the refused move is undone.
+        if (restoring === undefined) startReplay();
       });
     };
+  // The move the interceptors have just agreed to: they are not asked again.
+  const land = (replay: Replay, index: number, state: unknown): void => {
+    win.clearTimeout(replay.timer);
+    replaying = undefined;
+    // Read before the writes: they go on this entry.
+    currentIndex = index;
+    const next = readWindowLocation(win, useHashLocation);
+    if (replay.superseded) {
+      ignored = serializeLocation(next);
+      restored();
+      replay.done(true);
+      return;
+    }
+    current = next;
+    currentState = state;
+    restored();
+    replay.done(
+      (async () => {
+        replay.arriving();
+        notify('browser');
+        return true;
+      })(),
+    );
+  };
 
   // The browser has already moved: ask the interceptors, and if one refuses,
   // go back to the entry the user was on instead of applying the move.
@@ -460,7 +413,7 @@ export function createBrowserHistory(
         ? currentIndex - index
         : 0;
     // Claimed before asking: an interceptor may navigate right away.
-    if (delta) flight = { to: currentIndex as number, undo: true };
+    if (delta) restoring = currentIndex;
     const move =
       delta && index !== undefined
         ? { index, url: serializeLocation(next), gone: false }
@@ -469,23 +422,28 @@ export function createBrowserHistory(
       ? { ...next, ɵreplay: replayOf(move) }
       : next;
     let refused = false;
-    for (const allow of interceptors) refused = !allow(asked) || refused;
+    try {
+      for (const allow of interceptors) refused = !allow(asked) || refused;
+    } catch (error) {
+      // The browser stays where it is: nothing is on its way any more.
+      if (delta) {
+        currentIndex = index;
+        restored();
+      }
+      throw error;
+    }
     if (refused) refusedMove = move;
     if (!refused) {
-      if (delta) {
-        flight = undefined;
-        drain();
-      }
+      if (delta) restored();
     } else if (delta) {
       win.history.go(delta);
     } else {
       // An entry the router did not write has no known position.
       win.history.pushState(
-        withHistoryIndex(currentState, currentIndex, currentAnchors),
+        withHistoryIndex(currentState, currentIndex),
         '',
         toExternalCraftRouterUrl(serializeLocation(current), useHashLocation),
       );
-      seen = look();
     }
     return !refused;
   };
@@ -519,31 +477,20 @@ export function createBrowserHistory(
         toExternalCraftRouterUrl(url, useHashLocation),
       );
       currentIndex += 1;
-      currentAnchors = 0;
       // A push drops the entries ahead.
       if (refusedMove && refusedMove.index >= currentIndex) {
         refusedMove.gone = true;
       }
     } else {
-      // Another page written over an anchor entry: that entry starts it. The
-      // same page with another query keeps the anchors under it.
-      const anchors =
-        ɵnormalizePathname(
-          readWindowLocation(win, useHashLocation).pathname,
-        ) === ɵnormalizePathname(parseUrl(url).pathname)
-          ? currentAnchors
-          : 0;
       win.history.replaceState(
-        withHistoryIndex(state, currentIndex, anchors),
+        withHistoryIndex(state, currentIndex),
         '',
         toExternalCraftRouterUrl(url, useHashLocation),
       );
-      currentAnchors = anchors;
       if (refusedMove && refusedMove.index === currentIndex) {
         refusedMove.gone = true;
       }
     }
-    seen = look();
   };
 
   const write = (
@@ -552,115 +499,65 @@ export function createBrowserHistory(
     state: unknown,
   ): void => {
     const nextState = state === undefined ? null : state;
-    if (!flight) {
+    landed();
+    supersede();
+    if (restoring === undefined) {
       writeEntry(mode, url, nextState);
       current = readWindowLocation(win, useHashLocation);
     } else {
-      // The application moves now, the address once the browser is there.
-      flight.anchor = undefined;
-      queue.push(() => {
-        if (!disposed) writeEntry(mode, url, nextState);
-      });
+      // The application moves now, the address once the browser is back.
+      waiting.push(() => writeEntry(mode, url, nextState));
       current = parseUrl(url);
     }
+    // Once written: a refused write leaves nothing behind.
     currentState = nextState;
     notify('programmatic');
   };
 
-  const follow = (): void => {
-    const next = readWindowLocation(win, useHashLocation);
-    if (!allowed(next)) return;
-    current = readWindowLocation(win, useHashLocation);
-    ({
-      state: currentState,
-      index: currentIndex,
-      anchors: currentAnchors,
-    } = readHistoryState(win.history.state));
-    notify('browser');
-  };
-
-  // An anchor adds an entry with no state.
-  const isAnchorEntry = (event: PopStateEvent): boolean =>
-    (event.state ?? null) === null && win.location.href.includes('#');
-
-  const land = (event: PopStateEvent): void => {
-    const trip = flight;
-    if (!trip) return follow();
-    const arrived = readHistoryState(event.state ?? win.history.state);
-    const there = arrived.index === trip.to;
-    if (!trip.undo) {
-      // An anchor followed on the way, not the move that was asked.
-      if (isAnchorEntry(event)) {
-        trip.anchor = win.location.hash || '#';
-        return;
-      }
-      // Firefox adds that entry first, and then counts the move from it.
-      if (!there && trip.anchor && arrived.index !== undefined) {
-        win.history.go(trip.to - arrived.index);
-        return;
-      }
-    }
-    flight = undefined;
-    win.clearTimeout(trip.timer);
-    // The refused move is undone: nothing moved for the application.
-    if (there && trip.undo) return drain();
-    if (there && queue.length) {
-      // Something else was asked since: only the place in history is taken.
-      ({ index: currentIndex, anchors: currentAnchors } = arrived);
-      trip.replay?.done(true);
-      drain();
-    } else if (there && trip.replay) {
-      // The move the blockers have just agreed to: they are not asked again.
-      current = readWindowLocation(win, useHashLocation);
-      ({
-        state: currentState,
-        index: currentIndex,
-        anchors: currentAnchors,
-      } = arrived);
-      try {
-        trip.replay.arriving();
-        notify('browser');
-        trip.replay.done(true);
-      } catch (error) {
-        trip.replay.fail(error);
-      }
-      drain();
-    } else {
-      trip.replay?.done(false);
-      drain();
-      if (!flight) follow();
-    }
-    if (trip.anchor && !flight) win.location.hash = trip.anchor;
-  };
-
   const onPopState = (event: PopStateEvent): void => {
-    const before = seen;
-    seen = look();
-    // An anchor drops the entries ahead: a move forward will not be made.
-    if (flight && flight.to > (currentIndex ?? 0) && isAnchorEntry(event)) {
-      win.clearTimeout(flight.timer);
-      expire();
+    landed();
+    ignored = undefined;
+    const arrived = readHistoryState(event.state ?? win.history.state);
+    if (restoring !== undefined) {
+      const expected = arrived.index === restoring;
+      if (expected && replaying?.index === restoring) {
+        land(replaying, restoring, arrived.state);
+        return;
+      }
+      if (!expected) {
+        endReplay(false);
+        // The application already shows what was asked for last: it is written
+        // on the entry the browser is on, not on the one it was expected on.
+        if (waiting.length) {
+          currentIndex = arrived.index ?? currentIndex;
+          restored();
+          return;
+        }
+      }
+      restored();
+      // Back where the user was: nothing moved for the application.
+      if (expected) {
+        startReplay();
+        return;
+      }
     }
-    try {
-      if (!flight || flight.undo) numberAnchorEntry(event, before);
-    } finally {
-      // An entry that cannot be numbered is followed all the same.
-      land(event);
-    }
+    if (!allowed(readWindowLocation(win, useHashLocation))) return;
+    current = readWindowLocation(win, useHashLocation);
+    ({ state: currentState, index: currentIndex } = arrived);
+    notify('browser');
   };
   win.addEventListener('popstate', onPopState);
   const onHashChange = (): void => {
     // Fired for the refused move itself while it is being undone.
-    if (flight) return;
+    if (restoring !== undefined) return;
     const next = readWindowLocation(win, useHashLocation);
-    if (serializeLocation(next) === serializeLocation(current)) return;
+    const address = serializeLocation(next);
+    if (address === ignored || address === serializeLocation(current)) return;
     if (!allowed(next)) return;
     current = next;
-    ({
-      state: currentState,
-      index: currentIndex,
-      anchors: currentAnchors,
-    } = readHistoryState(win.history.state));
+    ({ state: currentState, index: currentIndex } = readHistoryState(
+      win.history.state,
+    ));
     notify('browser');
   };
   if (useHashLocation) win.addEventListener('hashchange', onHashChange);
@@ -681,20 +578,19 @@ export function createBrowserHistory(
       write('replace', url, state);
     },
     skip(url, state) {
+      landed();
+      supersede();
       currentState = state === undefined ? null : state;
       current = parseUrl(url);
       notify('programmatic');
     },
     back() {
-      // The index is written by the router: the entries up to it are its own.
-      const entries = currentAnchors + 1;
-      if (currentIndex === undefined || currentIndex < entries) return false;
-      // Already on the way. With something else asked since, the previous page
-      // is no longer the one this Back would reach.
-      if (flight) return !queue.length;
-      fly({ to: currentIndex - entries }, TRAVERSAL_TIMEOUT_MS);
-      if (entries === 1) win.history.back();
-      else win.history.go(-entries);
+      // The index is written by the router: above 0, the entry before is its own.
+      if (!currentIndex) return false;
+      // Already on the way, by `back()` or by a replay.
+      if (leaving !== undefined || replaying) return true;
+      leaving = win.setTimeout(landed, BACK_TIMEOUT_MS);
+      win.history.back();
       return true;
     },
     intercept(allow) {
@@ -710,9 +606,8 @@ export function createBrowserHistory(
       disposed = true;
       interceptors.clear();
       win.removeEventListener('popstate', onPopState);
-      win.clearTimeout(flight?.timer);
-      // What waits to be done is now given up.
-      expire();
+      landed();
+      endReplay(false);
       if (useHashLocation) win.removeEventListener('hashchange', onHashChange);
       listeners.clear();
     },

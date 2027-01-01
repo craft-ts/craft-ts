@@ -36,27 +36,12 @@ const setup = () => {
   return { router, history, blocker, dirty, visit, back, browser };
 };
 
-// jsdom has no Navigation API. This one says where the history stands as long as
-// it stands at its end, which is where an anchor is followed in these tests.
-const withNavigationApi = () => {
-  Object.defineProperty(window, 'navigation', {
-    configurable: true,
-    value: {
-      get currentEntry() {
-        return { index: window.history.length - 1 };
-      },
-    },
-  });
-};
-
 beforeEach(() => {
   CraftTestBed.resetTestingModule();
-  // A new entry: the history stands at its end, whatever the test before did.
-  window.history.pushState(null, '', '/a');
+  window.history.replaceState(null, '', '/a');
 });
 
 afterEach(() => {
-  Reflect.deleteProperty(window, 'navigation');
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -106,23 +91,31 @@ describe('one Back at a time', () => {
     expect(traverse).toHaveBeenCalledTimes(2);
   });
 
-  it('does not claim to go back while a navigation waits for the browser', async () => {
+  it('goes back again after a navigation that overtook it', async () => {
     const { visit, back } = setup();
-    await visit('/b');
+    await visit('/b', '/c');
     const traverse = vi
       .spyOn(window.history, 'back')
       .mockImplementation(() => undefined);
-    vi.useFakeTimers();
 
     back();
-    await visit('/c');
-    expect(back()).toBe(false);
-    expect(traverse).toHaveBeenCalledTimes(1);
+    await visit('/d');
+    back();
 
-    // Given up, the navigation is written, and it is the page to come back from.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(window.location.pathname).toBe('/c');
-    expect(back()).toBe(true);
+    expect(traverse).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes back again after a skipped navigation', async () => {
+    const { router, visit, back } = setup();
+    await visit('/b', '/c');
+    const traverse = vi
+      .spyOn(window.history, 'back')
+      .mockImplementation(() => undefined);
+
+    back();
+    await router.navigateByUrl('/d', { skipLocationChange: true });
+    back();
+
     expect(traverse).toHaveBeenCalledTimes(2);
   });
 });
@@ -277,140 +270,6 @@ describe('an address the history refuses', () => {
   });
 });
 
-describe('after an anchor', () => {
-  beforeEach(withNavigationApi);
-  const anchor = async (hash: string) => {
-    window.location.hash = hash;
-    await settled();
-  };
-
-  it('goes back to the previous page, over the anchors', async () => {
-    const { router, visit, back } = setup();
-    await visit('/b');
-    await anchor('x');
-    await anchor('y');
-
-    expect(back()).toBe(true);
-    await settled();
-    expect(router.url).toBe('/a');
-    expect(window.location.hash).toBe('');
-  });
-
-  it('takes the fallback on the first page, anchors or not', async () => {
-    const { back } = setup();
-    await anchor('x');
-    await anchor('y');
-    // Two anchors: one page of the application, which was never left.
-    expect(back()).toBe(false);
-  });
-
-  it('counts the entry added by an empty anchor', async () => {
-    const { router, visit, back } = setup();
-    await visit('/b');
-    await anchor('');
-    expect(window.location.href).toMatch(/\/b#$/);
-
-    expect(back()).toBe(true);
-    await settled();
-    expect(router.url).toBe('/a');
-  });
-
-  // WebKit moves its position when the same address is followed again, and
-  // adds no entry.
-  it('counts one entry for an anchor followed twice', async () => {
-    let drift = 0;
-    Object.defineProperty(window, 'navigation', {
-      configurable: true,
-      value: {
-        get currentEntry() {
-          return { index: window.history.length - 1 + drift };
-        },
-      },
-    });
-    const { router, visit, back } = setup();
-    await visit('/b');
-    await anchor('x');
-    // The same click again, as WebKit reports it: the entry, its state dropped.
-    drift = 1;
-    window.history.replaceState(null, '');
-    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
-    await settled();
-
-    expect(back()).toBe(true);
-    await settled();
-    expect(router.url).toBe('/a');
-  });
-
-  it('keeps the anchors crossed when the query is replaced over one', async () => {
-    const { router, visit, back } = setup();
-    await visit('/b');
-    await anchor('x');
-    await router.navigateByUrl('/b?q=1#x', { replaceUrl: true });
-
-    expect(back()).toBe(true);
-    await settled();
-    expect(router.url).toBe('/a');
-  });
-
-  it('takes the fallback when the browser does not say whether an entry was added', async () => {
-    Reflect.deleteProperty(window, 'navigation');
-    const { router, visit, back } = setup();
-    await visit('/b');
-    window.location.replace('/b#x');
-    await settled();
-
-    expect(router.url).toBe('/b#x');
-    expect(back()).toBe(false);
-  });
-
-  it('follows the address, and reports, when the entry cannot be numbered', async () => {
-    const { router, visit, back } = setup();
-    await visit('/b');
-    const errors: string[] = [];
-    const report = (event: ErrorEvent) => {
-      errors.push(event.message);
-      event.preventDefault();
-    };
-    window.addEventListener('error', report);
-    vi.spyOn(window.history, 'replaceState').mockImplementationOnce(() => {
-      throw new DOMException('too many', 'SecurityError');
-    });
-
-    await anchor('x');
-    window.removeEventListener('error', report);
-
-    expect(router.url).toBe('/b#x');
-    expect(errors.join()).toContain('too many');
-    expect(back()).toBe(false);
-  });
-
-  it('holds an anchor, and follows it on proceed() without another entry', async () => {
-    const { router, blocker, dirty, visit } = setup();
-    await visit('/b');
-    dirty.set(true);
-    await anchor('x');
-    expect(window.location.hash).toBe('');
-    const length = window.history.length;
-
-    await expect(blocker.proceed()).resolves.toBe(true);
-    expect(router.url).toBe('/b#x');
-    expect(window.history.length).toBe(length);
-  });
-
-  it('keeps the position of an entry read after a reload', async () => {
-    const first = createBrowserHistory(window);
-    first.push('/b');
-    first.push('/c');
-    first.dispose();
-    const reloaded = createBrowserHistory(window);
-
-    expect(reloaded.back!()).toBe(true);
-    await settled();
-    expect(window.location.pathname).toBe('/b');
-    reloaded.dispose();
-  });
-});
-
 describe('hash strategy', () => {
   it('replays a held Back without writing an entry', async () => {
     window.history.replaceState(null, '', '/#/a');
@@ -497,58 +356,106 @@ describe('asked while the browser is on the way', () => {
     expectAt(router, '/d');
   });
 
-  /** Firefox: the anchor is added first. jsdom would give the move up. */
-  const traverseLater = () => {
-    const traverse = window.history.go.bind(window.history);
-    vi.spyOn(window.history, 'go').mockImplementationOnce((delta) => {
-      setTimeout(() => traverse(delta), 0);
-    });
-  };
-
-  it('follows an anchor asked after proceed() on the page it reaches', async () => {
+  it('ends on a skipped navigation asked after proceed()', async () => {
     const { router, blocker } = await agreed();
-    traverseLater();
+    const length = window.history.length;
 
     const proceeded = blocker.proceed();
-    window.location.hash = 'x';
+    const navigated = router.navigateByUrl('/d', { skipLocationChange: true });
 
     await expect(proceeded).resolves.toBe(true);
-    await settled();
-    expectAt(router, '/b#x');
-  });
-
-  // An anchor drops the entries ahead: the browser gives the Forward up.
-  it('says false about a Forward that an anchor dropped', async () => {
-    const { router, blocker, dirty, visit, browser } = setup();
-    await visit('/b', '/c');
-    await browser(-1);
-    dirty.set(true);
-    await browser(1);
-    dirty.set(false);
-
-    const proceeded = blocker.proceed();
-    window.location.hash = 'x';
-
-    await expect(proceeded).resolves.toBe(false);
-    await settled();
-    expectAt(router, '/b#x');
-  });
-
-  it.each([
-    ['a navigation', '/d', false],
-    ['a replacement', '/c?q=1', true],
-  ])('ends on %s asked after back()', async (_, url, replaceUrl) => {
-    const { router, visit, back } = setup();
-    await visit('/b', '/c');
-
-    back();
-    const navigated = router.navigateByUrl(url, { replaceUrl });
-    // The previous page is no longer the one that was asked for.
-    expect(back()).toBe(false);
-
     await expect(navigated).resolves.toBe(true);
     await settled();
-    expectAt(router, url);
+    expect(router.url).toBe('/d');
+    expect(window.history.state).toEqual({ ɵcraftIndex: 1 });
+    expect(window.history.length).toBe(length);
+  });
+
+  it('goes on after a write the browser refuses while it waits', async () => {
+    const { router, history, blocker, browser } = await agreed();
+    const errors: string[] = [];
+    // A browser reports what a timer throws; here it would end the test run.
+    const timer = window.setTimeout.bind(window);
+    vi.spyOn(window, 'setTimeout').mockImplementation((handler, delay) =>
+      timer(() => {
+        try {
+          if (typeof handler === 'function') handler();
+        } catch (error) {
+          errors.push(String(error));
+        }
+      }, delay),
+    );
+    vi.spyOn(window.history, 'pushState').mockImplementationOnce(() => {
+      throw new DOMException('too many', 'SecurityError');
+    });
+
+    const proceeded = blocker.proceed();
+    history.push('/a');
+    history.push('/d');
+    await expect(proceeded).resolves.toBe(true);
+    await settled();
+
+    expect(errors.join()).toContain('too many');
+    expectAt(router, '/d');
+    await browser(-1);
+    expectAt(router, '/b');
+  });
+
+  it('numbers a waiting write from the entry the browser is on', async () => {
+    const { router, blocker } = await agreed();
+    // The browser goes elsewhere than asked.
+    const traverse = window.history.go.bind(window.history);
+    vi.spyOn(window.history, 'go').mockImplementationOnce(() => traverse(-2));
+
+    const proceeded = blocker.proceed();
+    const navigated = router.navigateByUrl('/d', { replaceUrl: true });
+
+    await expect(proceeded).resolves.toBe(false);
+    await expect(navigated).resolves.toBe(true);
+    await settled();
+    expectAt(router, '/d');
+    expect(window.history.state).toEqual({ ɵcraftIndex: 0 });
+  });
+
+  it('does not reload for a move the browser is already on', async () => {
+    const { router, blocker, browser } = await agreed();
+    await browser(-1);
+    const traverse = vi.spyOn(window.history, 'go');
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(traverse).not.toHaveBeenCalled();
+    expectAt(router, '/b');
+  });
+
+  it('does not go further back when back() follows proceed()', async () => {
+    const { router, blocker, back } = await agreed();
+    const traverse = vi.spyOn(window.history, 'back');
+
+    const proceeded = blocker.proceed();
+    expect(back()).toBe(true);
+
+    await expect(proceeded).resolves.toBe(true);
+    expect(traverse).not.toHaveBeenCalled();
+    expectAt(router, '/b');
+  });
+
+  it('does not leave a move under way when a blocker throws', async () => {
+    const { router, visit, browser } = setup();
+    await visit('/b', '/c');
+    const report = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener('error', report);
+    const guard = router.block({
+      when: () => {
+        throw new Error('guard');
+      },
+    });
+    await browser(-1);
+    window.removeEventListener('error', report);
+    guard.dispose();
+
+    await router.navigateByUrl('/d');
+    expectAt(router, '/d');
+    expect(window.history.state).toEqual({ ɵcraftIndex: 2 });
   });
 
   it('does not ask again about an agreed move the browser is late to make', async () => {
