@@ -699,7 +699,8 @@ describe('renderCraft and a guard that redirects to another host', () => {
     });
   const declared = [provideCraftPublicOrigin('https://app.example')];
 
-  const OTHER = /"\/go".*".*\.example\/x" goes to another host.*does not leave/;
+  // A target may hold a line break.
+  const OTHER = /"\/go"[^]*\.example\/x" goes to another host.*does not leave/;
   const UNKNOWN =
     /"\/go".*".*\.example\/x" is an absolute address, and the server does not know the one it is served from.*provideCraftPublicOrigin.*does not leave/;
   const NOT_OURS =
