@@ -1,6 +1,6 @@
 # Sonde I0 : le temps d'évaluation des catalogues de traduction
 
-Les résultats de mesure ne sont pas écrits ici : le coordinateur les écrira.
+Statut : recherche, terminée. Le greffon tient après un tour de correction. Le verdict est dans « Résultats », en bas : l'évaluation de 32 000 textes passe de 0,8 s à moins de 50 ms.
 
 ## La question
 
@@ -107,3 +107,32 @@ C'est une borne de ce que vaudrait un chargement par langue. Rien n'est écrit p
 - La carte des sources ne place un point intérieur à un texte qu'au début de son gabarit.
 - Un greffon tiers en `pre`, placé avant, change la source que celui-ci reçoit.
 - La différence entre développement et production repose sur l'égalité des messages, prouvée ci-dessus.
+
+## Résultats
+
+Mesure du coordinateur, seul, machine calme : deux séries de 15 passes à 5 chargements (`mesures/evaluation-ref-1.json` et `-2.json`), Chromium. Avant : la suite de la bibliothèque rejouée (282 tests, les 141 joués deux fois), un tirage à d'autres graines (168 038 gabarits, 0 module différent), `verif.mjs` (« Aucun raté. »).
+
+Évaluation des catalogues, en ms, série 1 / série 2. Entre parenthèses : l'écart à la forme balisée.
+
+| Textes, langues | Balisé      | Avec le greffon           | Langue active seule       | Langue active et greffon |
+| --------------- | ----------- | ------------------------- | ------------------------- | ------------------------ |
+| 2 000, 1        | 7,9 / 7,8   | 5,2 / 4,5 (-34 / -42 %)   | 9,0 / 8,5 (non lisible)   | 5,4 / 5,1                |
+| 2 000, 4        | 8,0 / 7,8   | 5,0 / 4,8 (-38 / -39 %)   | 3,7 / 3,4 (-54 / -56 %)   | 3,3 / 3,2                |
+| 8 000, 1        | 61,0 / 58,8 | 15,6 / 14,7 (-74 / -75 %) | 57,2 / 63,2 (non lisible) | 16,6 / 13,9              |
+| 8 000, 4        | 60,7 / 60,0 | 14,3 / 13,5 (-76 / -78 %) | 8,9 / 8,9 (-85 %)         | 6,0 / 5,9                |
+| 32 000, 1       | 960 / 972   | 49,7 / 48,6 (-95 %)       | 971 / 1007 (non lisible)  | 50,3 / 49,1              |
+| 32 000, 4       | 849 / 731   | 43,9 / 37,2 (-95 %)       | 56,8 / 53,9 (-93 %)       | 17,4 / 14,9              |
+
+- **Le greffon est lisible dans les six cas, dans les deux séries.** L'écart médian du témoin va de 6 à 10 %, sauf un cas à 21 %.
+- **La loi se voit** : quatre fois plus de textes balisés, seize fois plus de temps (61 ms à 8 000, 960 ms à 32 000). Avec le greffon, le temps suit le nombre de textes.
+- **Le paquet grossit un peu** : à 32 000 textes, 1 776 863 octets puis 1 903 182 (+7 %) ; compressés, 580 633 puis 595 736 (+2,6 %).
+
+### Ne charger que la langue active (règle 8)
+
+Avec quatre langues dans le paquet, ne charger que la langue active divise le nombre de gabarits évalués par quatre, donc le temps par seize environ : -85 % à 8 000 textes, -93 % à 32 000, sans le greffon. Avec une seule langue, cela ne change rien. Les deux se cumulent : 15 à 17 ms à 32 000 textes.
+
+C'est une borne, mesurée sans rien écrire dans la bibliothèque. Le greffon donne à lui seul l'essentiel du gain, sans changer d'API.
+
+### La mesure qui décide (règle 7)
+
+Elle est faite hors de ce dépôt, sur un écran réel d'une application privée, avec et sans le greffon, même DOM : **le premier affichage baisse d'environ 40 %, lisible dans les deux séries**. L'évaluation du paquet y baisse de près de 60 % ; ce qui suit ne bouge pas. Par la règle, une PR est proposée.
