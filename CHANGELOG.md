@@ -25,6 +25,14 @@
   A failed source read by a guard is also reported once to `CraftErrorHandler`
   during a server render, instead of twice.
 
+### 🚀 Features
+
+- **dev-tools: `craft-ts/no-awaited-navigation-in-load-children`**, an error in
+  the `recommended` and `plainFrontend` Oxlint presets. It reports a
+  `loadChildren` that waits for a router navigation: the page of a child route
+  waits for `loadChildren`, so the outlet would stay empty, with no error. Call
+  the navigation without waiting for it: `void router.navigateByUrl(url)`.
+
 ### 🩹 Fixes
 
 - **core: refusals that send to one another now end.** A guard redirecting to a
