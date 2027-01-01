@@ -1319,7 +1319,12 @@ export class CraftRouterOutletController {
    * request, and a client taking over its HTML, only fail.
    */
   ɵonDisplay(event: 'unmounting' | 'mount-failed'): void {
-    if (event === 'unmounting') return this.dropLeftGuards();
+    if (event === 'unmounting') {
+      // Except a page hidden before its handler ran: the handler still needs
+      // the scope that its guards hold.
+      if (!(this._hiddenScope && this._refusalsUnderWay)) this.dropLeftGuards();
+      return;
+    }
     this.settle.fail(this._wait);
     if (this.platform?.kind === 'server' || this.platform?.hydrating) return;
     const failed = untracked(this.displayedTarget);

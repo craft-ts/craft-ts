@@ -42,17 +42,24 @@ let count = 0;
 async function mount({
   target,
   screen,
+  stays = false,
   transitions = false,
 }: {
   target: '/login' | '/held' | '/nowhere';
   /** The handler renders a screen loaded on demand instead of redirecting. */
   screen?: 'loads' | 'fails';
+  /** The handler answers `stay()`. */
+  stays?: boolean;
   transitions?: boolean;
 }) {
   const allowed = signal(true);
   /** The runs of the guard of `/n` whose scope has not ended. */
   let live = 0;
+  let liveAtHandler: number | undefined;
   const held = gate();
+  // `/back` lets its first visit through, and makes the next one wait.
+  const back = gate();
+  let visits = 0;
   let open!: () => void;
   const screenAsked = new Promise<void>((resolve) => (open = resolve));
   const page = (text: string) =>
@@ -65,6 +72,14 @@ async function mount({
     { path: 'x', component: page('PLAIN') },
     // A redirection that reaches no address: the navigation leads nowhere.
     { path: 'gone', redirectTo: () => '' },
+    {
+      path: 'back',
+      component: page('BACK'),
+      canActivate: function* () {
+        if (visits++) yield* back.wait();
+        return true;
+      },
+    },
     {
       path: 'held',
       component: page('HELD'),
@@ -85,7 +100,10 @@ async function mount({
         Denied: craftExceptionHandler(function* ({
           redirectUrl,
           renderComponent,
+          stay,
         }) {
+          liveAtHandler = live;
+          if (stays) return stay();
           if (screen) {
             return renderComponent({
               loadComponent: () =>
@@ -151,6 +169,7 @@ async function mount({
     go,
     view,
     live: () => live,
+    liveAtHandler: () => liveAtHandler,
   };
 }
 
@@ -225,6 +244,43 @@ describe('a page refused leaves the screen', () => {
       expect(app.view()).toBe('START');
     },
   );
+
+  it('leaves before stay() goes back to a page that is waited for', async () => {
+    const app = await mount({ target: '/login', stays: true });
+    app.allowed.set(true);
+    await app.go('/back');
+    await app.go('/n');
+
+    app.allowed.set(false);
+    await app.settle();
+
+    expect(app.router.url).toBe('/back');
+    expect(app.view()).not.toContain('SECRET');
+  });
+
+  it('is not gone back to while still refused', async () => {
+    const app = await mount({ target: '/held' });
+    app.allowed.set(false);
+    await app.settle();
+
+    await app.go('/gone');
+
+    expect(app.router.url).toBe('/gone');
+  });
+
+  it('keeps its scope for the handler when left before it runs', async () => {
+    const app = await mount({ target: '/login' });
+    await app.go('/back');
+    await app.go('/n');
+
+    app.allowed.set(false);
+    void app.router.navigateByUrl('/back');
+    expect(app.liveAtHandler()).toBeUndefined();
+    await app.settle();
+
+    expect(app.view()).not.toContain('SECRET');
+    expect(app.liveAtHandler()).toBeGreaterThan(0);
+  });
 
   it('ends the page refused when its redirection shows nothing', async () => {
     const app = await mount({ target: '/nowhere' });
