@@ -22,6 +22,8 @@ import {
 import { provideFnWrapper, type FnWrapper } from './fn-wrapper';
 import { craftUse } from './craft-use';
 import { craftExpose } from './craft-primitive-gen';
+import { injectHostName } from './host-tag';
+import { state } from './state';
 
 describe('craftMethod', () => {
   beforeEach(() => {
@@ -329,5 +331,54 @@ describe('craftMethod — object config with providers', () => {
     expectTypeOf<
       keyof GetServiceDependencies<typeof Scoped>['dependencies']
     >().toEqualTypeOf<never>();
+  });
+});
+
+describe('craftMethod — host name', () => {
+  beforeEach(() => {
+    CraftTestBed.resetTestingModule();
+  });
+
+  it('runs under the name of the method', () => {
+    const { save, draft } = CraftTestBed.runInCraftContext(() => ({
+      save: craftUse(craftMethod('save', () => injectHostName())),
+      draft: craftUse(
+        state('draft', '', function* () {
+          yield* craftMethod('clear', () => injectHostName());
+        }),
+      ),
+    }));
+
+    expect(craftUse(save())).toBe('method:save');
+    expect(craftUse(draft.clear())).toBe('method:clear');
+  });
+
+  it('tells an app-wide function wrapper which method runs', () => {
+    const called: string[] = [];
+    CraftTestBed.configureTestingModule({
+      providers: [
+        provideFnWrapper(
+          'Warning: dependency injection here is not type-safe and may fail at runtime',
+          function* (factory, thisArg, args) {
+            called.push(injectHostName());
+            return yield* factory.apply(thisArg, args);
+          },
+        ),
+      ],
+    });
+    const draft = CraftTestBed.runInCraftContext(() =>
+      craftUse(
+        state('draft', '', function* ({ set }) {
+          yield* craftMethod('to', (value: string) => set(value));
+        }),
+      ),
+    );
+    // Creating the state went through the wrapper too.
+    called.length = 0;
+
+    craftUse(draft.to('edited'));
+
+    expect(called).toEqual(['method:to']);
+    expect(craftUse(draft())).toBe('edited');
   });
 });
