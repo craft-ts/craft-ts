@@ -105,11 +105,13 @@ async function open(
     }
   };
   await settle();
+  const answers: boolean[] = [];
   const go = async (to: string) => {
-    void router.navigateByUrl(to);
+    void router.navigateByUrl(to).then((answer) => answers.push(answer));
     await settle();
   };
-  return { go, settle, text: () => rendered.element.textContent, rendered };
+  const text = () => rendered.element.textContent;
+  return { go, settle, text, rendered, answers };
 }
 
 const boom = new Error('boom');
@@ -398,6 +400,80 @@ describe('an absolute `redirectTo` string of the application', () => {
     );
 
     expect(app.text()).toBe('ECHO');
+    expect(reports).toEqual([]);
+  });
+});
+
+const functions: [string, (to: string) => () => unknown][] = [
+  ['an ordinary function', (to) => () => to],
+  ['an async function', (to) => async () => to],
+  [
+    'a generator',
+    (to) =>
+      function* () {
+        return to;
+      },
+  ],
+  [
+    'a function answering an address tree',
+    (to) => () => ({ toString: () => to }),
+  ],
+];
+
+describe.each(functions)('%s as `redirectTo`', (_, answering) => {
+  it.each([
+    'https://other.example/x',
+    '//other.example/x',
+    `http://user@${host}/other`,
+    'mailto:a@b.c',
+  ])('is not followed out of the application: %s', async (target) => {
+    const app = await open(
+      [
+        { path: 'go', redirectTo: answering(target) },
+        { path: '**', component: page('ANY') },
+      ],
+      '/home',
+    );
+
+    await app.go('/go');
+
+    expect(reports).toEqual([leftBy(target)]);
+    expect(app.answers).toEqual([false]);
+    expect(window.location.pathname).toBe('/go');
+    expect(app.text()).toBe('');
+  });
+
+  it.each([`http://${host}/f/:id?a=1#b`, `//${host}/f/:id?a=1#b`])(
+    'follows an absolute address of the application: %s',
+    async (target) => {
+      const app = await open(
+        [
+          { path: 'old/:id', redirectTo: answering(target) },
+          { path: 'f/:id', component: page('ECHO') },
+        ],
+        '/home',
+      );
+
+      await app.go('/old/7');
+
+      const { pathname, search, hash } = window.location;
+      expect(`${pathname}${search}${hash}`).toBe('/f/7?a=1#b');
+      expect(app.text()).toBe('ECHO');
+      expect(app.answers).toEqual([true]);
+      expect(reports).toEqual([]);
+    },
+  );
+
+  it('answers a path of the application as before', async () => {
+    const app = await open(
+      [{ path: 'go', redirectTo: answering('other') }],
+      '/home',
+    );
+
+    await app.go('/go');
+
+    expect(window.location.pathname).toBe('/other');
+    expect(app.text()).toBe('OTHER');
     expect(reports).toEqual([]);
   });
 });

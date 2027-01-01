@@ -797,6 +797,50 @@ describe('renderCraft and a guard that redirects to another host', () => {
     },
   );
 
+  it.each<[string, string, RegExp, unknown[]?]>([
+    ['another host', 'https://other.example/x', OTHER, declared],
+    ['without its scheme', '//other.example/x', UNKNOWN],
+    ['a mail address', 'mailto:a@b.c', NOT_OURS, declared],
+  ])(
+    'rejects and reports once what a `redirectTo` function answers: %s',
+    async (_, target, said, providers = []) => {
+      for (const redirectTo of [() => target, async () => target]) {
+        reports.length = 0;
+        const result = await outcome(
+          render(go({ redirectTo }), [], '/go', { providers }),
+        );
+
+        expect(result).toEqual({
+          rejected: expect.objectContaining({
+            message: expect.stringMatching(said),
+          }),
+        });
+        expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+      }
+    },
+  );
+
+  it.each(['https://app.example/echo?a=1#b', '//app.example/echo?a=1#b'])(
+    'renders the page a `redirectTo` function of the public host names: %s',
+    async (target) => {
+      for (const redirectTo of [() => target, async () => target]) {
+        const result = await outcome(
+          render(
+            [...go({ redirectTo }), { path: 'echo', component: Echo }],
+            [],
+            '/go',
+            { providers: declared },
+          ),
+        );
+
+        expect(result).toEqual({
+          resolved: expect.stringContaining('at /echo?a=1#b'),
+        });
+      }
+      expect(reports).toEqual([]);
+    },
+  );
+
   it.each(['https://app.example/echo?a=1#b', '//app.example/echo?a=1#b'])(
     'renders the page a `redirectTo` string of the public host names: %s',
     async (target) => {

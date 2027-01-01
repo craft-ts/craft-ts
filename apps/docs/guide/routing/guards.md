@@ -277,7 +277,7 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   not a pending component, not an error screen. The error is still reported. If the visitor comes
   back to that page, its nested routes are checked again.
 - A navigation given up for an address that leads nowhere (a `redirectTo` function with no
-  destination, a failed `loadChildren` without an error component) leaves the page on screen. That
+  destination (an address outside the application is not that case: see below), a failed `loadChildren` without an error component) leaves the page on screen. That
   page then shows what its nested outlets answered in the meantime. If a live guard has taken it
   off the screen, before or after the navigation was given up, the router goes back to it,
   replacing the address, as for a refused departure: its guards judge it again and their
@@ -300,11 +300,11 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   neither the screen nor the address. The error still goes to
   `CraftErrorHandler`. A `craftException` and a cancelled wait are not reported
   this way.
-- A `redirectTo` string may be an absolute address of the application: its path,
-  query and fragment are followed. A server needs
+- A `redirectTo`, string or function, may name an absolute address of the
+  application: its path, query and fragment are followed. A server needs
   `provideCraftPublicOrigin()` to tell it is one.
-- A `redirectTo` string that names another host, or any address the application
-  is not served from (`mailto:`, `https://…`, `//…`), is never followed: the
+- A `redirectTo`, string or function, that names another host, or any address
+  the application is not served from (`mailto:`, `https://…`, `//…`), is never followed: the
   outlet stays empty and `CraftErrorHandler` gets an error that names both
   addresses. A server render rejects.
 - Redirections that lead to one another, through guards or through a `redirectTo`
