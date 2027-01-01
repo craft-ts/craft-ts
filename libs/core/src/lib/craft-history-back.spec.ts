@@ -240,16 +240,71 @@ describe('proceed() after a held Back or Forward', () => {
     expect(window.history.state).toEqual({ ɵcraftIndex: 3 });
   });
 
-  it('answers false when the move never lands', async () => {
-    const { blocker, browser } = await between();
+  it('navigates to the held address when the move never lands', async () => {
+    const { router, blocker, browser } = await between();
     await browser(-1);
+    // An iframe navigating under the question: the browser drops the traversal.
     vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
     vi.useFakeTimers();
 
     const answer = blocker.proceed();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(1000);
 
-    await expect(answer).resolves.toBe(false);
+    await expect(answer).resolves.toBe(true);
+    expect(router.url).toBe('/b');
+    expect(window.location.pathname).toBe('/b');
+  });
+
+  it('writes a navigation asked while the move never lands', async () => {
+    const { router, blocker, dirty, browser } = await between();
+    await browser(-1);
+    dirty.set(false);
+    vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+
+    const proceeded = blocker.proceed();
+    const navigated = router.navigateByUrl('/a');
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(proceeded).resolves.toBe(true);
+    await expect(navigated).resolves.toBe(true);
+    expect(router.url).toBe('/a');
+    expect(window.location.pathname).toBe('/a');
+  });
+
+  // Entries added behind the back of the router while the question is shown:
+  // an `href="#"` under Firefox, a dialog closed by the Back button.
+  it.each([
+    ['no state', () => null],
+    ['a state of its own', () => ({ dialog: 1 })],
+    ['a copy of the state', (): unknown => window.history.state],
+  ])(
+    'navigates to the held address past an entry with %s',
+    async (_, state) => {
+      const { router, blocker, browser } = await between();
+      await browser(-1);
+      window.history.pushState(state(), '', '/c');
+
+      await expect(blocker.proceed()).resolves.toBe(true);
+      await settled();
+
+      expect(router.url).toBe('/b');
+      expect(window.location.pathname).toBe('/b');
+      expect(blocker.status()).toBe('idle');
+    },
+  );
+
+  it('answers when a popstate that is not the move follows proceed()', async () => {
+    const { router, blocker, browser } = await between();
+    await browser(-1);
+
+    const answer = blocker.proceed();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await expect(answer).resolves.toBe(true);
+    await settled();
+    expect(router.url).toBe('/b');
+    expect(window.location.pathname).toBe('/b');
   });
 });
 
@@ -483,13 +538,19 @@ describe('asked while the browser is on the way', () => {
     await settled();
     const traverse = window.history.go.bind(window.history);
     vi.spyOn(window.history, 'go').mockImplementationOnce((delta) => {
-      setTimeout(() => traverse(delta), 1500);
+      setTimeout(() => traverse(delta), 1100);
     });
     window.history.back();
     await settled();
+    const length = window.history.length;
 
-    await expect(blocker.proceed()).resolves.toBe(true);
+    const proceeded = blocker.proceed();
+    const busyUntil = Date.now() + 1200;
+    while (Date.now() < busyUntil);
+
+    await expect(proceeded).resolves.toBe(true);
     expect(blocker.status()).toBe('idle');
+    expect(window.history.length).toBe(length);
     expectAt(router, '/b');
   });
 

@@ -9,9 +9,13 @@ export type CraftLocation = {
 /**
  * Makes again a Back or Forward that was refused: same entry, no new one.
  * `arriving` runs once the browser is there, before the listeners. Answers
- * whether it got there, or `null` when it has to be navigated to instead.
+ * whether it got there. `null` at once, or `missed` later, means the move cannot
+ * be made again: the address has to be navigated to instead.
  */
-export type ɵCraftReplay = (arriving: () => void) => Promise<boolean> | null;
+export type ɵCraftReplay = (
+  arriving: () => void,
+  missed: () => void,
+) => Promise<boolean> | null;
 
 /** What an interceptor is given for a move it may make again later. */
 export type ɵCraftRefusedLocation = CraftLocation & {
@@ -25,10 +29,11 @@ type RefusedMove = { index: number; url: string; gone: boolean };
 type Replay = {
   readonly index: number;
   readonly arriving: () => void;
+  readonly missed: () => void;
   readonly done: (arrived: boolean) => void;
   /** What a listener of the arrival threw. */
   readonly fail: (error: unknown) => void;
-  readonly timer: number;
+  timer: number;
   /** The application asked for another page since. */
   superseded?: boolean;
 };
@@ -255,7 +260,10 @@ const HISTORY_STATE_KEY = 'ɵcraftState';
 // How long a traversal asked by the application is waited for. The browser says
 // nothing when it does not move.
 const BACK_TIMEOUT_MS = 1000;
-const REPLAY_TIMEOUT_MS = 10_000;
+// A move made again is waited for in two turns: when a busy page lets the first
+// one run late, an arrival already queued is still delivered before the second.
+const REPLAY_TIMEOUT_MS = 750;
+const REPLAY_GRACE_MS = 250;
 
 function withHistoryIndex(state: unknown, index: number | undefined): unknown {
   if (index === undefined) return state;
@@ -340,8 +348,25 @@ export function createBrowserHistory(
     replaying?.done(arrived);
     replaying = undefined;
   };
+  // The browser did not make the move: unless another page was asked since,
+  // `proceed()` navigates to the address.
+  const missReplay = (): void => {
+    const replay = replaying;
+    if (!replay) return;
+    replaying = undefined;
+    win.clearTimeout(replay.timer);
+    if (restoring === replay.index) restored();
+    if (!replay.superseded) replay.missed();
+    replay.done(!!replay.superseded);
+  };
   const startReplay = (): void => {
     if (!replaying || currentIndex === undefined) return;
+    // An entry added behind the back of the router: counted from there, the
+    // traversal would stop short.
+    if (readHistoryState(win.history.state).index !== currentIndex) {
+      missReplay();
+      return;
+    }
     restoring = replaying.index;
     win.history.go(replaying.index - currentIndex);
   };
@@ -356,7 +381,7 @@ export function createBrowserHistory(
   const alreadyThere = Promise.resolve(true);
   const replayOf =
     (move: RefusedMove): ɵCraftReplay =>
-    (arriving) => {
+    (arriving, missed) => {
       if (disposed) return gaveUp;
       // While writes or a Back are pending, it is navigated to like any page.
       if (move.gone || currentIndex === undefined) return null;
@@ -370,12 +395,13 @@ export function createBrowserHistory(
         replaying = {
           index: move.index,
           arriving,
+          missed,
           done,
           fail,
           timer: win.setTimeout(() => {
-            const started = restoring === move.index;
-            endReplay(false);
-            if (started) restored();
+            if (replaying) {
+              replaying.timer = win.setTimeout(missReplay, REPLAY_GRACE_MS);
+            }
           }, REPLAY_TIMEOUT_MS),
         };
         // Otherwise it starts once the refused move is undone.
@@ -530,6 +556,11 @@ export function createBrowserHistory(
         }
         // An anchor followed meanwhile: the browser still goes back.
         if (arrived.index === undefined && restoring < (currentIndex ?? 0)) {
+          return;
+        }
+        // Still on the entry it left, or on one the router did not write.
+        if (arrived.index === undefined || arrived.index === currentIndex) {
+          missReplay();
           return;
         }
       }

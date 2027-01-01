@@ -6,7 +6,11 @@
   pushed the held page as a new entry, so that Back then returned to the page
   just left. It now makes the refused move again: same direction, same distance,
   no new entry, and the router address changes once the browser is there, so
-  await the promise before reading it. A held link or `navigate` is unchanged.
+  await the promise before reading it. When it cannot make the move again (an
+  entry was added or removed outside the router during the question, or the
+  browser has not moved after one second), it navigates to the held address as
+  before, as a new entry, without asking again. A held link or `navigate` is
+  unchanged.
 
   ```ts
   // Before: the address had changed as soon as proceed() returned.

@@ -449,7 +449,8 @@ export type CraftRouter = {
    * tab — until `proceed()` or `reset()` is called on the returned blocker.
    * Back/Forward cannot be paused: the browser's move is undone, and
    * `proceed()` then makes it again, same direction and distance, without a
-   * new entry. If that entry no longer exists, it navigates to the held URL.
+   * new entry. If it cannot (the entry is gone, another one was added outside
+   * the router, the browser does not move), it navigates to the held URL.
    *
    * ```ts
    * const router = yield* CraftRouter();
@@ -1602,16 +1603,24 @@ function createNativeCraftRouter(
   ): Promise<boolean> => {
     if (replay) {
       let answer: (() => Promise<boolean>) | undefined;
-      const landed = replay(() => {
-        replaying = true;
-        answer = settle?.begin(
-          url,
-          untracked(() => serializeLocation(location())),
-          undefined,
-        );
-      });
+      let missed = false;
+      const landed = replay(
+        () => {
+          replaying = true;
+          answer = settle?.begin(
+            url,
+            untracked(() => serializeLocation(location())),
+            undefined,
+          );
+        },
+        () => (missed = true),
+      );
       if (landed) {
-        return (async () => (await landed) && (answer?.() ?? true))();
+        return (async () => {
+          const arrived = await landed;
+          if (missed) return commitNow(url, extras);
+          return arrived && (answer?.() ?? true);
+        })();
       }
     }
     return commitNow(url, extras);

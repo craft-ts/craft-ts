@@ -117,17 +117,23 @@ Back/Forward cannot be paused: the browser's move is undone, and `proceed()`
 then **makes it again**, same direction and same distance, without adding an
 entry. The other entries stay where they were, so the opposite button returns to
 the page that was left. The page changes once the browser has moved, and not
-before: wait for the promise. When the entry no longer exists (a new navigation
-was written over it), `proceed()` navigates to the held URL instead.
+before: wait for the promise.
+
+An agreed departure always reaches the held address. When `proceed()` cannot
+make the move again, it navigates to it, as a new entry and without asking
+again:
+
+- the entry no longer exists (a new navigation was written over it);
+- an entry was added outside the router during the question: a modal that calls
+  `history.pushState`, an `href="#"`, an `iframe`;
+- the browser has not moved after one second.
 
 A held link or `navigate` is still a new entry, and `replaceUrl` still replaces
 the current one.
 
 A navigation asked after `proceed()` and before the browser has moved wins: the
 page changes at once, and the address is written once the browser is there. With
-`skipLocationChange`, the address is the one the move reaches. The router gives
-up on a move that has not been made after ten seconds: `proceed()` then answers
-`false`.
+`skipLocationChange`, the address is the one the move reaches.
 
 For this the router keeps the position of each entry it writes in
 `history.state`, under `ɵcraftIndex`.
