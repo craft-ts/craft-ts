@@ -2,6 +2,13 @@
 
 ### 🩹 Fixes
 
+- **core: refusals that send to one another now end.** A guard redirecting to a
+  page that refused with `false` or `stay()` was gone back to, refused and
+  redirected again, without end, from a nested outlet or when the first address
+  loaded was the refused one. Two guarded pages of different outlets redirecting
+  to each other did the same. An outlet now goes back to a refused address once,
+  then to the last other page admitted, or stays empty. The 20-redirection limit
+  counts across outlets.
 - **core: a page being left no longer shows anything new.** A nested guard
   accepting late showed its page and its title under the next address, and so
   did a pending component. A nested guard that threw or rendered a component,

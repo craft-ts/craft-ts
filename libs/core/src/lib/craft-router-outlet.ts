@@ -359,8 +359,6 @@ export class CraftRouterOutletController {
   private _redirectedFrom: string | null = null;
   /** The next navigation to start is that redirection. */
   private _redirecting = false;
-  /** The addresses refused with a redirection since a page was last let in. */
-  private _redirections: string[] = [];
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
@@ -427,7 +425,6 @@ export class CraftRouterOutletController {
       // Someone else navigates: what this outlet refused may be asked for again.
       if (!this._redirecting) {
         this._redirectedFrom = null;
-        this._redirections = [];
       }
       this._redirecting = false;
     });
@@ -826,8 +823,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
-          this._admission = 'admitted';
-          this._redirections = [];
+          this.admit();
           this.publishHead();
           this.publishRouteActivation('activated');
           this.installNavigateWhen();
@@ -973,6 +969,11 @@ export class CraftRouterOutletController {
     }
     this._admission = 'refused';
     this._refusedRoute = level.route;
+    if (outcome.kind === 'redirect' || outcome.kind === 'stay') {
+      this.settle.refuse(
+        this._match ? serializeLocation(this._match) : this.router.url,
+      );
+    }
     // The page of a refused activation must not appear: with View Transitions
     // its swap may still wait for the browser when a live guard refuses. A
     // handler that answered `stay()` with nowhere to go back to keeps the page,
@@ -996,19 +997,24 @@ export class CraftRouterOutletController {
         );
         void this.redirect(String(outcome.target));
         return;
-      case 'stay':
+      case 'stay': {
         this.settle.fail(this._wait);
         this.publishRouteActivation(
           'failed',
           'Route activation was cancelled.',
         );
-        if (this._previousUrl !== this.router.url) {
-          void this.router.navigateByUrl(this._previousUrl, this.guardAnswer());
+        const back =
+          this._previousUrl === this.router.url
+            ? undefined
+            : this.settle.backTo(this.rank, this._previousUrl);
+        if (back !== undefined && back !== this.router.url) {
+          void this.router.navigateByUrl(back, this.guardAnswer());
         } else if (!keepsPage) {
           // Nowhere to go back to: the page refused is not kept.
           this.clearTarget();
         }
         return;
+      }
       case 'render': {
         const sink = meta.exceptionSinks[outcome.exception._tag];
         if (sink) this.sinkOf(sink).set(outcome.exception);
@@ -1057,6 +1063,11 @@ export class CraftRouterOutletController {
     return this._scope === scope || this._returnedTo === scope;
   }
 
+  private admit(): void {
+    this._admission = 'admitted';
+    if (this._match) this.settle.admit(serializeLocation(this._match));
+  }
+
   private guardAnswer() {
     return { ...GUARD_ANSWER, ɵanswers: this._wait };
   }
@@ -1065,10 +1076,11 @@ export class CraftRouterOutletController {
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
-    this._redirections.push(refused ?? this.router.url);
-    if (this._redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      this.errorHandler.handleError(ɵredirectLoopError(this._redirections));
-      this._redirections = [];
+    const { redirections } = this.settle;
+    redirections.push(refused ?? this.router.url);
+    if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
+      this.errorHandler.handleError(ɵredirectLoopError(redirections));
+      redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
       return;
@@ -1343,8 +1355,7 @@ export class CraftRouterOutletController {
             this.targetComponent.set(component);
             this.state.set('loaded');
           });
-          this._admission = 'admitted';
-          this._redirections = [];
+          this.admit();
           this.publishHead();
           this.publishRouteActivation('activated');
           this.installNavigateWhen();

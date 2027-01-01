@@ -45,6 +45,16 @@ function createCraftNavigationSettle() {
   let handled: unknown;
   /** The navigations route steps have called without the router resting. */
   let inARow = 0;
+  // What the outlets share, so that refusals that send from one to another end:
+  // the addresses admitted and not refused since, then, for the refusals that
+  // follow one another, the addresses redirected from and gone back to.
+  let admitted: string[] = [];
+  const redirections: string[] = [];
+  const returns: string[] = [];
+  const newRow = (): void => {
+    redirections.length = 0;
+    returns.length = 0;
+  };
 
   const close = (value: boolean) => {
     const wait = pending;
@@ -70,6 +80,33 @@ function createCraftNavigationSettle() {
   return {
     get pending() {
       return pending;
+    },
+    redirections,
+    admit(url: string): void {
+      admitted = [...admitted.filter((other) => other !== url), url].slice(
+        -ɵCRAFT_MAX_REDIRECTS,
+      );
+      // Another page than those of the row ends it.
+      if (
+        !redirections.includes(url) &&
+        !returns.some((back) => back.endsWith(` ${url}`))
+      )
+        newRow();
+    },
+    refuse(url: string): void {
+      admitted = admitted.filter((other) => other !== url);
+    },
+    /**
+     * Where `outlet` goes back to for `url`: there once, then, if that refusal
+     * brings it back again, to the last other address admitted.
+     */
+    backTo(outlet: number, url: string): string | undefined {
+      const been = (to: string) => returns.includes(`${outlet} ${to}`);
+      const back = been(url)
+        ? admitted.filter((other) => !been(other)).pop()
+        : url;
+      if (back !== undefined) returns.push(`${outlet} ${back}`);
+      return back;
     },
     watch(
       read: () => unknown,
@@ -117,10 +154,15 @@ function createCraftNavigationSettle() {
       report: (error: Error) => void,
       answers: ɵCraftNavigationWait | null | undefined,
     ): boolean {
+      // A navigation of the application, even of a step, is not a way back.
+      if (answers === undefined) returns.length = 0;
       if (!ɵcraftIsRouteStep()) {
         // A page being drawn, or the redirection a guard answers with, may be
         // a turn of the same loop.
-        if (!ɵcraftIsDrawing() && answers === undefined) inARow = 0;
+        if (!ɵcraftIsDrawing() && answers === undefined) {
+          inARow = 0;
+          newRow();
+        }
         return true;
       }
       // Going where the router already is starts nothing again.
