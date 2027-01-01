@@ -147,6 +147,17 @@ loadChildren: async () => {
 },
 ```
 
+The [`craft-ts/no-awaited-navigation-in-load-children`](/guide/routing/oxlint-rules#route-checks)
+rule, an error in the `recommended` preset, reports a `navigate()` or
+`navigateByUrl()` of the router that `loadChildren` waits for: with `await` or
+`craftAwait`, by returning the promise, or through a variable or a promise chain.
+It reports any destination, because it does not resolve which routes the
+navigation reaches. It has no autofix.
+
+It reads one file at a time: a navigation awaited by a service that
+`loadChildren` calls, in another file, is not seen. The router is recognised
+when it comes from `CraftRouter`, or when its name ends in `router`.
+
 ### How many routes the start call can check
 
 The cost of the check is the sum of the costs of the routes: twice as many

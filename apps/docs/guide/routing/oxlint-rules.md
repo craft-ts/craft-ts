@@ -1712,6 +1712,7 @@ states must respond to one operation, use a shared `source$` and `on$(...)`.
 - `craft-ts/style-file-boundary`: restricts a `*.style.ts` to style-vocabulary imports. The [build plugin](/guide/style/setup) imports the file in Node to read what it registered, so an application import would run application code at build time. A relative import of another style module may use the NodeNext spelling (`./tokens.style.js`) only when it reaches a typed `*.style.ts` source or `*.style.d.ts` declaration; see [Style modules imported with NodeNext](#style-modules-imported-with-nodenext)
 - `craft-ts/craft-signal-source-name-match`: requires `signalSource(name, ...)` to take a string literal matching the variable or class property it is assigned to, so the name in a trace is the name in the source. A computed name defeats the [architecture graph](/guide/testing/architecture), which reads these names statically
 - `craft-ts/require-child-route-mount-check`: adds the missing `assertChildRouteMounts(...)` call + import (Quick Fix) for any `craftRoutes(...)` collection that mounts lazy `loadChildren`, so a `.withParent`-pinned child mounted under the wrong path is a compile error
+- `craft-ts/no-awaited-navigation-in-load-children`: reports a `loadChildren` that waits for a router navigation, which leaves the outlet empty with no error; see [what is reported](/guide/routing/scaling#do-not-await-a-navigation-in-loadchildren)
 - `craft-ts/require-lazy-load-with-retry`: wraps route `loadComponent` and `loadChildren` imports with the generated `withRetry(...)` loader helper while preserving a statically analyzable import specifier
 - `craft-ts/global-exception-registry-match`: keeps `CraftGlobalExceptionRegistry` synchronized with handlers delegating to `globalError()`
 - `craft-ts/prefer-craft-router-link`: requires `CraftRouterLink` for app-relative Craft anchor `href`s, and reports ambiguous dynamic hrefs; external URLs, fragment links, downloads, `_blank`, and links marked with `data-navigation: 'external'` remain native. No autofix is offered because the author must choose the declared route and its parameters.
@@ -3332,11 +3333,12 @@ The [start call](/guide/routing/setup) checks providers and inputs. These rules
 keep that check from being bypassed, and keep hand-written `RouteCheckedDI`
 proofs honest where a project still has them.
 
-| Rule                                             | What it asks                                                                                                 | `recommended` |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------- |
-| `craft-ts/no-unchecked-app-config-outside-tests` | `uncheckedAppConfig`, which turns the start check off, is used in test files only                            | `error`       |
-| `craft-ts/no-manual-route-provider-list`         | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand | `error`       |
-| `craft-ts/no-widened-route-provider-context`     | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                  | `error`       |
+| Rule                                              | What it asks                                                                                                                                   | `recommended` |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `craft-ts/no-unchecked-app-config-outside-tests`  | `uncheckedAppConfig`, which turns the start check off, is used in test files only                                                              | `error`       |
+| `craft-ts/no-manual-route-provider-list`          | the application provider names given to `RouteCheckedDI` are derived from the app config, not listed by hand                                   | `error`       |
+| `craft-ts/no-widened-route-provider-context`      | the provider names of `RouteCheckedDI` are not widened to `string` or `any`                                                                    | `error`       |
+| `craft-ts/no-awaited-navigation-in-load-children` | `loadChildren` does not [wait for a navigation](/guide/routing/scaling#do-not-await-a-navigation-in-loadchildren), which would wait for itself | `error`       |
 
 ### Security
 

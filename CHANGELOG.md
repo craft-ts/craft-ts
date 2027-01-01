@@ -1,5 +1,13 @@
 ## Unreleased
 
+### 🚀 Features
+
+- **dev-tools: `craft-ts/no-awaited-navigation-in-load-children`**, an error in
+  the `recommended` and `plainFrontend` Oxlint presets. It reports a
+  `loadChildren` that waits for a router navigation: the page of a child route
+  waits for `loadChildren`, so the outlet would stay empty, with no error. Call
+  the navigation without waiting for it: `void router.navigateByUrl(url)`.
+
 ### 🩹 Fixes
 
 - **router: guards and `redirectTo` functions that navigate to each other are
