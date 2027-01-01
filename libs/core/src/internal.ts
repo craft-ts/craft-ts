@@ -363,3 +363,4 @@ export type {
   CraftTableRefusal as ɵCraftTableRefusal,
 } from './lib/craft-navigation';
 export { ɵcraftDraw, ɵcraftNextPage } from './lib/craft-drawing';
+export { ɵguardCraftErrorHandler } from './lib/util/craft-render-failure';

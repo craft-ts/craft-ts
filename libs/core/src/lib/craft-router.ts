@@ -30,6 +30,7 @@ import {
   ɵredirectLoopError,
 } from './craft-redirect-limit';
 import { ɵtakeReportedCraftFailure } from './util/craft-error';
+import { ɵfailCraftRender } from './util/craft-render-failure';
 import {
   isCraftLoadingFeature,
   provideCraftLoading,
@@ -1212,6 +1213,11 @@ function provideCraftRouterRuntime(
         // After the hold above, so that the wait never looks over in between.
         leaveAddress();
         let moved = false;
+        // A server has no page to answer with: its render fails too.
+        const fail = (error: unknown) => {
+          ɵfailCraftRender(ssrRuntime, error);
+          errorHandler.handleError(error);
+        };
         const followed = redirection
           .then((redirectUrl) => {
             // Interrupted: neither followed nor the end of the chain.
@@ -1220,7 +1226,7 @@ function provideCraftRouterRuntime(
               redirections = [];
               if (!redirectUrl) return;
               if (isCraftNotSettled(redirectUrl)) {
-                errorHandler.handleError(
+                fail(
                   new Error(
                     `[craft router] redirectTo of "${url}" read "${redirectUrl.source}" before it had a value, and nothing can wait for that read. Make the redirection a generator and wait there: const value = yield* source.settledValue().`,
                   ),
@@ -1230,6 +1236,7 @@ function provideCraftRouterRuntime(
               // No handler answers for a redirection: the exception goes where
               // the one of a guard without handler goes. The page stays.
               ɵinjectCraftGlobalErrorIn(environmentInjector).set(redirectUrl);
+              ɵfailCraftRender(ssrRuntime, redirectUrl);
               return;
             }
             const target = fillRedirectParams(redirectUrl, matched.params);
@@ -1237,15 +1244,13 @@ function provideCraftRouterRuntime(
               // `matched` differs when a `redirectTo` string led to it.
               const through =
                 matched.pathname === from.pathname ? [] : [matched.pathname];
-              errorHandler.handleError(
-                ɵredirectBackError([url, ...through, url]),
-              );
+              fail(ɵredirectBackError([url, ...through, url]));
               redirections = [];
               return;
             }
             redirections.push(url);
             if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-              errorHandler.handleError(ɵredirectLoopError(redirections));
+              fail(ɵredirectLoopError(redirections));
               redirections = [];
               return;
             }
@@ -1255,8 +1260,9 @@ function provideCraftRouterRuntime(
           .catch((error: unknown) => {
             if (signal.aborted) return;
             redirections = [];
+            ɵfailCraftRender(ssrRuntime, error);
             // The source it read may have reported it already.
-            if (!ɵtakeReportedCraftFailure(error)) {
+            if (!ɵtakeReportedCraftFailure(error, errorHandler)) {
               errorHandler.handleError(error);
             }
           })
@@ -1273,6 +1279,16 @@ function provideCraftRouterRuntime(
         ssrRuntime?.track('route redirection', followed);
         hydrationRuntime?.track('route redirection', followed);
         return true;
+      };
+      // No match because `redirectTo` strings loop is no unknown address: a
+      // server says so, and fails.
+      const failOnStringLoop = (address: CraftLocation) => {
+        if (!ssrRuntime) return;
+        ɵmatchCraftRoutes(compiled, address, (chain) => {
+          const loop = ɵredirectLoopError(chain);
+          ɵfailCraftRender(ssrRuntime, loop);
+          errorHandler.handleError(loop);
+        });
       };
       // The address as the match watch itself rewrote it: already matched.
       let rewritten: CraftLocation | undefined;
@@ -1309,7 +1325,10 @@ function provideCraftRouterRuntime(
                 clearChildrenLoadError(environmentInjector);
                 return;
               }
-              if (!resolved) settle.fail();
+              if (!resolved) {
+                settle.fail();
+                failOnStringLoop(nextLocation);
+              }
               commitCraftMatch(
                 match,
                 history,
@@ -1361,7 +1380,10 @@ function provideCraftRouterRuntime(
           return;
         }
         if (redirect(syncMatch, nextLocation, current)) return;
-        if (!syncMatch) settle.fail();
+        if (!syncMatch) {
+          settle.fail();
+          failOnStringLoop(nextLocation);
+        }
         const replaced = commitCraftMatch(
           match,
           history,
