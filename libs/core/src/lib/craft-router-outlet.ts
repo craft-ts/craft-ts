@@ -1039,6 +1039,15 @@ export class CraftRouterOutletController {
     /** Set when `component` is the page of the route, not a pending or error one. */
     page?: CraftPageRender,
   ): void {
+    // A page left shows nothing new: neither the page of a child route whose
+    // guards answer late, nor its pending component.
+    const isTooLate = (): boolean => {
+      if (!(page || target === untracked(this.pendingTarget))) return false;
+      if (!this.isInLeftPage()) return false;
+      this.routeActivationTracker.release(this);
+      return true;
+    };
+    if (isTooLate()) return;
     const activationId = this._navId;
     const displayVersion = ++this._displayVersion;
     const shownIn =
@@ -1055,6 +1064,8 @@ export class CraftRouterOutletController {
       ) {
         return false;
       }
+      // The page may have been left since the swap was asked for.
+      if (isTooLate()) return false;
       // Scheduled first: a page that fails to render throws from here.
       this.releaseLeftScopes();
       // Before rendering: a page may navigate while it is being drawn.
@@ -1091,8 +1102,7 @@ export class CraftRouterOutletController {
     };
 
     if (!this.viewTransitionsEnabled || !this._hasDisplayed) {
-      commit();
-      this.scheduleA11yNavigationFocus();
+      if (commit()) this.scheduleA11yNavigationFocus();
       return;
     }
 

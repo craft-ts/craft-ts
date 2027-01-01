@@ -2,7 +2,9 @@
 import {
   craftException,
   craftExceptionHandler,
+  craftRouteHead,
   craftRoutes,
+  craftRouteTarget,
   craftUntilSettled,
   provideCraftRouter,
   provideCraftViewTransitionsEnabled,
@@ -25,7 +27,7 @@ function gate() {
       })(),
     );
   }
-  return { open: () => open(), wait };
+  return { open: () => open(), wait, promise };
 }
 
 let count = 0;
@@ -289,3 +291,234 @@ describe.each(liveOutcomes)(
     });
   },
 );
+
+const Failed = craftComponent('StaleFailed', () => p('FAILED'));
+const Waiting = craftComponent('StaleWaiting', () => p('WAITING'));
+
+const lateAnswers = ['an acceptance', 'a pending component'] as const;
+
+/** A child entered first, whose answer comes while `/p` is checked. */
+async function answeringWhileLeaving(
+  late: (typeof lateAnswers)[number],
+  next: 'accepted' | 'refused' | 'blocked' | 'cancelled',
+) {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const child = gate();
+  const departure = gate();
+  const route =
+    late === 'a load error'
+      ? {
+          path: 'child',
+          errorComponent: { component: Failed },
+          loadComponent: async () => {
+            await child.promise;
+            throw new Error('chunk missing');
+          },
+        }
+      : {
+          path: 'child',
+          component: Child,
+          head: craftRouteHead(function* () {
+            return { title: 'CHILD TITLE' };
+          }),
+          errorComponent: { component: Failed },
+          ...(late === 'a pending component'
+            ? {
+                pendingComponent: craftRouteTarget(Waiting),
+                stayMs: 0,
+                blankMs: 120,
+                pendingMinMs: 0,
+              }
+            : {}),
+          canActivate: function* () {
+            yield* child.wait();
+            if (late === 'a thrown error') throw new Error('guard boom');
+            return true;
+          },
+        };
+  window.history.replaceState(null, '', '/other');
+  document.title = 'START';
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      provideCraftRouter(
+        compile(
+          { path: 'other', component: Other },
+          { path: 'n', component: Parent, children: compile(route) },
+          {
+            path: 'p',
+            component: Page,
+            canActivate: function* () {
+              yield* departure.wait();
+              return next !== 'refused';
+            },
+          },
+        ) as never,
+      ),
+    ] as never,
+  });
+  destroy = () => rendered.destroy();
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const settle = async () => {
+    for (let turn = 0; turn < 3; turn++) {
+      await sleep();
+      await rendered.flush();
+    }
+  };
+  const screen = () => ({
+    url: router.url,
+    view: rendered.element.textContent,
+    title: document.title,
+  });
+  await settle();
+  void router.navigateByUrl('/n/child');
+  await settle();
+  const before = screen();
+
+  const blocker =
+    next === 'blocked'
+      ? router.block({ when: () => true, beforeUnload: false })
+      : null;
+  let answer: boolean | undefined;
+  void router.navigateByUrl('/p').then((value) => (answer = value));
+  await settle();
+  // A pending component is due while its guard has not answered yet.
+  if (late !== 'a pending component') child.open();
+  else await new Promise((resolve) => setTimeout(resolve, 90));
+  await settle();
+  const during = { ...screen(), answer };
+  child.open();
+  await settle();
+  if (next === 'cancelled') void router.navigateByUrl('/n/child');
+  blocker?.reset();
+  departure.open();
+  await settle();
+  return { before, during, after: { ...screen(), answer } };
+}
+
+describe.each(lateAnswers)(
+  '%s arriving in an outlet whose page is being left',
+  (late) => {
+    const shown = {
+      'an acceptance': 'PARENT CHILD',
+      'a thrown error': 'PARENT FAILED',
+      'a load error': 'PARENT FAILED',
+      'a pending component': 'PARENT CHILD',
+    }[late];
+
+    it.each(['accepted', 'refused', 'cancelled'] as const)(
+      'shows nothing new, the departure %s',
+      async (next) => {
+        const app = await answeringWhileLeaving(late, next);
+
+        expect(app.during).toEqual({
+          url: '/p',
+          view: app.before.view,
+          title: app.before.title,
+          answer: undefined,
+        });
+        if (next === 'accepted') {
+          expect([app.after.url, app.after.view, app.after.answer]).toEqual([
+            '/p',
+            'PAGE',
+            true,
+          ]);
+        } else {
+          // Back on the page left, complete.
+          expect([app.after.url, app.after.view]).toEqual(['/n/child', shown]);
+        }
+      },
+    );
+
+    it('is shown when the departure is blocked', async () => {
+      const app = await answeringWhileLeaving(late, 'blocked');
+
+      expect([app.after.url, app.after.view]).toEqual(['/n/child', shown]);
+    });
+  },
+);
+
+it('drops the swap a View Transition runs after the page is left', async () => {
+  const child = gate();
+  const departure = gate();
+  const swaps: (() => void)[] = [];
+  window.history.replaceState(null, '', '/other');
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      provideCraftRouter(
+        compile(
+          { path: 'other', component: Other },
+          {
+            path: 'n',
+            component: Parent,
+            children: compile({
+              path: 'child',
+              component: Child,
+              pendingComponent: craftRouteTarget(Waiting),
+              stayMs: 0,
+              blankMs: 20,
+              pendingMinMs: 0,
+              canActivate: function* () {
+                yield* child.wait();
+                return true;
+              },
+            }),
+          },
+          {
+            path: 'p',
+            component: Page,
+            canActivate: function* () {
+              yield* departure.wait();
+              return true;
+            },
+          },
+        ) as never,
+      ),
+      provideCraftViewTransitionsEnabled(true),
+    ] as never,
+  });
+  // The swaps are held until the test runs them.
+  Object.assign(document, {
+    startViewTransition: (swap: () => void) => void swaps.push(swap),
+  });
+  destroy = () => {
+    Reflect.deleteProperty(document, 'startViewTransition');
+    rendered.destroy();
+  };
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const settle = async () => {
+    for (let turn = 0; turn < 3; turn++) {
+      await sleep();
+      await rendered.flush();
+    }
+  };
+  const swap = async () => {
+    swaps.splice(0).forEach((run) => run());
+    await settle();
+  };
+  await settle();
+  void router.navigateByUrl('/n/child');
+  await settle();
+  await swap();
+  await swap();
+  expect(rendered.element.textContent).toBe('PARENT WAITING');
+  child.open();
+  await settle();
+  expect(swaps).toHaveLength(1);
+
+  void router.navigateByUrl('/p');
+  await settle();
+  await swap();
+
+  expect(rendered.element.textContent).toBe('PARENT WAITING');
+  departure.open();
+  await settle();
+  await swap();
+  expect(rendered.element.textContent).toBe('PAGE');
+});
