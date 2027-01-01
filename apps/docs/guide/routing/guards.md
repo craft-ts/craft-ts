@@ -298,7 +298,9 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a
   loop between two routes does not freeze the application. The count starts
   again once the router comes to rest, when a page other than those redirected
-  from is shown, or when something else navigates.
+  from is shown, or when something else navigates. Once one address has
+  redirected twice, a page shown on the way, such as a layout, no longer starts
+  it again.
 - A refusal with `false` or `stay()` goes back to a refused address once. If
   that ends in the same refusal again, the outlet goes to the last other page
   admitted, or stays empty when there is none. This holds for refusals that

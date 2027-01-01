@@ -9,7 +9,9 @@
   to each other did the same. While refusals follow one another, an outlet goes
   back to a refused address once, then to the last other page admitted, or stays
   empty; a refusal once the router rests, or after a browser navigation, goes
-  back to the page before. The 20-redirection limit counts across outlets.
+  back to the page before. The 20-redirection limit counts across outlets, and
+  a layout admitted on the way no longer restarts it: three pages of two
+  branches redirecting to one another went round without end.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.

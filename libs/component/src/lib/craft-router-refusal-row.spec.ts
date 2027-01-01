@@ -15,6 +15,8 @@ import { renderCraftComponent } from './testing';
 /**
  * A row of refusals ends once the router rests, or when the browser or the
  * application navigates: a refusal on its own goes back to the page before.
+ * Pages that send to each other never come to rest, whatever the layouts
+ * admitted on the way.
  */
 
 const sleep = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -244,3 +246,41 @@ describe.each(levels)('going back in the history %s', (_, base, layout) => {
     }
   }, 20000);
 });
+
+describe.each([
+  ['', false],
+  [', with view transitions', true],
+] as const)('three pages of two branches sending to each other%s', (_, vt) => {
+  it.each(['/x', '/s/x', '/o/x'])('ends, asked at %s', async (url) => {
+    const app = await mount({ vt });
+    await app.go('/a');
+
+    await app.go(url);
+
+    expect(app.looped()).toBe(false);
+    expect(app.errors).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends when it is the first address loaded', async () => {
+    const app = await mount({ vt, initial: '/x' });
+
+    expect(app.looped()).toBe(false);
+    expect(app.errors).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each([
+  [12, 12],
+  [19, 19],
+] as const)(
+  'follows %i redirections to a layout, then %i under it, each time asked',
+  async (top, child) => {
+    const app = await mount({ chain: { top, child } });
+
+    await app.go('/r0');
+    expect(app.screen()).toEqual(['/s/a', 'S A']);
+    await app.go('/b', '/r0');
+    expect(app.screen()).toEqual(['/s/a', 'S A']);
+    expect(app.errors).not.toHaveBeenCalled();
+  },
+);

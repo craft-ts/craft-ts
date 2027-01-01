@@ -1072,8 +1072,7 @@ export class CraftRouterOutletController {
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
-    const { redirections } = this.settle;
-    redirections.push(refused ?? this.router.url);
+    const redirections = this.settle.redirect(refused ?? this.router.url);
     if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
       ɵhandleCraftError(this.errorHandler, ɵredirectLoopError(redirections));
       redirections.length = 0;

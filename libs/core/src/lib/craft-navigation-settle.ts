@@ -52,9 +52,18 @@ function createCraftNavigationSettle() {
   let admitted: string[] = [];
   const redirections: string[] = [];
   const returns: string[] = [];
-  const newRow = (): void => {
+  // Redirecting twice from one address goes round: from then on a layout
+  // admitted on the way ends nothing.
+  const redirected = new Set<string>();
+  let goesRound = false;
+  const clearRow = (): void => {
     redirections.length = 0;
     returns.length = 0;
+  };
+  const newRow = (): void => {
+    clearRow();
+    redirected.clear();
+    goesRound = false;
   };
 
   const close = (value: boolean) => {
@@ -68,7 +77,7 @@ function createCraftNavigationSettle() {
    * for an instant between two addresses.
    */
   const check = () => {
-    const row = redirections.length + returns.length;
+    const row = redirected.size + redirections.length + returns.length;
     if ((!pending && !inARow && !row) || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
@@ -93,10 +102,18 @@ function createCraftNavigationSettle() {
       );
       // Another page than those of the row ends it.
       if (
+        !goesRound &&
         !redirections.includes(url) &&
         !returns.some((back) => back.endsWith(` ${url}`))
       )
-        newRow();
+        clearRow();
+    },
+    /** Records a redirection from `url`; returns those of the row. */
+    redirect(url: string): string[] {
+      goesRound ||= redirected.has(url);
+      redirected.add(url);
+      redirections.push(url);
+      return redirections;
     },
     refuse(url: string): void {
       admitted = admitted.filter((other) => other !== url);
