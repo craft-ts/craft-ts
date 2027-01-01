@@ -278,7 +278,11 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   back to that page, its nested routes are checked again.
 - A navigation given up for an address that leads nowhere (a `redirectTo` function with no
   destination, a failed `loadChildren` without an error component) leaves the page on screen. That
-  page then shows what its nested outlets answered in the meantime.
+  page then shows what its nested outlets answered in the meantime. If a live guard has taken it
+  off the screen, before or after the navigation was given up, the router goes back to it,
+  replacing the address, as for a refused departure: its guards judge it again and their
+  `handleExceptions` answers. With `false`, `stay()` or an error and no other page to go back to,
+  the outlet stays empty. An error component for the failed load stays, with no return.
 - A page left before it appeared never appears under the next address, also while that address is
   still loading its children (`loadChildren`) or computing its `redirectTo`, or when that loading
   fails. The screen keeps the page it showed; once the pending component or a blank screen has
@@ -307,9 +311,10 @@ the guard re-evaluates synchronously and applies [`handleExceptions`](/guide/con
 never re-runs `holdUntil` (no new pending). Opt out per route with `reactiveGuards: false`.
 
 A page being left stays watched until the next one replaces it. If its guard now refuses, the page is
-taken off the screen at once. `handleExceptions` is not run: nothing redirects, no component is
-rendered, and the navigation going on keeps its address and its wait. A leave where nothing the guard
-reads changes runs no guard again.
+taken off the screen at once. The outlet that is leaving it does not run `handleExceptions`: nothing
+redirects, no component is rendered, and the navigation going on keeps its address and its wait. A
+guard of a nested outlet inside that page does run its handler, and what it answers is dropped. A
+leave where nothing the guard reads changes runs no guard again.
 
 [The same answers](#what-lets-in) let the visitor stay. `false`, the result of `createUrlTree(...)`
 and an error close the page too.

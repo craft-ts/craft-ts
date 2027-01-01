@@ -553,6 +553,19 @@ describe.each(refusals)(
   },
 );
 
+it('runs the handler of a nested outlet in a page left, and drops its answer', async () => {
+  const app = await mount({ nested: true });
+  await app.leave('/held');
+
+  app.allowed.set(false);
+  await app.settle();
+
+  expect([app.screen()[0], app.handled()]).toEqual(['/held', 1]);
+  app.departure.open();
+  await app.settle();
+  expect(app.screen()).toEqual(['/held', 'PAGE']);
+});
+
 describe.each(refusals)(
   'a live refusal (%s) of a layout and its page, left for nothing',
   (refusal) => {

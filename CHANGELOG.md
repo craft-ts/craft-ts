@@ -13,8 +13,11 @@
   replaced.** They were dropped as soon as the next navigation started: a
   session lost while the next page was checked left the protected page on screen
   until the wait replaced it. A refusal now takes the page off the screen,
-  without running `handleExceptions` and without changing the address or the
-  wait. A guard whose dependencies change during a departure is therefore run
+  without changing the address or the wait. The outlet leaving the page does not
+  run `handleExceptions`; a nested outlet inside it runs its own, and the answer
+  is dropped. If the departure then ends nowhere, or already has, the router goes
+  back to that page and its guards and handlers answer, instead of leaving the
+  screen empty. A guard whose dependencies change during a departure is therefore run
   again, with its requests, and what it created is released when the page is
   replaced instead of when the departure starts.
 - **core: a late refusal inside a page being left no longer moves the
