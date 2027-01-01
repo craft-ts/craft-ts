@@ -84,7 +84,6 @@ async function mount(
         }),
   });
   const base = ['', '/s', '/s/s'][depth]!;
-  const pair = target === 'pair' || target === 'pair-top';
   const to =
     target === 'pair'
       ? `${base}/m`
@@ -122,7 +121,7 @@ async function mount(
     mode === 'initial' ? `${base}/n` : '/start',
   );
   if (mode === 'initial') open['n']!.set(false);
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const swaps: (() => void)[] = [];
   if (vt) {
@@ -178,10 +177,6 @@ async function mount(
       () => (answers[index] = `${path}=rejected`),
     );
     await settle();
-  };
-  const shot = (label: string) => {
-    const text = rendered.element.textContent;
-    return `${label}[${router.url} "${text}"]`;
   };
   await settle();
   if (mode === 'live') {
