@@ -247,6 +247,20 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
+/** Fails with `cause` when there is no screen to show it. */
+async function requireScreen(
+  resolving: Promise<unknown>,
+  cause: unknown,
+): Promise<void> {
+  let screen: unknown;
+  try {
+    screen = await resolving;
+  } catch {
+    throw cause;
+  }
+  if (!screen) throw cause;
+}
+
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
  * (history.push); this outlet reads the route's {@link CraftRouteMeta} and
@@ -1089,11 +1103,17 @@ export class CraftRouterOutletController {
     }
     this.ssrRuntime.track(
       'route guard redirection',
-      followed.catch((error: unknown) => {
-        ɵhandleCraftError(this.errorHandler, error);
-        throw error;
-      }),
+      this.reportFailure(followed),
     );
+  }
+
+  private async reportFailure(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      ɵhandleCraftError(this.errorHandler, error);
+      throw error;
+    }
   }
 
   /** Follows the redirection of a refusal; one that leads nowhere else leaves the outlet empty. */
@@ -1408,7 +1428,7 @@ export class CraftRouterOutletController {
     /** The failure was reported when the screen was kept off a page left. */
     reported = false,
     /** Why there is an error to show: a server with no screen fails with it. */
-    failure?: Readonly<{ cause: unknown }>,
+    failure?: { readonly cause: unknown },
   ): Promise<void> {
     // A page left shows no error screen: the failure is only reported.
     const reportedOnly = (): boolean => {
@@ -1434,12 +1454,9 @@ export class CraftRouterOutletController {
     try {
       const resolving = resolveComponentInput(input);
       if (failure) {
-        const fail = () => {
-          throw failure.cause;
-        };
         this.ssrRuntime?.track(
           'route error screen',
-          resolving.then((screen) => (screen ? screen : fail()), fail),
+          requireScreen(resolving, failure.cause),
         );
       }
       resolved = await resolving;

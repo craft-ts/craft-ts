@@ -10,5 +10,5 @@ export function ɵfailCraftRender(
   runtime: CraftSsrRuntime | null,
   error: unknown,
 ): void {
-  runtime?.track('navigation failure', Promise.reject(error));
+  runtime?.track('navigation failure', Promise.reject<unknown>(error));
 }

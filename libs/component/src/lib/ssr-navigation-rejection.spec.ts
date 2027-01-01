@@ -18,7 +18,6 @@ import {
   craftComponent,
   CraftRouterOutlet,
   div,
-  forNode,
   p,
   provideCraftRootComponent,
   renderCraft,
@@ -156,9 +155,9 @@ const REJECTS: [string, () => unknown[], unknown, number][] = [
   [
     'guard that redirects to a failing redirection',
     () => [
-      ...guarded(function* () {
-        const { createUrlTree } = yield* CraftRouter();
-        return createUrlTree({ to: '/other' });
+      ...guarded(() => false, {
+        canActivate: () => denied(),
+        handleExceptions: answers(({ redirectUrl }) => redirectUrl('/other')),
       }),
       { path: 'other', redirectTo: throws },
     ],
@@ -382,9 +381,9 @@ describe('renderCraft resolves what the application handles', () => {
             loading: () => span('waiting'),
           }),
         ),
-        forNode(store.rejectFailed.settledValue, { track: (x) => x }, () =>
-          span('value'),
-        ),
+        span(function* () {
+          return String(yield* store.rejectFailed.settledValue());
+        }),
       ]);
     });
 
