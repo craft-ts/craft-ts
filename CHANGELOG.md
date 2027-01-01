@@ -68,9 +68,10 @@
   was waited for; left while its handler had yet to answer, it could stay under
   the next address, most of all with View Transitions. The outlet is now empty
   until something takes its place. A page its guards allow again before that
-  (the pending component, or the blank screen once `stayMs` is over, counts) is
-  gone back to if a navigation then leads nowhere or the error screen fails to
-  load. A navigation still waiting for a page of a refused layout now answers
+  (the pending component, or the blank screen once `stayMs` is over, counts)
+  comes back once nothing is on the way, whether its refusal answered `false`,
+  `stay()`, a redirection or an error screen; where the visitor is going comes
+  first. A navigation still waiting for a page of a refused layout now answers
   `true`, as for any redirection.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard

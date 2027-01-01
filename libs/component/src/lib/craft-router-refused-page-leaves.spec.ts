@@ -10,7 +10,7 @@ import {
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { craftComponent, CraftRouterOutlet, p } from '../index';
+import { craftComponent, CraftRouterOutlet, div, p } from '../index';
 import { DestroyRef, inject, runInCraftContext, signal } from './host-runtime';
 import { renderCraftComponent } from './testing';
 
@@ -45,21 +45,27 @@ async function mount({
   stays = false,
   closes = false,
   transitions = false,
+  nested = false,
 }: {
   target: '/login' | '/held' | '/nowhere';
   /** The handler renders a screen loaded on demand instead of redirecting. */
-  screen?: 'loads' | 'fails';
+  screen?: 'loads' | 'fails' | 'ready';
   /** The handler answers `stay()`. */
   stays?: boolean;
   /** The guard answers `false`: no handler runs. */
   closes?: boolean;
   transitions?: boolean;
+  /** `/n` is the child `/s/n` of a layout. */
+  nested?: boolean;
 }) {
   const allowed = signal(true);
   /** The runs of the guard of `/n` whose scope has not ended. */
   let live = 0;
   let liveAtHandler: number | undefined;
   const held = gate();
+  // Makes the next activation of `/n` wait before showing its page.
+  const again = gate();
+  let slowAgain = false;
   // The children of `/lazy` load, or fail to, when the test says so.
   let arrive!: () => void;
   let failToArrive!: () => void;
@@ -77,6 +83,43 @@ async function mount({
     craftComponent(`Leaves${text}${count++}`, () => p(text));
   const ErrorScreen = page('ERROR');
   const name = `leaves${count++}`;
+  const secret = {
+    path: 'n',
+    component: page('SECRET'),
+    canActivate: function* () {
+      live++;
+      inject(DestroyRef).onDestroy(() => live--);
+      if (allowed()) {
+        if (slowAgain) yield* again.wait();
+        return true;
+      }
+      return closes ? false : craftException({ _tag: 'Denied' as const });
+    },
+    handleExceptions: {
+      Denied: craftExceptionHandler(function* ({
+        redirectUrl,
+        renderComponent,
+        stay,
+      }) {
+        liveAtHandler = live;
+        if (stays) return stay();
+        if (screen === 'ready') {
+          return renderComponent({ component: ErrorScreen });
+        }
+        if (screen) {
+          return renderComponent({
+            loadComponent: () =>
+              screenAsked.then(() =>
+                screen === 'loads'
+                  ? ErrorScreen
+                  : Promise.reject(new Error('no screen')),
+              ),
+          });
+        }
+        return redirectUrl(target);
+      }),
+    },
+  };
   const routes = craftRoutes(name, [
     { path: 'start', component: page('START') },
     { path: 'login', component: page('LOGIN') },
@@ -111,37 +154,22 @@ async function mount({
         return true;
       },
     },
-    {
-      path: 'n',
-      component: page('SECRET'),
-      canActivate: function* () {
-        live++;
-        inject(DestroyRef).onDestroy(() => live--);
-        if (allowed()) return true;
-        return closes ? false : craftException({ _tag: 'Denied' as const });
-      },
-      handleExceptions: {
-        Denied: craftExceptionHandler(function* ({
-          redirectUrl,
-          renderComponent,
-          stay,
-        }) {
-          liveAtHandler = live;
-          if (stays) return stay();
-          if (screen) {
-            return renderComponent({
-              loadComponent: () =>
-                screenAsked.then(() =>
-                  screen === 'loads'
-                    ? ErrorScreen
-                    : Promise.reject(new Error('no screen')),
-                ),
-            });
-          }
-          return redirectUrl(target);
-        }),
-      },
-    },
+    ...(nested
+      ? [
+          {
+            path: 's',
+            component: craftComponent(`LeavesLayout${count++}`, () =>
+              div([p('A '), CraftRouterOutlet({})]),
+            ),
+            children: (
+              craftRoutes(`${name}layout`, [secret]) as unknown as Record<
+                string,
+                { toRoutes(): never[] }
+              >
+            )[`${name}layoutRoutes`]!.toRoutes(),
+          },
+        ]
+      : [secret]),
   ]);
   const swaps: (() => void)[] = [];
   window.history.replaceState(null, '', '/start');
@@ -177,9 +205,9 @@ async function mount({
     await settle();
   };
   await settle();
-  await go('/n');
+  await go(nested ? '/s/n' : '/n');
   const view = () => rendered.element.textContent ?? '';
-  expect(view()).toBe('SECRET');
+  expect(view()).toBe(nested ? 'A SECRET' : 'SECRET');
   const openScreen = async () => {
     open();
     await settle();
@@ -188,6 +216,8 @@ async function mount({
     allowed,
     held,
     back,
+    again,
+    slowAgain: () => (slowAgain = true),
     arrive: async () => {
       arrive();
       await settle();
@@ -558,6 +588,51 @@ describe('a page refused leaves the screen', () => {
           await app.settle();
 
           expect(app.view()).not.toBe('');
+        },
+      );
+
+      it.each(['false', 'stay()', 'a redirection'] as const)(
+        'comes back after %s when a dead end is asked while its return waits',
+        async (answer) => {
+          const app = await mount({ ...answers[answer], transitions });
+          app.allowed.set(true);
+          await app.go('/back');
+          await app.go('/n');
+
+          app.allowed.set(false);
+          await app.settle();
+          app.allowed.set(true);
+          app.slowAgain();
+          await app.settle();
+          expect(app.view()).toBe('');
+          await app.go('/gone');
+          app.again.open();
+          app.back.open();
+          app.held.open();
+          await app.settle();
+
+          expect(app.view()).toBe('SECRET');
+        },
+      );
+
+      it.runIf(transitions).each([false, true])(
+        'comes back when a dead end is asked while its return awaits a swap (under a layout: %s)',
+        async (nested) => {
+          const app = await mount({
+            target: '/login',
+            screen: 'ready',
+            transitions,
+            nested,
+          });
+
+          app.allowed.set(false);
+          await sleep();
+          app.allowed.set(true);
+          await sleep();
+          void app.router.navigateByUrl('/gone');
+          await app.settle();
+
+          expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
         },
       );
 

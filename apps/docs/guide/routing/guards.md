@@ -328,11 +328,15 @@ A refused page leaves the screen at once: it does not wait for what answers its 
 outlet is empty until the page its redirection leads to, its pending component or the error screen is
 shown.
 
-Until something is shown in its place, the guards may allow the page again. The router then goes back
-to it if a navigation leads nowhere, or if the error screen, loaded on demand, fails to load (at once
-when it has already failed). This ends with the first thing shown in its place, including the blank
-screen once `stayMs` is over. A page allowed again and then refused once more is treated as a page
-left: a navigation that leads nowhere goes to the previous page.
+Until something is shown in its place, the guards may allow the page again, whatever answered the
+refusal: `false`, `stay()`, a redirection or an error screen. The router then goes back to it once
+nothing is on the way, neither a navigation nor the error screen loaded on demand. Where the visitor
+is going comes first: after a navigation of theirs, the page comes back only if it leads nowhere, and
+what the refusal asked for before it no longer counts. One exception: a redirection that reaches no
+address while the page is still refused is its last answer. This ends with the first thing shown in
+its place, including the pending component or the blank screen once `stayMs` is over. A page allowed
+again and then refused once more is treated as a page left: a navigation that leads nowhere goes to
+the previous page.
 
 A page being left stays watched until the next one replaces it. If its guard now refuses, the page is
 taken off the screen at once. The outlet that is leaving it does not run `handleExceptions`: nothing
