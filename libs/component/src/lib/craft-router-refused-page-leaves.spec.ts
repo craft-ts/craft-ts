@@ -41,15 +41,21 @@ let count = 0;
 
 async function mount({
   target,
+  screen,
   transitions = false,
 }: {
   target: '/login' | '/held';
+  /** The handler renders a screen loaded on demand instead of redirecting. */
+  screen?: 'loads' | 'fails';
   transitions?: boolean;
 }) {
   const allowed = signal(true);
   const held = gate();
+  let open!: () => void;
+  const screenAsked = new Promise<void>((resolve) => (open = resolve));
   const page = (text: string) =>
     craftComponent(`Leaves${text}${count++}`, () => p(text));
+  const ErrorScreen = page('ERROR');
   const name = `leaves${count++}`;
   const routes = craftRoutes(name, [
     { path: 'start', component: page('START') },
@@ -72,7 +78,20 @@ async function mount({
         return allowed() ? true : craftException({ _tag: 'Denied' as const });
       },
       handleExceptions: {
-        Denied: craftExceptionHandler(function* ({ redirectUrl }) {
+        Denied: craftExceptionHandler(function* ({
+          redirectUrl,
+          renderComponent,
+        }) {
+          if (screen) {
+            return renderComponent({
+              loadComponent: () =>
+                screenAsked.then(() =>
+                  screen === 'loads'
+                    ? ErrorScreen
+                    : Promise.reject(new Error('no screen')),
+                ),
+            });
+          }
           return redirectUrl(target);
         }),
       },
@@ -115,7 +134,11 @@ async function mount({
   await go('/n');
   const view = () => rendered.element.textContent ?? '';
   expect(view()).toBe('SECRET');
-  return { allowed, held, router, settle, go, view };
+  const openScreen = async () => {
+    open();
+    await settle();
+  };
+  return { allowed, held, openScreen, router, settle, go, view };
 }
 
 describe('a page refused leaves the screen', () => {
@@ -169,6 +192,95 @@ describe('a page refused leaves the screen', () => {
       await app.go('/gone');
 
       expect(app.view()).toBe('SECRET');
+    },
+  );
+
+  it.each([false, true])(
+    'and goes back to the previous page when refused again once allowed, then led nowhere (view transitions: %s)',
+    async (transitions) => {
+      const app = await mount({ target: '/held', transitions });
+
+      app.allowed.set(false);
+      await app.settle();
+      app.allowed.set(true);
+      await app.settle();
+      app.allowed.set(false);
+      await app.settle();
+      await app.go('/gone');
+
+      expect(app.router.url).toBe('/start');
+      expect(app.view()).toBe('START');
+    },
+  );
+
+  it('comes back once allowed again, even after being refused twice', async () => {
+    const app = await mount({ target: '/held' });
+
+    for (const allowed of [false, true, false, true]) {
+      app.allowed.set(allowed);
+      await app.settle();
+    }
+    await app.go('/gone');
+
+    expect(app.view()).toBe('SECRET');
+  });
+
+  describe.each([false, true])(
+    'for an error screen loaded on demand (view transitions: %s)',
+    (transitions) => {
+      const refused = async (screen: 'loads' | 'fails') => {
+        const app = await mount({ target: '/login', screen, transitions });
+        // Refused, the screen not there yet.
+        app.allowed.set(false);
+        await app.settle();
+        expect(app.view()).not.toContain('SECRET');
+        return app;
+      };
+
+      it('comes back when allowed before the screen fails to load', async () => {
+        const app = await refused('fails');
+
+        app.allowed.set(true);
+        await app.settle();
+        await app.openScreen();
+
+        expect(app.view()).toBe('SECRET');
+      });
+
+      it('comes back when allowed after the screen failed to load', async () => {
+        const app = await refused('fails');
+        await app.openScreen();
+        expect(app.view()).not.toContain('SECRET');
+
+        app.allowed.set(true);
+        await app.settle();
+
+        expect(app.view()).toBe('SECRET');
+      });
+
+      it('comes back when allowed, then led nowhere before the screen', async () => {
+        const app = await refused('loads');
+
+        app.allowed.set(true);
+        await app.settle();
+        await app.go('/gone');
+        await app.openScreen();
+
+        expect(app.view()).toBe('SECRET');
+      });
+
+      it.each(['loads', 'fails'] as const)(
+        'stays off when still refused, led nowhere (screen %s)',
+        async (screen) => {
+          const app = await refused(screen);
+
+          await app.go('/gone');
+          await app.openScreen();
+
+          expect(app.view()).not.toContain('SECRET');
+          if (screen === 'loads') expect(app.view()).toBe('ERROR');
+        },
+      );
     },
   );
 });
