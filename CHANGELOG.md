@@ -60,6 +60,11 @@
   error appeared nowhere. `CraftErrorHandler` now receives it, once, in the
   browser and in a server render. The render still rejects with the failure the
   screen was to show.
+- **core: a server render rejects a guard that redirects to another host.** It
+  resolved with an empty page and reported nothing. The error names the refused
+  address and the target, and goes to `CraftErrorHandler` once. An absolute
+  address of the host declared with `provideCraftPublicOrigin()` is not
+  rejected; without that declaration, every absolute address is.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.

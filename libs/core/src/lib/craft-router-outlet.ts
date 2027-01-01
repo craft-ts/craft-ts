@@ -52,6 +52,7 @@ import {
   ɵretryNavigateWhen,
 } from './craft-navigate-when';
 import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
+import { ɵinjectCraftPublicOrigin } from './craft-route-head';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
   canReuseScope,
@@ -247,6 +248,12 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
+/** Whether `target` is an absolute address outside `origin`, unknown included. */
+function leavesHost(target: string, origin: string | null): boolean {
+  if (!/^\s*([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(target)) return false;
+  return !origin || new URL(target, origin).origin !== origin;
+}
+
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
 async function requireScreen(
   resolving: Promise<unknown>,
@@ -290,6 +297,7 @@ export class CraftRouterOutletController {
   private readonly viewTransitionSkipBlank =
     ɵinjectCraftViewTransitionSkipBlank();
   private readonly startViewTransition = ɵinjectCraftStartViewTransition();
+  private readonly publicOrigin = ɵinjectCraftPublicOrigin();
   private readonly syncTemplateFlush = ɵinjectCraftSyncTemplateFlush();
   private readonly viewTransitionSink =
     ɵinjectCraftViewTransition() as unknown as {
@@ -1124,10 +1132,17 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
-    if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      const loop = ɵredirectLoopError(redirections);
-      ɵfailCraftRender(this.ssrRuntime, loop);
-      ɵhandleCraftError(this.errorHandler, loop);
+    const broken =
+      redirections.length > ɵCRAFT_MAX_REDIRECTS
+        ? ɵredirectLoopError(redirections)
+        : this.ssrRuntime && leavesHost(target, this.publicOrigin)
+          ? new Error(
+              `[craft router] The redirection of "${refused}" to "${target}" goes to another host, and the router does not leave the application. Redirect to a path of the application, or declare the address the application is served from with provideCraftPublicOrigin().`,
+            )
+          : null;
+    if (broken) {
+      ɵfailCraftRender(this.ssrRuntime, broken);
+      ɵhandleCraftError(this.errorHandler, broken);
       redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();

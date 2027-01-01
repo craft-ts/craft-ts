@@ -6,6 +6,7 @@ import {
   craftService,
   craftUntilSettled,
   CraftRouter,
+  provideCraftPublicOrigin,
   provideCraftRouter,
   provideCraftSsrPolicy,
   query,
@@ -95,10 +96,16 @@ function render(
   {
     root = App,
     handlerThrows = false,
-  }: { root?: typeof App | typeof Leaving; handlerThrows?: boolean } = {},
+    providers = [],
+  }: {
+    root?: typeof App | typeof Leaving;
+    handlerThrows?: boolean;
+    providers?: unknown[];
+  } = {},
 ) {
   const config = uncheckedAppConfig({
     providers: [
+      ...(providers as never[]),
       provideCraftRootComponent(root),
       provideCraftSsrPolicy({ mode: 'block' }),
       provideCraftRouter(
@@ -677,5 +684,48 @@ describe('renderCraft and a lazy error component that fails to load', () => {
     await wait(30);
     expect(chunkReports()).toHaveLength(1);
     written.mockRestore();
+  });
+});
+
+describe('renderCraft and a guard that redirects to another host', () => {
+  const away = (target: string) =>
+    guarded(denied, {
+      handleExceptions: answers(({ redirectUrl }) => redirectUrl(target)),
+    });
+  const declared = [provideCraftPublicOrigin('https://app.example')];
+
+  it.each<[string, string, unknown[]?]>([
+    ['another host', 'https://other.example/x'],
+    ['another host, without its scheme', '//other.example/x'],
+    [
+      'another host, the public one declared',
+      'https://other.example/x',
+      declared,
+    ],
+    ['another scheme of the public host', 'http://app.example/x', declared],
+  ])('rejects and reports once: %s', async (_, target, providers = []) => {
+    const result = await outcome(
+      render(away(target), [], '/go', { providers }),
+    );
+
+    expect(result).toEqual({
+      rejected: expect.objectContaining({
+        message: expect.stringMatching(
+          /"\/go".*".*\.example\/x".*does not leave the application/,
+        ),
+      }),
+    });
+    expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+  });
+
+  it('changes nothing for an absolute address of the public host', async () => {
+    const result = await outcome(
+      render(away('https://app.example/target'), [], '/go', {
+        providers: declared,
+      }),
+    );
+
+    expect(result).toHaveProperty('resolved');
+    expect(reports).toEqual([]);
   });
 });

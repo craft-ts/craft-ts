@@ -75,7 +75,8 @@ It rejects when:
 - a `redirectTo` throws, raises a craft exception, loops, returns to its own
   address or reads a failed source;
 - a `canMatch`, `canActivate` or `holdUntil` throws or reads a failed source, or
-  the redirection it asks for fails, loops or stays on the refused address;
+  the redirection it asks for fails, loops, stays on the refused address or
+  goes to another host;
 - a craft exception reaches no handler, or its handler throws;
 - `loadComponent`, `loadChildren` or the page throws, with no error component
   to show;
@@ -87,6 +88,13 @@ route's `errorComponent`, the one given to `withErrorComponent()`, or the one a
 handler renders), a guard answers `false`, a handler answers `stay()` or
 redirects to a page, no route matches the address, a navigation is replaced by
 another one that succeeds, or a query the page displays fails on its own.
+
+A guard cannot send the visitor to another host: the router does not leave the
+application, in the browser either, and the server answers no `302`. The error
+names the refused address and the target. An absolute address of the host
+declared with [`provideCraftPublicOrigin`](/guide/routing/head) is not
+rejected; without that declaration, the server does not know its host and
+rejects every absolute address.
 
 The error screen must be an error component. A handler that answers
 `globalError()` without one, or a root component that only reads
