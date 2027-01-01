@@ -797,6 +797,25 @@ describe('renderCraft and a guard that redirects to another host', () => {
     },
   );
 
+  it.each(['https://app.example/echo?a=1#b', '//app.example/echo?a=1#b'])(
+    'renders the page a `redirectTo` string of the public host names: %s',
+    async (target) => {
+      const result = await outcome(
+        render(
+          [...go({ redirectTo: target }), { path: 'echo', component: Echo }],
+          [],
+          '/go',
+          { providers: declared },
+        ),
+      );
+
+      expect(result).toEqual({
+        resolved: expect.stringContaining('at /echo?a=1#b'),
+      });
+      expect(reports).toEqual([]);
+    },
+  );
+
   it.each([
     'https://app.example/echo?a=1#b',
     '//app.example/echo?a=1#b',

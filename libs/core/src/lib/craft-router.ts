@@ -81,12 +81,7 @@ import {
 } from './craft-route-head-host';
 import { ɵhandleCraftError } from './craft-report-error';
 import { ɵinjectCraftPublicOrigin } from './craft-route-head';
-import {
-  historyRefusalError,
-  isHistoryRefusal,
-  namesAnAddress,
-  readAbsoluteTarget,
-} from './craft-router-address';
+import { namesAnAddress, readAbsoluteTarget } from './craft-router-address';
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -1293,34 +1288,20 @@ function provideCraftRouterRuntime(
         hydrationRuntime?.track('route redirection', followed);
         return true;
       };
-      // Behind a hash, the history writes any address: none is refused there.
-      const leaves =
-        useHashLocation && !ssrRuntime
-          ? undefined
-          : (target: string, from: string): boolean =>
-              namesAnAddress(target) &&
-              readAbsoluteTarget(
-                target,
-                from,
-                ssrRuntime ? publicOrigin : window.location.origin,
-              ) instanceof Error;
-      // The browser's history is what refuses, as for the redirection of a guard.
-      const reportLeft = (target: string, from: string) => {
-        if (ssrRuntime) {
-          const refused = readAbsoluteTarget(target, from, publicOrigin);
-          ɵfailCraftRender(ssrRuntime, refused);
-          ɵhandleCraftError(errorHandler, refused);
-          return;
-        }
-        try {
-          history.replace(target, history.getState());
-        } catch (error) {
-          if (!isHistoryRefusal(error)) throw error;
-          ɵhandleCraftError(
-            errorHandler,
-            historyRefusalError(from, target, error),
-          );
-        }
+      // A `redirectTo` string is matched, never written: the router reads it.
+      const readRedirect = (target: string, from: string) =>
+        namesAnAddress(target)
+          ? readAbsoluteTarget(
+              target,
+              from,
+              // The address, not its origin: a file or a sandbox has none.
+              ssrRuntime ? publicOrigin : window.location.href,
+            )
+          : null;
+      const followRedirect = (target: string, from: string): string | null => {
+        const read = readRedirect(target, from);
+        if (read instanceof Error) return null;
+        return read ? `${read.pathname}${read.search}${read.hash}` : target;
       };
       // No match because `redirectTo` strings loop, or lead out of the
       // application, is no unknown address.
@@ -1335,12 +1316,14 @@ function provideCraftRouterRuntime(
             ɵfailCraftRender(ssrRuntime, loop);
             errorHandler.handleError(loop);
           },
-          leaves &&
-            ((target, from) => {
-              if (!leaves(target, from)) return false;
-              reportLeft(target, from);
-              return true;
-            }),
+          (target, from) => {
+            const refused = readRedirect(target, from);
+            if (refused instanceof Error) {
+              ɵfailCraftRender(ssrRuntime, refused);
+              ɵhandleCraftError(errorHandler, refused);
+            }
+            return followRedirect(target, from);
+          },
         );
       };
       // The address as the match watch itself rewrote it: already matched.
@@ -1362,7 +1345,7 @@ function provideCraftRouterRuntime(
           compiled,
           nextLocation,
           undefined,
-          leaves,
+          followRedirect,
         );
         const pending = findUnresolvedLoadChildrenRoute(
           compiled,
@@ -1375,7 +1358,7 @@ function provideCraftRouterRuntime(
               compiled,
               { ...nextLocation, pathname: nextLocation.pathname || '/' },
               (load) => runInCraftContext(environmentInjector, load),
-              leaves,
+              followRedirect,
             ),
           ).then(
             (resolved) => {

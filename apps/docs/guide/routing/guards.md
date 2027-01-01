@@ -300,11 +300,13 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   neither the screen nor the address. The error still goes to
   `CraftErrorHandler`. A `craftException` and a cancelled wait are not reported
   this way.
+- A `redirectTo` string may be an absolute address of the application: its path,
+  query and fragment are followed. A server needs
+  `provideCraftPublicOrigin()` to tell it is one.
 - A `redirectTo` string that names another host, or any address the application
   is not served from (`mailto:`, `https://…`, `//…`), is never followed: the
-  outlet stays empty and the error goes to `CraftErrorHandler`, as for a guard
-  that redirects there. A server render rejects. With `withHashLocation()` a
-  browser writes any address behind the hash, and reports nothing.
+  outlet stays empty and `CraftErrorHandler` gets an error that names both
+  addresses. A server render rejects.
 - Redirections that lead to one another, through guards or through a `redirectTo`
   function, stop after 20 in a row without reaching a page, whichever outlets
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a

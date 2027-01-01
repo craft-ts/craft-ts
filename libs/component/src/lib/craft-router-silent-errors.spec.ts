@@ -2,8 +2,12 @@
 // An error nobody saw: thrown by a guard whose navigation has been replaced, or
 // by a `redirectTo` string that leaves the application.
 import {
+  createMemoryHistory,
   craftRoutes,
   craftUntilSettled,
+  createBrowserPlatform,
+  provideCraftPlatform,
+  provideCraftHistory,
   provideCraftRouter,
   TemporalCancelledError,
   withHashLocation,
@@ -18,6 +22,9 @@ import { CraftRouterOutlet } from './craft-router-outlet';
 import { runInCraftContext } from './host-runtime';
 import { div, p } from './hyperscript';
 import { renderCraftComponent } from './testing';
+
+/** The page jsdom runs these specs in. */
+declare const jsdom: { reconfigure(options: { url: string }): void };
 
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -64,14 +71,22 @@ afterEach(() => {
   destroy = undefined;
 });
 
-async function open(routes: object[], url: string, features: unknown[] = []) {
+async function open(
+  routes: object[],
+  url: string,
+  features: unknown[] = [],
+  providers: unknown[] = [],
+) {
   window.history.replaceState(null, '', url);
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
+      // A platform is read by the router: it comes first.
+      ...(features.length ? browser() : []),
       ...(provideCraftRouter(
         compile(...base(), ...routes) as never,
         ...(features as never[]),
       ) as never as unknown[]),
+      ...providers,
       {
         provide: ɵCraftErrorHandler,
         useValue: { handleError: (error: unknown) => reports.push(error) },
@@ -200,10 +215,15 @@ describe('a guard that throws once its activation is outdated', () => {
 });
 
 const { host } = window.location;
-const refusedByHistory = (target: string) =>
+// The history is behind a hash only on a browser platform.
+const browser = () => [provideCraftPlatform(createBrowserPlatform(window))];
+const leftBy = (target: string) =>
   expect.objectContaining({
-    message: `[craft router] The redirection of "/go" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
-    cause: expect.objectContaining({ name: 'SecurityError' }),
+    message: expect.stringMatching(
+      new RegExp(
+        `"/go" to "${target.replace(/[.*+?/]/g, '\\$&')}" (goes to another host|is not an address of the application): redirect to a path`,
+      ),
+    ),
   });
 
 describe('a `redirectTo` string that leaves the application', () => {
@@ -219,29 +239,26 @@ describe('a `redirectTo` string that leaves the application', () => {
       [target, false] as const,
       [target, true] as const,
     ]),
-  )(
-    'is reported once, as by a guard: %s, catch-all %s',
-    async (target, any) => {
-      const app = await open(
-        [
-          { path: 'go', redirectTo: target },
-          ...(any ? [{ path: '**', component: page('ANY') }] : []),
-        ],
-        '/go',
-      );
+  )('is reported once: %s, catch-all %s', async (target, any) => {
+    const app = await open(
+      [
+        { path: 'go', redirectTo: target },
+        ...(any ? [{ path: '**', component: page('ANY') }] : []),
+      ],
+      '/go',
+    );
 
-      expect(reports).toEqual([refusedByHistory(target)]);
-      expect(window.location.pathname).toBe('/go');
-      expect(app.text()).toBe('');
+    expect(reports).toEqual([leftBy(target)]);
+    expect(window.location.pathname).toBe('/go');
+    expect(app.text()).toBe('');
 
-      await app.go('/other');
-      expect(app.text()).toBe('OTHER');
-      reports = [];
-      await app.go('/go');
-      expect(reports).toEqual([refusedByHistory(target)]);
-      expect(app.text()).toBe('');
-    },
-  );
+    await app.go('/other');
+    expect(app.text()).toBe('OTHER');
+    reports = [];
+    await app.go('/go');
+    expect(reports).toEqual([leftBy(target)]);
+    expect(app.text()).toBe('');
+  });
 
   it('is reported through another `redirectTo` string', async () => {
     await open(
@@ -275,13 +292,112 @@ describe('a `redirectTo` string that leaves the application', () => {
     },
   );
 
-  it('says nothing behind a hash, as a guard does', async () => {
+  it('is reported without asking a history that writes anything', async () => {
+    const history = createMemoryHistory('/go');
+    const target = 'https://other.example/x';
     await open(
-      [{ path: 'go', redirectTo: 'https://other.example/x' }],
+      [{ path: 'go', redirectTo: target }],
+      '/go',
+      [],
+      [provideCraftHistory(() => history)],
+    );
+
+    expect(reports).toEqual([leftBy(target)]);
+    expect(history.get().pathname).toBe('/go');
+  });
+
+  // A page opened from a file, as a sandboxed frame, has no origin to read.
+  it('is reported from an opaque origin, without throwing', async () => {
+    const served = window.location.href;
+    const file = 'file:///app/index.html';
+    const target = 'https://other.example/x';
+    jsdom.reconfigure({ url: file });
+    try {
+      expect(window.location.origin).toBe('null');
+      // Not `open`: jsdom does not write the history of a file.
+      const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+        providers: [
+          ...(provideCraftRouter(
+            compile({
+              path: 'app/index.html',
+              redirectTo: target,
+            }) as never,
+          ) as never as unknown[]),
+          {
+            provide: ɵCraftErrorHandler,
+            useValue: {
+              handleError: (error: unknown) => reports.push(error),
+            },
+          },
+        ] as never,
+      });
+      destroy = () => rendered.destroy();
+      await rendered.flush();
+
+      expect(reports).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining(`"/app/index.html" to "${target}"`),
+        }),
+      ]);
+    } finally {
+      destroy?.();
+      destroy = undefined;
+      jsdom.reconfigure({ url: served });
+    }
+  });
+
+  it('is reported behind a hash too', async () => {
+    const target = 'https://other.example/x';
+    const app = await open([{ path: 'go', redirectTo: target }], '/#/go', [
+      withHashLocation(),
+    ]);
+
+    expect(reports).toEqual([leftBy(target)]);
+    // The hash is what was read.
+    await app.go('/other');
+    expect(window.location.hash).toBe('#/other');
+  });
+});
+
+describe('an absolute `redirectTo` string of the application', () => {
+  const targets = [
+    `http://${host}/echo?a=1#b`,
+    `//${host}/echo?a=1#b`,
+    `HTTP://${host}/echo?a=1#b`,
+  ];
+
+  it.each(
+    targets.flatMap((target) => [
+      [target, false] as const,
+      [target, true] as const,
+    ]),
+  )('is followed as its path: %s, catch-all %s', async (target, any) => {
+    const app = await open(
+      [
+        { path: 'go', redirectTo: target },
+        { path: 'echo', component: page('ECHO') },
+        ...(any ? [{ path: '**', component: page('ANY') }] : []),
+      ],
+      '/go',
+    );
+
+    const { pathname, search, hash } = window.location;
+    expect(app.text()).toBe('ECHO');
+    expect(`${pathname}${search}${hash}`).toBe('/echo?a=1#b');
+    expect(reports).toEqual([]);
+  });
+
+  it('is followed behind a hash', async () => {
+    const app = await open(
+      [
+        { path: 'go', redirectTo: `http://${host}/echo` },
+        { path: 'echo', component: page('ECHO') },
+      ],
       '/#/go',
       [withHashLocation()],
     );
 
+    expect(app.text()).toBe('ECHO');
     expect(reports).toEqual([]);
   });
 });

@@ -64,10 +64,14 @@
   Its error now reaches `CraftErrorHandler`, once. A cancelled wait, and what
   ends after the application is destroyed, report nothing.
 - **core: a `redirectTo` string that leaves the application is reported.** The
-  outlet stayed empty without a word. The error now reaches `CraftErrorHandler`
-  as for a guard that redirects there, and a server render rejects. Such a string
+  outlet stayed empty without a word. The router now reads the address itself,
+  behind a hash too: `CraftErrorHandler` gets an error naming the address left,
+  the target, and asking for a path, and a server render rejects. Such a string
   no longer matches another route, a catch-all included, nor the path after
   `//host`.
+- **core: an absolute `redirectTo` string of the application is followed.** It
+  showed nothing. Its path, query and fragment are now followed, as for a guard
+  that redirects there. A server needs `provideCraftPublicOrigin()` for it.
 
 - **core: one Back at a time.** Two `back()` calls before the browser had moved
   went back two pages. A `historyBack` link now also ignores every later click of

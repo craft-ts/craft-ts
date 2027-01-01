@@ -15,7 +15,7 @@ export const asAddress = (target: string): string =>
   target.replace(/^[^!-\uffff]+|[^!-\uffff]+$/g, '').replace(/[\t\n\r]/g, '');
 
 /**
- * For a server: an absolute `target` read against the address the application is
+ * An absolute `target` read against the address the application is
  * served from, `null` for one relative to it, or why the router cannot go there.
  */
 export function readAbsoluteTarget(
