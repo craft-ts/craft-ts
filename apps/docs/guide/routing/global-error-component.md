@@ -108,13 +108,11 @@ leaves the host as it found it.
 
 The outlet stays empty, whether the screen is a route's `errorComponent`, the one given to
 `withErrorComponent()` (also when a handler answers `globalError()`) or the one a handler renders
-with `renderComponent()`. Who receives what the screen threw depends on where it was drawn:
+with `renderComponent()`. `CraftErrorHandler` receives what the screen threw, once:
 
-- in a server render, `CraftErrorHandler` does, and `renderCraft` rejects with the failure the
-  screen was to show;
-- in the browser, nothing catches it: it is an unhandled promise rejection, and `CraftErrorHandler`
-  does not receive it. The screen of a [page that fails to render](#a-page-that-fails-to-render) is
-  the exception: there, `CraftErrorHandler` does.
+- in a server render, `renderCraft` also rejects with the failure the screen was to show;
+- in the browser, navigating goes on as usual, and what a handler throws is reported with
+  [`reportError`](https://developer.mozilla.org/docs/Web/API/Window/reportError).
 
 ## Default behaviour
 

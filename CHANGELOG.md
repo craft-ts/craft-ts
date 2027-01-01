@@ -52,6 +52,10 @@
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
+- **core: an error component that throws is heard in the browser.** What an
+  error screen threw while drawing was an unhandled promise rejection, or went
+  to `reportError` under a view transition. `CraftErrorHandler` now receives it,
+  once, and the outlet stays empty as before.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.

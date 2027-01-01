@@ -1198,6 +1198,8 @@ export class CraftRouterOutletController {
     onCommit?: () => void,
     /** Set when `component` is the page of the route, not a pending or error one. */
     page?: CraftPageRender,
+    /** Takes what drawing throws, which otherwise goes to the caller. */
+    drawFailed?: (error: unknown) => void,
   ): void {
     // A page left shows nothing new: neither the page of a child route whose
     // guards answer late, nor its pending or error component.
@@ -1206,7 +1208,14 @@ export class CraftRouterOutletController {
       // A page or an error screen, not a pending component: it has answered.
       if (onCommit) {
         this._keptOff = () =>
-          this.showComponent(component, injector, target, onCommit, page);
+          this.showComponent(
+            component,
+            injector,
+            target,
+            onCommit,
+            page,
+            drawFailed,
+          );
       }
       this.routeActivationTracker.release(this);
       return true;
@@ -1261,7 +1270,9 @@ export class CraftRouterOutletController {
       } catch (error) {
         this.settle.fail(this._wait);
         this.routeActivationTracker.release(this);
-        throw error;
+        if (!drawFailed) throw error;
+        drawFailed(error);
+        return false;
       } finally {
         if (page) page.state = 'rendered';
       }
@@ -1507,14 +1518,20 @@ export class CraftRouterOutletController {
         component ? renderedException : undefined,
       );
     };
-    try {
-      this.showComponent(component, injector, target, shown);
-    } catch (thrown) {
-      if (!this.ssrRuntime) throw thrown;
-      // An error screen that throws while drawing leaves the server nothing.
-      ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? thrown);
-      ɵhandleCraftError(this.errorHandler, thrown);
-    }
+    // No caller is left to take what the screen throws, and a view transition
+    // draws it later: the application has it from here.
+    this.showComponent(
+      component,
+      injector,
+      target,
+      shown,
+      undefined,
+      (error) => {
+        // An error screen that throws while drawing leaves the server nothing.
+        ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? error);
+        ɵhandleCraftError(this.errorHandler, error);
+      },
+    );
   }
 
   /** The page of this outlet is on screen: what the head may say of it. */
