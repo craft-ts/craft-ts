@@ -6,9 +6,10 @@
   page that refused with `false` or `stay()` was gone back to, refused and
   redirected again, without end, from a nested outlet or when the first address
   loaded was the refused one. Two guarded pages of different outlets redirecting
-  to each other did the same. An outlet now goes back to a refused address once,
-  then to the last other page admitted, or stays empty. The 20-redirection limit
-  counts across outlets.
+  to each other did the same. While refusals follow one another, an outlet goes
+  back to a refused address once, then to the last other page admitted, or stays
+  empty; a refusal once the router rests, or after a browser navigation, goes
+  back to the page before. The 20-redirection limit counts across outlets.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.

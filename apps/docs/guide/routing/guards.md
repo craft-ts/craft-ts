@@ -297,11 +297,13 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   function, stop after 20 in a row without reaching a page, whichever outlets
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a
   loop between two routes does not freeze the application. The count starts
-  again when a page other than those redirected from is shown or when something
-  else navigates.
+  again once the router comes to rest, when a page other than those redirected
+  from is shown, or when something else navigates.
 - A refusal with `false` or `stay()` goes back to a refused address once. If
   that ends in the same refusal again, the outlet goes to the last other page
-  admitted, or stays empty when there is none.
+  admitted, or stays empty when there is none. This holds for refusals that
+  follow one another: once the router comes to rest, or the browser navigates, a
+  refusal goes back to the page before again.
 
 ::: warning Read the query params from the arguments of the guard
 Craft follows what a step reads from `route` and `state`. It does not follow a query param read

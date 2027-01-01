@@ -46,8 +46,9 @@ function createCraftNavigationSettle() {
   /** The navigations route steps have called without the router resting. */
   let inARow = 0;
   // What the outlets share, so that refusals that send from one to another end:
-  // the addresses admitted and not refused since, then, for the refusals that
-  // follow one another, the addresses redirected from and gone back to.
+  // the addresses admitted and not refused since, then the addresses redirected
+  // from and gone back to: a row of refusals, until the router rests or the
+  // browser or the application navigates.
   let admitted: string[] = [];
   const redirections: string[] = [];
   const returns: string[] = [];
@@ -67,12 +68,14 @@ function createCraftNavigationSettle() {
    * for an instant between two addresses.
    */
   const check = () => {
-    if ((!pending && !inARow) || scheduled) return;
+    const row = redirections.length + returns.length;
+    if ((!pending && !inARow && !row) || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
       if (!idle()) return;
       inARow = 0;
+      newRow();
       if (pending) close(pending.value && !pending.abandoned);
     });
   };
@@ -82,6 +85,8 @@ function createCraftNavigationSettle() {
       return pending;
     },
     redirections,
+    returns: returns as readonly string[],
+    newRow,
     admit(url: string): void {
       admitted = [...admitted.filter((other) => other !== url), url].slice(
         -ɵCRAFT_MAX_REDIRECTS,
