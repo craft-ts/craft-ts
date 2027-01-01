@@ -701,16 +701,41 @@ describe('renderCraft and a guard that redirects to another host', () => {
 
   const OTHER = /"\/go".*".*\.example\/x" goes to another host.*does not leave/;
   const UNKNOWN =
-    /"\/go".*".*\.example\/x" names a host, and the server does not know its own.*provideCraftPublicOrigin.*does not leave/;
+    /"\/go".*".*\.example\/x" is an absolute address, and the server does not know the one it is served from.*provideCraftPublicOrigin.*does not leave/;
+  const NOT_OURS =
+    /"\/go".*is not an address of the application.*does not leave/;
 
   it.each<[string, string, RegExp, unknown[]?]>([
     ['the public origin not declared', 'https://other.example/x', UNKNOWN],
     ['not declared, without its scheme', '//other.example/x', UNKNOWN],
     ['another host', 'https://other.example/x', OTHER, declared],
+    ['a tab in the slashes', '/\t/other.example/x', OTHER, declared],
+    ['a line break in the scheme', 'ht\ntp://other.example/x', OTHER, declared],
+    ['a leading control', '\u0001https://other.example/x', OTHER, declared],
+    [
+      'a leading control, not declared',
+      '\u0001https://other.example/x',
+      UNKNOWN,
+    ],
     [
       'another scheme of the public host',
       'http://app.example/x',
-      OTHER,
+      NOT_OURS,
+      declared,
+    ],
+    [
+      'a user and a password',
+      'https://user:pw@app.example/echo',
+      NOT_OURS,
+      declared,
+    ],
+    ['a user', 'https://user@app.example/echo', NOT_OURS, declared],
+    ['a mail address', 'mailto:a@b.c', NOT_OURS, declared],
+    ['a script', 'javascript:alert(1)', NOT_OURS, declared],
+    [
+      'a blob of the public host',
+      'blob:https://app.example/x',
+      NOT_OURS,
       declared,
     ],
   ])(
@@ -757,6 +782,8 @@ describe('renderCraft and a guard that redirects to another host', () => {
     '//app.example/echo?a=1#b',
     'HTTPS://APP.example:443/echo?a=1#b',
     '/echo?a=1#b',
+    '\u0001https://app.example/echo?a=1#b',
+    '/ec\tho?a=1#b',
   ])(
     'renders the page of an address of the public host: %s',
     async (target) => {

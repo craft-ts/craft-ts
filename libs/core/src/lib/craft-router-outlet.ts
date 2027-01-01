@@ -256,15 +256,23 @@ const isHistoryRefusal = (error: unknown): boolean =>
   error.name === 'SecurityError';
 
 /**
- * An absolute `target` read against the address the application is served from,
- * `null` for one relative to it, or why the router cannot go there.
+ * `target` as `new URL` reads it, and a browser with it: without the spaces and
+ * controls at its ends, nor any tab or line break.
+ */
+const asAddress = (target: string): string =>
+  target.replace(/^[^!-\uffff]+|[^!-\uffff]+$/g, '').replace(/[\t\n\r]/g, '');
+
+/**
+ * For a server: an absolute `target` read against the address the application is
+ * served from, `null` for one relative to it, or why the router cannot go there.
  */
 function readAbsoluteTarget(
   target: string,
   refused: string | null,
   base: string | null,
 ): URL | Error | null {
-  if (!/^\s*([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(target)) return null;
+  const address = asAddress(target);
+  if (!/^([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(address)) return null;
   const cannot = (why: string): Error =>
     new Error(
       `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
@@ -273,18 +281,30 @@ function readAbsoluteTarget(
   let url: URL;
   try {
     // A host nothing has: only to read the address when ours is unknown.
-    url = new URL(target, served ?? 'http://unknown.invalid');
+    url = new URL(address, served ?? 'http://unknown.invalid');
   } catch {
     return cannot('is not an address the router can read: redirect to a path');
   }
   if (!served) {
     return cannot(
-      'names a host, and the server does not know its own: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path',
+      'is an absolute address, and the server does not know the one it is served from: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path',
     );
   }
-  return url.protocol === served.protocol && url.host === served.host
+  // `mailto:` and `blob:` have no host: they do not go to another one.
+  if (url.hostname && url.hostname !== served.hostname) {
+    return cannot(
+      'goes to another host: redirect to a path of the application',
+    );
+  }
+  // `pushState` refuses another scheme, another port and a user name.
+  return url.protocol === served.protocol &&
+    url.port === served.port &&
+    !url.username &&
+    !url.password
     ? url
-    : cannot('goes to another host: redirect to a path of the application');
+    : cannot(
+        'is not an address of the application: redirect to a path of the application',
+      );
 }
 
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
@@ -1184,10 +1204,11 @@ export class CraftRouterOutletController {
       return;
     }
     // The history of a server reads a path only: a browser resolves the rest.
-    const address =
-      this.ssrRuntime && absolute instanceof URL
+    const address = !this.ssrRuntime
+      ? target
+      : absolute instanceof URL
         ? `${absolute.pathname}${absolute.search}${absolute.hash}`
-        : target;
+        : asAddress(target);
     this._redirectedFrom = refused;
     this._redirecting = true;
     let failed = true;
