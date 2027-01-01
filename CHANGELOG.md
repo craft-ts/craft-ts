@@ -59,6 +59,16 @@
 
 ### 🩹 Fixes
 
+- **core: a guard that throws once its navigation has been replaced is no longer
+  silent.** Its answer is still ignored: the screen and the address do not move.
+  Its error now reaches `CraftErrorHandler`, once. A cancelled wait, and what
+  ends after the application is destroyed, report nothing.
+- **core: a `redirectTo` string that leaves the application is reported.** The
+  outlet stayed empty without a word. The error now reaches `CraftErrorHandler`
+  as for a guard that redirects there, and a server render rejects. Such a string
+  no longer matches another route, a catch-all included, nor the path after
+  `//host`.
+
 - **core: one Back at a time.** Two `back()` calls before the browser had moved
   went back two pages. A `historyBack` link now also ignores every later click of
   a multi-click, when the page it reaches shows it again under the pointer.

@@ -778,6 +778,25 @@ describe('renderCraft and a guard that redirects to another host', () => {
     },
   );
 
+  it.each<[string, RegExp, unknown[]?]>([
+    ['https://other.example/x', OTHER, declared],
+    ['//other.example/x', UNKNOWN],
+  ])(
+    'rejects and reports once a `redirectTo` string: %s',
+    async (target, said, providers = []) => {
+      const result = await outcome(
+        render(go({ redirectTo: target }), [], '/go', { providers }),
+      );
+
+      expect(result).toEqual({
+        rejected: expect.objectContaining({
+          message: expect.stringMatching(said),
+        }),
+      });
+      expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+    },
+  );
+
   it.each([
     'https://app.example/echo?a=1#b',
     '//app.example/echo?a=1#b',

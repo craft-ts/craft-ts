@@ -79,6 +79,14 @@ import {
   ɵCRAFT_HEAD_STORE,
   type ɵCraftHeadStore,
 } from './craft-route-head-host';
+import { ɵhandleCraftError } from './craft-report-error';
+import { ɵinjectCraftPublicOrigin } from './craft-route-head';
+import {
+  historyRefusalError,
+  isHistoryRefusal,
+  namesAnAddress,
+  readAbsoluteTarget,
+} from './craft-router-address';
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -1154,6 +1162,7 @@ function provideCraftRouterRuntime(
       const titleStrategy = createCraftTitleStrategy();
       const headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
       const ssrRuntime = ɵinjectCraftSsrRuntime();
+      const publicOrigin = ɵinjectCraftPublicOrigin();
       const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
       const tracker = ɵinjectCraftRouteActivationTracker();
@@ -1284,15 +1293,55 @@ function provideCraftRouterRuntime(
         hydrationRuntime?.track('route redirection', followed);
         return true;
       };
-      // No match because `redirectTo` strings loop is no unknown address: a
-      // server says so, and fails.
-      const failOnStringLoop = (address: CraftLocation) => {
-        if (!ssrRuntime) return;
-        ɵmatchCraftRoutes(compiled, address, (chain) => {
-          const loop = ɵredirectLoopError(chain);
-          ɵfailCraftRender(ssrRuntime, loop);
-          errorHandler.handleError(loop);
-        });
+      // Behind a hash, the history writes any address: none is refused there.
+      const leaves =
+        useHashLocation && !ssrRuntime
+          ? undefined
+          : (target: string, from: string): boolean =>
+              namesAnAddress(target) &&
+              readAbsoluteTarget(
+                target,
+                from,
+                ssrRuntime ? publicOrigin : window.location.origin,
+              ) instanceof Error;
+      // The browser's history is what refuses, as for the redirection of a guard.
+      const reportLeft = (target: string, from: string) => {
+        if (ssrRuntime) {
+          const refused = readAbsoluteTarget(target, from, publicOrigin);
+          ɵfailCraftRender(ssrRuntime, refused);
+          ɵhandleCraftError(errorHandler, refused);
+          return;
+        }
+        try {
+          history.replace(target, history.getState());
+        } catch (error) {
+          if (!isHistoryRefusal(error)) throw error;
+          ɵhandleCraftError(
+            errorHandler,
+            historyRefusalError(from, target, error),
+          );
+        }
+      };
+      // No match because `redirectTo` strings loop, or lead out of the
+      // application, is no unknown address.
+      const failOnStringRedirect = (address: CraftLocation) => {
+        ɵmatchCraftRoutes(
+          compiled,
+          address,
+          // A server says a loop, and fails.
+          (chain) => {
+            if (!ssrRuntime) return;
+            const loop = ɵredirectLoopError(chain);
+            ɵfailCraftRender(ssrRuntime, loop);
+            errorHandler.handleError(loop);
+          },
+          leaves &&
+            ((target, from) => {
+              if (!leaves(target, from)) return false;
+              reportLeft(target, from);
+              return true;
+            }),
+        );
       };
       // The address as the match watch itself rewrote it: already matched.
       let rewritten: CraftLocation | undefined;
@@ -1309,7 +1358,12 @@ function provideCraftRouterRuntime(
         const current = ++generation;
         leaveNavigation?.();
         redirecting?.abort();
-        const syncMatch = ɵmatchCraftRoutes(compiled, nextLocation);
+        const syncMatch = ɵmatchCraftRoutes(
+          compiled,
+          nextLocation,
+          undefined,
+          leaves,
+        );
         const pending = findUnresolvedLoadChildrenRoute(
           compiled,
           splitPath(syncMatch?.pathname || nextLocation.pathname || '/'),
@@ -1321,6 +1375,7 @@ function provideCraftRouterRuntime(
               compiled,
               { ...nextLocation, pathname: nextLocation.pathname || '/' },
               (load) => runInCraftContext(environmentInjector, load),
+              leaves,
             ),
           ).then(
             (resolved) => {
@@ -1331,7 +1386,7 @@ function provideCraftRouterRuntime(
               }
               if (!resolved) {
                 settle.fail();
-                failOnStringLoop(nextLocation);
+                failOnStringRedirect(nextLocation);
               }
               commitCraftMatch(
                 match,
@@ -1386,7 +1441,7 @@ function provideCraftRouterRuntime(
         if (redirect(syncMatch, nextLocation, current)) return;
         if (!syncMatch) {
           settle.fail();
-          failOnStringLoop(nextLocation);
+          failOnStringRedirect(nextLocation);
         }
         const replaced = commitCraftMatch(
           match,

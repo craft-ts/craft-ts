@@ -1,0 +1,287 @@
+// @vitest-environment jsdom
+// An error nobody saw: thrown by a guard whose navigation has been replaced, or
+// by a `redirectTo` string that leaves the application.
+import {
+  craftRoutes,
+  craftUntilSettled,
+  provideCraftRouter,
+  TemporalCancelledError,
+  withHashLocation,
+} from '@craft-ts/core';
+import {
+  ɵCraftErrorHandler,
+  ɵinjectCraftRouterRuntime,
+} from '@craft-ts/core/internal';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { craftComponent } from './component';
+import { CraftRouterOutlet } from './craft-router-outlet';
+import { runInCraftContext } from './host-runtime';
+import { div, p } from './hyperscript';
+import { renderCraftComponent } from './testing';
+
+const sleep = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((resolve) => (open = resolve));
+  return {
+    open: () => open(),
+    wait: () =>
+      craftUntilSettled(
+        (function* () {
+          return promise;
+        })(),
+      ),
+  };
+}
+
+let count = 0;
+function compile(...routes: object[]) {
+  const name = `silent${count++}`;
+  const compiled = craftRoutes(name, routes as never) as unknown as Record<
+    string,
+    { toRoutes(): object[] }
+  >;
+  return compiled[`${name}Routes`]!.toRoutes();
+}
+const page = (text: string) =>
+  craftComponent(`Silent${text}${count++}`, () => p(text));
+const layout = () =>
+  craftComponent(`SilentLayout${count++}`, () =>
+    div([p('L '), CraftRouterOutlet({})]),
+  );
+const base = () => [
+  { path: 'home', component: page('HOME') },
+  { path: 'other', component: page('OTHER') },
+  { path: 'gone', redirectTo: () => null },
+];
+
+let destroy: (() => void) | undefined;
+let reports: unknown[] = [];
+beforeEach(() => (reports = []));
+afterEach(() => {
+  destroy?.();
+  destroy = undefined;
+});
+
+async function open(routes: object[], url: string, features: unknown[] = []) {
+  window.history.replaceState(null, '', url);
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      ...(provideCraftRouter(
+        compile(...base(), ...routes) as never,
+        ...(features as never[]),
+      ) as never as unknown[]),
+      {
+        provide: ɵCraftErrorHandler,
+        useValue: { handleError: (error: unknown) => reports.push(error) },
+      },
+    ] as never,
+  });
+  destroy = () => rendered.destroy();
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
+  const settle = async () => {
+    for (let turn = 0; turn < 3; turn++) {
+      await sleep();
+      await rendered.flush();
+    }
+  };
+  await settle();
+  const go = async (to: string) => {
+    void router.navigateByUrl(to);
+    await settle();
+  };
+  return { go, settle, text: () => rendered.element.textContent, rendered };
+}
+
+const boom = new Error('boom');
+type Level = 'top' | 'layout' | 'child';
+function guarded(level: Level, canActivate: unknown) {
+  const secret = { path: 't', component: page('SECRET') };
+  const plain = { path: 'x', component: page('PLAIN') };
+  if (level === 'top') {
+    return { url: '/s', route: { ...secret, path: 's', canActivate } };
+  }
+  return {
+    url: '/s/t',
+    route: {
+      path: 's',
+      component: layout(),
+      ...(level === 'layout' ? { canActivate } : {}),
+      children: compile(
+        level === 'child' ? { ...secret, canActivate } : secret,
+        plain,
+      ),
+    },
+  };
+}
+const waiting = (end: () => unknown) => {
+  const held = gate();
+  const canActivate = function* () {
+    yield* held.wait();
+    return end();
+  };
+  return { canActivate, open: held.open };
+};
+const throwing = () =>
+  waiting(() => {
+    throw boom;
+  });
+
+describe('a guard that throws once its activation is outdated', () => {
+  const scripts: [string, string | null, string[]][] = [
+    ['left for another page', '/home', ['$', '/other']],
+    ['left before the first page', null, ['/other']],
+    ['left for an address that ends nowhere', '/home', ['$', '/gone']],
+    ['a child left for another', '/s/x', ['$', '/other']],
+    ['a child refused before it appeared', '/s/x', ['$', '/gone']],
+  ];
+  const cases = (['top', 'layout', 'child'] as const).flatMap((level) =>
+    scripts
+      .filter(([, start]) => level === 'child' || start !== '/s/x')
+      .map(([name, start, steps]) => [level, name, start, steps] as const),
+  );
+
+  it.each(cases)(
+    'is reported once, and moves nothing: %s, %s',
+    async (level, _, start, steps) => {
+      const held = throwing();
+      const { url, route } = guarded(level, held.canActivate);
+      const app = await open([route], start ?? url);
+      for (const step of steps) await app.go(step === '$' ? url : step);
+      const before = [window.location.pathname, app.text()];
+
+      held.open();
+      await app.settle();
+
+      expect(reports).toEqual([boom]);
+      expect([window.location.pathname, app.text()]).toEqual(before);
+    },
+  );
+
+  it.each([
+    ['accepts', () => true],
+    ['refuses', () => false],
+    [
+      'is cancelled',
+      () => {
+        throw new TemporalCancelledError();
+      },
+    ],
+  ])('says nothing when it %s', async (_, end) => {
+    const held = waiting(end);
+    const { url, route } = guarded('top', held.canActivate);
+    const app = await open([route], '/home');
+    await app.go(url);
+    await app.go('/other');
+
+    held.open();
+    await app.settle();
+
+    expect(reports).toEqual([]);
+  });
+
+  it('says nothing once the application is destroyed', async () => {
+    const held = throwing();
+    const { url, route } = guarded('top', held.canActivate);
+    const app = await open([route], '/home');
+    await app.go(url);
+    app.rendered.destroy();
+    destroy = undefined;
+
+    held.open();
+    await sleep();
+
+    expect(reports).toEqual([]);
+  });
+});
+
+const { host } = window.location;
+const refusedByHistory = (target: string) =>
+  expect.objectContaining({
+    message: `[craft router] The redirection of "/go" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
+    cause: expect.objectContaining({ name: 'SecurityError' }),
+  });
+
+describe('a `redirectTo` string that leaves the application', () => {
+  const targets = [
+    'https://other.example/x',
+    '//other.example/x',
+    `http://user@${host}/other`,
+    'mailto:a@b.c',
+  ];
+
+  it.each(
+    targets.flatMap((target) => [
+      [target, false] as const,
+      [target, true] as const,
+    ]),
+  )(
+    'is reported once, as by a guard: %s, catch-all %s',
+    async (target, any) => {
+      const app = await open(
+        [
+          { path: 'go', redirectTo: target },
+          ...(any ? [{ path: '**', component: page('ANY') }] : []),
+        ],
+        '/go',
+      );
+
+      expect(reports).toEqual([refusedByHistory(target)]);
+      expect(window.location.pathname).toBe('/go');
+      expect(app.text()).toBe('');
+
+      await app.go('/other');
+      expect(app.text()).toBe('OTHER');
+      reports = [];
+      await app.go('/go');
+      expect(reports).toEqual([refusedByHistory(target)]);
+      expect(app.text()).toBe('');
+    },
+  );
+
+  it('is reported through another `redirectTo` string', async () => {
+    await open(
+      [
+        { path: 'first', redirectTo: '/go' },
+        { path: 'go', redirectTo: 'https://other.example/x' },
+      ],
+      '/first',
+    );
+
+    expect(reports).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('"/go" to "https://other.example/x"'),
+      }),
+    ]);
+  });
+
+  it.each(['user:42', '/user:42', 'other'])(
+    'leaves a path of the application alone: %s',
+    async (target) => {
+      const app = await open(
+        [
+          { path: 'go', redirectTo: target },
+          { path: 'user:42', component: page('OTHER') },
+        ],
+        '/go',
+      );
+
+      expect(app.text()).toBe('OTHER');
+      expect(reports).toEqual([]);
+    },
+  );
+
+  it('says nothing behind a hash, as a guard does', async () => {
+    await open(
+      [{ path: 'go', redirectTo: 'https://other.example/x' }],
+      '/#/go',
+      [withHashLocation()],
+    );
+
+    expect(reports).toEqual([]);
+  });
+});

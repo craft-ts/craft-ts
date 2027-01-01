@@ -296,6 +296,15 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
 - A guard that throws a plain `Error` refuses its page: the outlet shows the
   error component if there is one, and stays empty otherwise. The error goes to
   `CraftErrorHandler`.
+- A guard that throws once another navigation has replaced its own changes
+  neither the screen nor the address. The error still goes to
+  `CraftErrorHandler`. A `craftException` and a cancelled wait are not reported
+  this way.
+- A `redirectTo` string that names another host, or any address the application
+  is not served from (`mailto:`, `https://…`, `//…`), is never followed: the
+  outlet stays empty and the error goes to `CraftErrorHandler`, as for a guard
+  that redirects there. A server render rejects. With `withHashLocation()` a
+  browser writes any address behind the hash, and reports nothing.
 - Redirections that lead to one another, through guards or through a `redirectTo`
   function, stop after 20 in a row without reaching a page, whichever outlets
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a

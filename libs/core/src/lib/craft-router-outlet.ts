@@ -52,6 +52,12 @@ import {
   ɵretryNavigateWhen,
 } from './craft-navigate-when';
 import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
+import {
+  asAddress,
+  historyRefusalError,
+  isHistoryRefusal,
+  readAbsoluteTarget,
+} from './craft-router-address';
 import { ɵinjectCraftPublicOrigin } from './craft-route-head';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
@@ -75,6 +81,7 @@ import {
   type CraftViewTransitionInput,
 } from './craft-view-transition';
 import {
+  TemporalCancelledError,
   ɵinjectCraftTemporalRuntime,
   type TemporalTaskHandle,
 } from './temporal-runtime';
@@ -235,6 +242,13 @@ type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
  */
 const GUARD_ANSWER = { replaceUrl: true, ɵignoreBlockers: true } as const;
 
+/** Outlets come and go with their pages: this tells when the application goes. */
+const APPLICATION_LIFE = ɵcraftAppState('craftRouterApplicationLife', () => {
+  const life = { alive: true };
+  inject(DestroyRef).onDestroy(() => (life.alive = false));
+  return life;
+});
+
 let builtOutlets = 0;
 
 const hasNavigateWhen = (
@@ -247,65 +261,6 @@ const PAGE_HOLDERS = new WeakMap<
   object,
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
-
-/** What `pushState` throws at an address it does not write. */
-const isHistoryRefusal = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'name' in error &&
-  error.name === 'SecurityError';
-
-/**
- * `target` as `new URL` reads it, and a browser with it: without the spaces and
- * controls at its ends, nor any tab or line break.
- */
-const asAddress = (target: string): string =>
-  target.replace(/^[^!-\uffff]+|[^!-\uffff]+$/g, '').replace(/[\t\n\r]/g, '');
-
-/**
- * For a server: an absolute `target` read against the address the application is
- * served from, `null` for one relative to it, or why the router cannot go there.
- */
-function readAbsoluteTarget(
-  target: string,
-  refused: string | null,
-  base: string | null,
-): URL | Error | null {
-  const address = asAddress(target);
-  if (!/^([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(address)) return null;
-  const cannot = (why: string): Error =>
-    new Error(
-      `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
-    );
-  const served = base ? new URL(base) : null;
-  let url: URL;
-  try {
-    // A host nothing has: only to read the address when ours is unknown.
-    url = new URL(address, served ?? 'http://unknown.invalid');
-  } catch {
-    return cannot('is not an address the router can read: redirect to a path');
-  }
-  if (!served) {
-    return cannot(
-      'is an absolute address, and the server does not know the one it is served from: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path',
-    );
-  }
-  // `mailto:` and `blob:` have no host: they do not go to another one.
-  if (url.hostname && url.hostname !== served.hostname) {
-    return cannot(
-      'goes to another host: redirect to a path of the application',
-    );
-  }
-  // `pushState` refuses another scheme, another port and a user name.
-  return url.protocol === served.protocol &&
-    url.port === served.port &&
-    !url.username &&
-    !url.password
-    ? url
-    : cannot(
-        'is not an address of the application: redirect to a path of the application',
-      );
-}
 
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
 async function requireScreen(
@@ -337,6 +292,7 @@ export class CraftRouterOutletController {
   private readonly errorHandler =
     inject(CraftErrorHandler, { optional: true }) ?? new CraftErrorHandler();
   private readonly temporalRuntime = ɵinjectCraftTemporalRuntime();
+  private readonly application = ɵinjectCraftAppState(APPLICATION_LIFE);
 
   private readonly defaultPendingComponent: CraftRouteTargetInput;
   private readonly defaultErrorComponent = ɵinjectCraftErrorComponent();
@@ -1047,7 +1003,10 @@ export class CraftRouterOutletController {
           )
         : run()
     ).then(({ refused, guardData }) => {
-      if (this._navId !== navId) return;
+      if (this._navId !== navId) {
+        if (refused) this.reportOutdated(refused.outcome);
+        return;
+      }
       if (refused) {
         this.applyOutcome(refused.outcome, refused.level);
         return;
@@ -1061,6 +1020,23 @@ export class CraftRouterOutletController {
 
   private publishGuardData(meta: CraftRouteMeta, guardData: unknown): void {
     if (meta.guardDataSink) this.sinkOf(meta.guardDataSink).set(guardData);
+  }
+
+  /**
+   * A step that threw for an activation since replaced answers for nothing, but
+   * it is still a fault of the code. A wait cancelled is none, and nothing is
+   * left to tell once the application is gone.
+   */
+  private reportOutdated(outcome: RouteChainOutcome): void {
+    if (
+      outcome.kind !== 'thrownError' ||
+      !this.application.alive ||
+      isCraftException(outcome.error) ||
+      outcome.error instanceof TemporalCancelledError
+    ) {
+      return;
+    }
+    this.reportThrown(outcome.error);
   }
 
   /** What stops the page of this outlet: a level's step, or its live guard. */
@@ -1302,10 +1278,7 @@ export class CraftRouterOutletController {
       ) {
         throw error;
       }
-      unwritable = new Error(
-        `[craft router] The redirection of "${refused}" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
-        { cause: error },
-      );
+      unwritable = historyRefusalError(refused, target, error);
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
@@ -2170,11 +2143,19 @@ export class CraftRouterOutletController {
   private publishThrownError(error: unknown): AnyCraftException | null {
     const exception = isCraftException(error) ? error : null;
     this.publishGlobalError(exception);
-    // A server render says a failed source once: the source did already.
-    const said =
-      !!this.ssrRuntime && ɵtakeReportedCraftFailure(error, this.errorHandler);
-    if (!exception && !said) ɵhandleCraftError(this.errorHandler, error);
+    if (!exception) this.reportThrown(error);
     return exception;
+  }
+
+  private reportThrown(error: unknown): void {
+    // A server render says a failed source once: the source did already.
+    if (
+      this.ssrRuntime &&
+      ɵtakeReportedCraftFailure(error, this.errorHandler)
+    ) {
+      return;
+    }
+    ɵhandleCraftError(this.errorHandler, error);
   }
 
   private async resolvePendingComponent(meta: DisplaySettings): Promise<void> {
