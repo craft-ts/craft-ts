@@ -472,3 +472,13 @@ démarrage, 22 à 30 à l'aller et 33 à 36 au retour.
 - Elle ne tient pas à la lettre : trois comportements restent perdus sous une
   machine. La page mesurée n'en dépend pas.
 - Une seule page, 200 lignes, aucun appel de méthode de ligne.
+
+### Suite : des scènes portées en tests
+
+Sept des huit comportements perdus en chemin n'étaient vus par aucun test du
+dépôt. Six tests les protègent maintenant, dans une PR de tests seuls
+(craft-ts/craft-ts#287) : le retour arrière d'une machine avec deux états de
+même nom, le groupe de `craftRegisterFor`, `injectHostName` dans une méthode et
+vu par une enveloppe, l'instantané d'un état, et la saisie gardée après
+l'hydratation. Chacun passe sur `main` et échoue sur la copie où le comportement
+était perdu.
