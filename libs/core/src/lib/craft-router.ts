@@ -81,7 +81,7 @@ import {
 } from './craft-route-head-host';
 import { ɵhandleCraftError } from './craft-report-error';
 import { ɵinjectCraftPublicOrigin } from './craft-route-head';
-import { namesAnAddress, readAbsoluteTarget } from './craft-router-address';
+import { redirectFollower, redirectReader } from './craft-router-address';
 import { ɵreadBrowserDocumentTitle } from './browser-boundaries';
 import {
   ɵprovideCraftViewTransitionDefaults,
@@ -136,6 +136,7 @@ import {
   splitPath,
   ɵnormalizePathname,
   toCraftRouterUrl,
+  type CraftRedirectFollow,
   toExternalCraftRouterUrl,
   type CraftCompiledRoute,
   type CraftLocation as RuntimeCraftLocation,
@@ -1071,6 +1072,14 @@ function provideRouterActivatedRoute(): CraftServiceProvider {
 /** The addresses published a second time, for those drawn before. */
 const PUBLISHED_AGAIN = new WeakSet<object>();
 
+/** The address a `redirectTo` is read against, from an injection context. */
+function redirectBase(): () => string | null {
+  const server = ɵinjectCraftSsrRuntime();
+  const publicOrigin = ɵinjectCraftPublicOrigin();
+  // The address, not its origin: a file or a sandbox has none.
+  return () => (server ? publicOrigin : window.location.href);
+}
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
@@ -1157,7 +1166,6 @@ function provideCraftRouterRuntime(
       const titleStrategy = createCraftTitleStrategy();
       const headStore = ɵinjectCraftAppState(ɵCRAFT_HEAD_STORE);
       const ssrRuntime = ɵinjectCraftSsrRuntime();
-      const publicOrigin = ɵinjectCraftPublicOrigin();
       const hydrationRuntime = ɵinjectCraftHydrationRuntime();
       const match = craftSignal<CraftMatch | null>(null);
       const tracker = ɵinjectCraftRouteActivationTracker();
@@ -1192,20 +1200,8 @@ function provideCraftRouterRuntime(
       };
       // A `redirectTo`, string or function, is read by the router before anything
       // is matched or written.
-      const readRedirect = (target: string, from: string) =>
-        namesAnAddress(target)
-          ? readAbsoluteTarget(
-              target,
-              from,
-              // The address, not its origin: a file or a sandbox has none.
-              ssrRuntime ? publicOrigin : window.location.href,
-            )
-          : null;
-      const followRedirect = (target: string, from: string): string | null => {
-        const read = readRedirect(target, from);
-        if (read instanceof Error) return null;
-        return read ? `${read.pathname}${read.search}${read.hash}` : target;
-      };
+      const readRedirect = redirectReader(compiled, redirectBase());
+      const followRedirect = redirectFollower(readRedirect, useHashLocation);
       // Tells why a `redirectTo` leads out of the application, and no more.
       const reportLeft = (target: string, from: string) => {
         const refused = readRedirect(target, from);
@@ -1515,6 +1511,11 @@ function provideCraftRouterRuntime(
         ɵinjectCraftTemporalRuntime(),
         allows,
         ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
+        // As a navigation reads a `redirectTo`, without a word when it refuses.
+        redirectFollower(
+          redirectReader(injectCraftCompiledRoutes(), redirectBase()),
+          useHashLocation,
+        ),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
@@ -1548,6 +1549,7 @@ function createNativeCraftRouter(
   temporal?: CraftTemporalRuntime,
   allows: CraftNavigationAllowed = () => true,
   settle?: ɵCraftNavigationSettle,
+  follow?: CraftRedirectFollow,
 ): CraftRouter {
   const listeners = new Set<(event: CraftRouterEvent) => void>();
   let navigationId = 0;
@@ -1826,8 +1828,11 @@ function createNativeCraftRouter(
           ? toUrl(input as CraftRouterInputWithOptionalQueryParams)
           : String(input);
       const next = parseUrl(toCraftRouterUrl(target, useHashLocation));
-      const match = await ɵmatchCraftRoutesAsync(compiledRoutes, next, (load) =>
-        runInCraftContext(rootInjector, load),
+      const match = await ɵmatchCraftRoutesAsync(
+        compiledRoutes,
+        next,
+        (load) => runInCraftContext(rootInjector, load),
+        follow,
       );
       // Where a `redirectTo` function leads is known by running it, which only
       // a navigation may do.

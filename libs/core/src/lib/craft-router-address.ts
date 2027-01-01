@@ -1,4 +1,11 @@
 // Where a redirection leads, for the router: a guard's and a `redirectTo`'s.
+import {
+  decodeUrlPart,
+  parseUrl,
+  toCraftRouterUrl,
+  type CraftCompiledRoute,
+  type CraftRedirectFollow,
+} from './host/craft-router-runtime';
 
 /** What `pushState` throws at an address it does not write. */
 export const isHistoryRefusal = (error: unknown): boolean =>
@@ -78,3 +85,61 @@ export const namesAnAddress = (redirectTo: string): boolean =>
   /^([a-z][a-z\d+.-]*:\/\/|[/\\]{2}|(https?|mailto|tel|data|javascript|blob):)/i.test(
     asAddress(redirectTo),
   );
+
+/** Whether a declared route spells `segment` where an address starts. */
+function declaresSegment(
+  routes: readonly CraftCompiledRoute[],
+  segment: string,
+): boolean {
+  for (const route of routes) {
+    const first: string = route.path.replace(/^\/+/, '').split('/', 1)[0] ?? '';
+    if (
+      first
+        ? decodeUrlPart(first) === segment
+        : route.children && declaresSegment(route.children, segment)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+type CraftRedirectRead = (target: string, from: string) => URL | Error | null;
+
+/**
+ * Reads a `redirectTo` that names an address, `null` for a path of the
+ * application. Without `//`, `data:5` is the path of a route that declares it.
+ */
+export function redirectReader(
+  routes: readonly CraftCompiledRoute[],
+  base: () => string | null,
+): CraftRedirectRead {
+  return (target, from) => {
+    if (!namesAnAddress(target)) return null;
+    if (!/^([a-z][a-z\d+.-]*:\/\/|[/\\]{2})/i.test(asAddress(target))) {
+      const path: string = parseUrl(`/${target}`).pathname;
+      if (declaresSegment(routes, decodeUrlPart(path.split('/')[1] ?? ''))) {
+        return null;
+      }
+    }
+    return readAbsoluteTarget(target, from, base());
+  };
+}
+
+/**
+ * The address the router goes to for a `redirectTo`, `null` when it does not
+ * leave for it. Behind a hash, the route is read where the history reads it.
+ */
+export function redirectFollower(
+  read: CraftRedirectRead,
+  useHashLocation: boolean,
+): CraftRedirectFollow {
+  return (target, from) => {
+    const url: URL | Error | null = read(target, from);
+    if (url === null) return target;
+    if (url instanceof Error) return null;
+    return useHashLocation && url.hash.startsWith('#/')
+      ? toCraftRouterUrl(url.hash, true)
+      : url.pathname + url.search + url.hash;
+  };
+}

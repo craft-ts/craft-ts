@@ -302,11 +302,14 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   this way.
 - A `redirectTo`, string or function, may name an absolute address of the
   application: its path, query and fragment are followed. A server needs
-  `provideCraftPublicOrigin()` to tell it is one.
+  `provideCraftPublicOrigin()` to tell it is one. With `withHashLocation()`,
+  `https://app.example/#/path` names the route after `#`.
 - A `redirectTo`, string or function, that names another host, or any address
   the application is not served from (`mailto:`, `https://…`, `//…`), is never followed: the
   outlet stays empty and `CraftErrorHandler` gets an error that names both
-  addresses. A server render rejects.
+  addresses. A server render rejects. `preload()` reads a string the same way
+  and reports nothing. Without `//`, a target such as `data:5` stays the path of
+  a route declared under that name, never one of a parameter or `**`.
 - Redirections that lead to one another, through guards or through a `redirectTo`
   function, stop after 20 in a row without reaching a page, whichever outlets
   redirect. The error goes to `CraftErrorHandler` with the last addresses, so a

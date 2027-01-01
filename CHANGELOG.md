@@ -69,10 +69,16 @@
   too, and empties the outlet: `CraftErrorHandler` gets an error naming the
   address left, the target, and asking for a path, and a server render rejects.
   Such a target no longer matches another route, a catch-all included, nor the
-  path after `//host`.
+  path after `//host`. Without `//`, a target such as `data:5` stays the path of
+  a route declared under that name; a route with a parameter or `**` no longer
+  takes an `http:`, `https:`, `mailto:`, `tel:`, `data:`, `javascript:` or
+  `blob:` target. `preload()` reads a `redirectTo` string the same way, and
+  reports nothing.
 - **core: an absolute `redirectTo` of the application is followed**, string or
   function. Its path, query and fragment are now followed, as for a guard that
-  redirects there. A server needs `provideCraftPublicOrigin()` for it.
+  redirects there; behind a hash, `<origin>/#/path` names the route after `#`.
+  `preload()` prepares it for a string. A server needs
+  `provideCraftPublicOrigin()` for it.
 
 - **core: one Back at a time.** Two `back()` calls before the browser had moved
   went back two pages. A `historyBack` link now also ignores every later click of

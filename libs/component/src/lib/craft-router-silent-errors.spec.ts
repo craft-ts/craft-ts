@@ -97,7 +97,10 @@ async function open(
   const router = runInCraftContext(
     rendered.injector,
     () => ɵinjectCraftRouterRuntime()!,
-  ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
+  ) as unknown as {
+    navigateByUrl(url: string): Promise<boolean>;
+    preload(url: string): Promise<void>;
+  };
   const settle = async () => {
     for (let turn = 0; turn < 3; turn++) {
       await sleep();
@@ -111,7 +114,11 @@ async function open(
     await settle();
   };
   const text = () => rendered.element.textContent;
-  return { go, settle, text, rendered, answers };
+  const preload = async (to: string) => {
+    await router.preload(to);
+    await settle();
+  };
+  return { go, preload, settle, text, rendered, answers };
 }
 
 const boom = new Error('boom');
@@ -477,3 +484,156 @@ describe.each(functions)('%s as `redirectTo`', (_, answering) => {
     expect(reports).toEqual([]);
   });
 });
+
+const forms: [string, (to: string) => unknown][] = [
+  ['a string', (to) => to],
+  ['a function', (to) => () => to],
+];
+const origin = `http://${host}`;
+
+describe.each(forms)('where %s as `redirectTo` leads', (_, redirectTo) => {
+  const targets = ['/other?a=1#frag', '/#/other', '/#/other?a=1#frag'];
+  const address = () => {
+    const { pathname, search, hash } = window.location;
+    return `${pathname}${search}${hash}`;
+  };
+  const start = (to: string, hashed: boolean, extra: object[]) =>
+    open(
+      [{ path: 'go', redirectTo: redirectTo(to) }, ...extra],
+      hashed ? '/#/home' : '/home',
+      hashed ? [withHashLocation()] : [],
+    );
+  const roots: [string, () => object[]][] = [
+    ['with', () => [{ path: '', component: page('ROOT') }]],
+    ['without', () => []],
+  ];
+
+  describe.each(roots)('%s a `` route', (_, root) => {
+    it.each(targets)('behind a hash, follows <origin>%s', async (target) => {
+      const app = await start(`${origin}${target}`, true, root());
+
+      await app.go('/go');
+
+      expect(app.text()).toBe('OTHER');
+      expect(address()).toBe(`/#${target.replace('/#', '')}`);
+      expect(app.answers).toEqual([true]);
+      expect(reports).toEqual([]);
+    });
+
+    it('on paths, follows <origin>/other', async () => {
+      const app = await start(`${origin}/other?a=1#frag`, false, root());
+
+      await app.go('/go');
+
+      expect(app.text()).toBe('OTHER');
+      expect(address()).toBe('/other?a=1#frag');
+      expect(app.answers).toEqual([true]);
+      expect(reports).toEqual([]);
+    });
+
+    // On paths, what follows `#` is a fragment of the root address.
+    it.each(targets.slice(1))(
+      'on paths, reads <origin>%s as the root',
+      async (target) => {
+        const app = await start(`${origin}${target}`, false, root());
+
+        await app.go('/go');
+
+        expect(app.text()).toBe(root().length ? 'ROOT' : '');
+        expect(reports).toEqual([]);
+      },
+    );
+  });
+
+  it.each([false, true])(
+    'preloads nothing the navigation refuses (behind a hash: %s)',
+    async (hashed) => {
+      let runs = 0;
+      const app = await start('//prep', hashed, [guardedPrep(() => runs++)]);
+
+      await app.preload('/go');
+
+      expect(runs).toBe(0);
+      expect(reports).toEqual([]);
+    },
+  );
+
+  // A function is only run by a navigation.
+  if (typeof redirectTo('') === 'string') {
+    it.each([
+      [false, '/prep'],
+      [true, '/prep'],
+      [true, '/#/prep'],
+    ])(
+      'preloads an absolute address (behind a hash: %s, %s)',
+      async (hashed, target) => {
+        let runs = 0;
+        const app = await start(`${origin}${target}`, hashed as boolean, [
+          guardedPrep(() => runs++),
+        ]);
+
+        await app.preload('/go');
+
+        expect(runs).toBe(1);
+        expect(reports).toEqual([]);
+      },
+    );
+  }
+
+  it('follows a declared route that reads like a scheme', async () => {
+    const app = await start('data:5', false, [
+      { path: 'data:5', component: page('DATA') },
+    ]);
+
+    await app.go('/go');
+
+    expect(app.text()).toBe('DATA');
+    expect(address()).toBe('/data:5');
+    expect(app.answers).toEqual([true]);
+    expect(reports).toEqual([]);
+  });
+
+  it.each(['data:6', 'mailto:a@b.c'])(
+    'refuses %s, which only a parameter or `**` would take',
+    async (target) => {
+      const app = await start(target, false, [
+        { path: 'data:5', component: page('DATA') },
+        { path: ':slug', component: page('SLUG') },
+        { path: '**', component: page('ANY') },
+      ]);
+
+      await app.go('/go');
+
+      expect(reports).toEqual([leftBy(target)]);
+      expect(app.text()).toBe('');
+      expect(app.answers).toEqual([false]);
+    },
+  );
+
+  it('lets Back return to the page left for another site', async () => {
+    const app = await open(
+      [{ path: 'go', redirectTo: redirectTo('https://other.example/x') }],
+      '/home',
+    );
+
+    await app.go('/go');
+    window.history.back();
+    await app.settle();
+    await app.settle();
+
+    expect(address()).toBe('/home');
+    expect(app.text()).toBe('HOME');
+    expect(reports).toEqual([leftBy('https://other.example/x')]);
+  });
+});
+
+function guardedPrep(ran: () => void) {
+  return {
+    path: 'prep',
+    component: page('PREP'),
+    canActivate: function* () {
+      ran();
+      return true;
+    },
+  };
+}
