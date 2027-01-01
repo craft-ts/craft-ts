@@ -1074,19 +1074,17 @@ export class CraftRouterOutletController {
   }
 
   /**
-   * Internal: what this outlet displays is about to be taken down, with the
-   * outlet or on its own: the live guards of a page being left end first.
-   */
-  ɵpageUnmounting(): void {
-    this.dropLeftGuards();
-  }
-
-  /**
-   * Internal: mounting what this outlet displays threw. The page gives way to
-   * the error component, once the failure has gone on to its caller. A server
+   * Internal: told by what draws this outlet.
+   *
+   * `unmounting`: what it displays is about to be taken down, with the outlet or
+   * on its own, and the live guards of a page being left end first.
+   *
+   * `mount-failed`: mounting what it displays threw. The page gives way to the
+   * error component, once the failure has gone on to its caller. A server
    * request, and a client taking over its HTML, only fail.
    */
-  ɵdisplayFailed(): void {
+  ɵonDisplay(event: 'unmounting' | 'mount-failed'): void {
+    if (event === 'unmounting') return this.dropLeftGuards();
     this.settle.fail(this._wait);
     if (this.platform?.kind === 'server' || this.platform?.hydrating) return;
     const failed = untracked(this.displayedTarget);

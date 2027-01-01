@@ -1048,6 +1048,12 @@ export interface TextNode {
 }
 
 /**
+ * Internal: who is told before a node, once mounted, is taken down. Kept beside
+ * the node rather than on it: no type has to carry it.
+ */
+export const ɵunmountNotices = new WeakMap<object, () => void>();
+
+/**
  * Internal VNode used to retain a text binding until it is mounted. Keeping
  * the callback intact lets the renderer give every binding its own reactive
  * effect instead of collecting its dependencies in the component render.
@@ -1103,8 +1109,6 @@ export interface ComponentNode<
     > {
   /** Internal: told that mounting this node threw, before the failure goes on. */
   readonly ɵonMountError?: (error: unknown) => void;
-  /** Internal: told before this node, once mounted, is taken down. */
-  readonly ɵonUnmount?: () => void;
   /** Internal: set by the router outlet, whose inputs come from the route. */
   readonly ɵroutedInputs?: boolean;
   readonly kind: 'component';

@@ -21,7 +21,7 @@ import { DefaultCraftPendingComponent } from './craft-default-pending';
 import { ɵinjectCraftRouteLoadErrorComponent } from './craft-host-tokens';
 import { HydrationMismatchError } from './render/hydration';
 import type { CraftComponent } from './types';
-import type { ComponentNode } from './render/vnode';
+import { ɵunmountNotices, type ComponentNode } from './render/vnode';
 
 /**
  * Functional non-blocking router outlet.
@@ -88,13 +88,13 @@ export const CraftRouterOutlet = craftComponent(
     const node = (target.component as CraftComponent<any>)(
       craftUse(outlet.displayedProps()) as never,
     ) as ComponentNode;
+    ɵunmountNotices.set(node, () => outlet.ɵonDisplay('unmounting'));
     return Object.assign(node, {
       injector: craftUse(outlet.displayedInjector()),
       ɵroutedInputs: true,
       ɵonMountError: (error: unknown) => {
-        if (isUnexpected(error)) outlet.ɵdisplayFailed();
+        if (isUnexpected(error)) outlet.ɵonDisplay('mount-failed');
       },
-      ɵonUnmount: () => outlet.ɵpageUnmounting(),
     });
   },
 ).pipe(
