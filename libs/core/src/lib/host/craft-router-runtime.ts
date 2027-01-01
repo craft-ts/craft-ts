@@ -28,8 +28,8 @@ export interface CraftHistory {
   replace(url: string, state?: unknown): void;
   skip(url: string, state?: unknown): void;
   /**
-   * Goes back one entry when the one before belongs to the application, and
-   * says whether it did. Asked again before the browser has moved, it does not
+   * Goes back to the previous page, over the anchors followed on this one, when
+   * the application wrote it, and says whether it did. Asked again before the browser has moved, it does not
    * go further back, and says `true`.
    */
   back?(): boolean;
@@ -237,28 +237,42 @@ export function readWindowLocation(
 // A plain object keeps its own keys; any other state is wrapped.
 const HISTORY_INDEX_KEY = 'ɵcraftIndex';
 const HISTORY_STATE_KEY = 'ɵcraftState';
+// How many anchors were followed on the page of an entry: as many entries to
+// cross, on top of one, to reach the page before.
+const HISTORY_ANCHORS_KEY = 'ɵcraftAnchors';
 // How long a traversal asked by the application is waited for. The browser says
 // nothing when it does not move: a `beforeunload` prompt that is dismissed.
 const TRAVERSAL_TIMEOUT_MS = 1000;
 
-function withHistoryIndex(state: unknown, index: number | undefined): unknown {
+function withHistoryIndex(
+  state: unknown,
+  index: number | undefined,
+  anchors = 0,
+): unknown {
   if (index === undefined) return state;
-  if (state === null) return { [HISTORY_INDEX_KEY]: index };
+  const position = anchors
+    ? { [HISTORY_INDEX_KEY]: index, [HISTORY_ANCHORS_KEY]: anchors }
+    : { [HISTORY_INDEX_KEY]: index };
+  if (state === null) return position;
   if (Object.getPrototypeOf(state) === Object.prototype) {
-    return Object.assign({}, state, { [HISTORY_INDEX_KEY]: index });
+    return Object.assign({}, state, position);
   }
-  return { [HISTORY_STATE_KEY]: state, [HISTORY_INDEX_KEY]: index };
+  return { [HISTORY_STATE_KEY]: state, ...position };
 }
 
 function readHistoryState(raw: unknown): {
   state: unknown;
   index: number | undefined;
+  anchors: number;
 } {
   if (typeof raw !== 'object' || raw === null || !(HISTORY_INDEX_KEY in raw)) {
-    return { state: raw ?? null, index: undefined };
+    return { state: raw ?? null, index: undefined, anchors: 0 };
   }
-  const { [HISTORY_INDEX_KEY]: index, ...rest }: Record<string, unknown> =
-    Object.fromEntries(Object.entries(raw));
+  const {
+    [HISTORY_INDEX_KEY]: index,
+    [HISTORY_ANCHORS_KEY]: anchors,
+    ...rest
+  }: Record<string, unknown> = Object.fromEntries(Object.entries(raw));
   const state =
     HISTORY_STATE_KEY in rest
       ? rest[HISTORY_STATE_KEY]
@@ -268,7 +282,29 @@ function readHistoryState(raw: unknown): {
   return {
     state,
     index: typeof index === 'number' ? index : undefined,
+    anchors: typeof anchors === 'number' ? anchors : 0,
   };
+}
+
+/** Whether two locations differ at most by their anchor. */
+function isSamePage(a: CraftLocation, b: CraftLocation): boolean {
+  return (
+    ɵnormalizePathname(a.pathname) === ɵnormalizePathname(b.pathname) &&
+    a.search === b.search
+  );
+}
+
+/** Where the browser stands in its history, for those that say it. */
+function readEntryPosition(win: Window): number | undefined {
+  if (!('navigation' in win)) return undefined;
+  const { navigation } = win;
+  if (typeof navigation !== 'object' || navigation === null) return undefined;
+  if (!('currentEntry' in navigation)) return undefined;
+  const entry = navigation.currentEntry;
+  if (typeof entry !== 'object' || entry === null || !('index' in entry)) {
+    return undefined;
+  }
+  return typeof entry.index === 'number' ? entry.index : undefined;
 }
 
 export function createBrowserHistory(
@@ -282,9 +318,52 @@ export function createBrowserHistory(
   const interceptors = new Set<(next: CraftLocation) => boolean>();
   let disposed = false;
   let current = readWindowLocation(win, useHashLocation);
-  let { state: currentState, index: currentIndex } = readHistoryState(
-    win.history.state,
-  );
+  let {
+    state: currentState,
+    index: currentIndex,
+    anchors: currentAnchors,
+  } = readHistoryState(win.history.state);
+  // The first entry is numbered at once: an entry that arrives without a number
+  // is then a new one, made by an anchor, not one traversed back to.
+  if (currentIndex === undefined) {
+    try {
+      win.history.replaceState(
+        withHistoryIndex(win.history.state ?? null, 0),
+        '',
+      );
+      currentIndex = 0;
+    } catch {
+      // A sandboxed frame refuses: the first push will number it.
+    }
+  }
+  let position = readEntryPosition(win);
+
+  // A fragment link makes the browser add an entry the router did not write.
+  const numberAnchorEntry = (event: PopStateEvent): void => {
+    const before = position;
+    position = readEntryPosition(win);
+    // jsdom says `undefined` where a browser says `null`.
+    if ((event.state ?? null) !== null || currentIndex === undefined) return;
+    const next = readWindowLocation(win, useHashLocation);
+    if (!isSamePage(next, current)) return;
+    // The same address again replaces its entry, as `location.replace` does.
+    const added =
+      serializeLocation(next) === serializeLocation(current)
+        ? 0
+        : before === undefined || position === undefined
+          ? 1
+          : Math.sign(position - before);
+    // Behind where the user was: an older entry, whose place is unknown.
+    if (added < 0) return;
+    const index = currentIndex + added;
+    win.history.replaceState(
+      withHistoryIndex(null, index, currentAnchors + added),
+      '',
+    );
+    if (added && refusedMove && refusedMove.index >= index) {
+      refusedMove.gone = true;
+    }
+  };
   // Set while a refused move is being undone: the index being traversed back
   // to, and the writes waiting for the browser to be there.
   let restoring: number | undefined;
@@ -375,7 +454,7 @@ export function createBrowserHistory(
     } else {
       // An entry the router did not write has no known position.
       win.history.pushState(
-        withHistoryIndex(currentState, currentIndex),
+        withHistoryIndex(currentState, currentIndex, currentAnchors),
         '',
         toExternalCraftRouterUrl(serializeLocation(current), useHashLocation),
       );
@@ -415,16 +494,25 @@ export function createBrowserHistory(
         toExternalCraftRouterUrl(url, useHashLocation),
       );
       currentIndex += 1;
+      currentAnchors = 0;
       // A push drops the entries ahead.
       if (refusedMove && refusedMove.index >= currentIndex) {
         refusedMove.gone = true;
       }
     } else {
+      // Another page written over an anchor entry: that entry starts it.
+      const anchors = isSamePage(
+        readWindowLocation(win, useHashLocation),
+        parseUrl(url),
+      )
+        ? currentAnchors
+        : 0;
       win.history.replaceState(
-        withHistoryIndex(state, currentIndex),
+        withHistoryIndex(state, currentIndex, anchors),
         '',
         toExternalCraftRouterUrl(url, useHashLocation),
       );
+      currentAnchors = anchors;
       if (refusedMove && refusedMove.index === currentIndex) {
         refusedMove.gone = true;
       }
@@ -439,6 +527,7 @@ export function createBrowserHistory(
     const nextState = state === undefined ? null : state;
     if (restoring === undefined) {
       writeEntry(mode, url, nextState);
+      position = readEntryPosition(win);
       current = readWindowLocation(win, useHashLocation);
     } else {
       // The application moves now, the address once the browser is back.
@@ -451,6 +540,7 @@ export function createBrowserHistory(
 
   const onPopState = (event: PopStateEvent): void => {
     landed();
+    numberAnchorEntry(event);
     const arrived = readHistoryState(event.state ?? win.history.state);
     if (restoring !== undefined) {
       const back = arrived.index === restoring;
@@ -462,7 +552,11 @@ export function createBrowserHistory(
       // The move the blockers have just agreed to: they are not asked again.
       if (arrived.index === replaying.index) {
         current = readWindowLocation(win, useHashLocation);
-        ({ state: currentState, index: currentIndex } = arrived);
+        ({
+          state: currentState,
+          index: currentIndex,
+          anchors: currentAnchors,
+        } = arrived);
         replaying.arriving();
         notify('browser');
         endReplay(true);
@@ -472,7 +566,11 @@ export function createBrowserHistory(
     }
     if (!allowed(readWindowLocation(win, useHashLocation))) return;
     current = readWindowLocation(win, useHashLocation);
-    ({ state: currentState, index: currentIndex } = arrived);
+    ({
+      state: currentState,
+      index: currentIndex,
+      anchors: currentAnchors,
+    } = arrived);
     notify('browser');
   };
   win.addEventListener('popstate', onPopState);
@@ -485,9 +583,11 @@ export function createBrowserHistory(
     if (serializeLocation(next) === serializeLocation(current)) return;
     if (!allowed(next)) return;
     current = next;
-    ({ state: currentState, index: currentIndex } = readHistoryState(
-      win.history.state,
-    ));
+    ({
+      state: currentState,
+      index: currentIndex,
+      anchors: currentAnchors,
+    } = readHistoryState(win.history.state));
     notify('browser');
   };
   if (useHashLocation) win.addEventListener('hashchange', onHashChange);
@@ -513,14 +613,16 @@ export function createBrowserHistory(
       notify('programmatic');
     },
     back() {
-      // The index is written by the router: above 0, the entry before is its own.
-      if (!currentIndex) return false;
+      // The index is written by the router: the entries up to it are its own.
+      const entries = currentAnchors + 1;
+      if (currentIndex === undefined || currentIndex < entries) return false;
       // Already on the way, or a refused move is still being undone.
       if (leaving !== undefined || restoring !== undefined || replaying) {
         return true;
       }
       leaving = setTimeout(landed, TRAVERSAL_TIMEOUT_MS);
-      win.history.back();
+      if (entries === 1) win.history.back();
+      else win.history.go(-entries);
       return true;
     },
     intercept(allow) {

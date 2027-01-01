@@ -4,11 +4,7 @@ import { CraftTestBed } from './host/craft-test-bed';
 import { craftUse } from './craft-use';
 import { CraftRouter, provideCraftRouter } from './craft-router';
 import { ɵinjectCraftHistory } from './craft-router-tokens';
-import {
-  createBrowserHistory,
-  type ɵCraftRefusedLocation,
-  type ɵCraftReplay,
-} from './host/craft-router-runtime';
+import { createBrowserHistory } from './host/craft-router-runtime';
 import { craftSignal } from './host/craft-signal';
 
 class Page {}
@@ -259,6 +255,59 @@ describe('an address the history refuses', () => {
   });
 });
 
+describe('after an anchor', () => {
+  const anchor = async (hash: string) => {
+    window.location.hash = hash;
+    await settled();
+  };
+
+  it('goes back to the previous page, over the anchors', async () => {
+    const { router, visit, back } = setup();
+    await visit('/b');
+    await anchor('x');
+    await anchor('y');
+
+    expect(back()).toBe(true);
+    await settled();
+    expect(router.url).toBe('/a');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('takes the fallback on the first page, anchors or not', async () => {
+    const { back } = setup();
+    await anchor('x');
+    await anchor('y');
+    // Two anchors: one page of the application, which was never left.
+    expect(back()).toBe(false);
+  });
+
+  it('holds an anchor, and follows it on proceed() without another entry', async () => {
+    const { router, blocker, dirty, visit } = setup();
+    await visit('/b');
+    dirty.set(true);
+    await anchor('x');
+    expect(window.location.hash).toBe('');
+    const length = window.history.length;
+
+    await expect(blocker.proceed()).resolves.toBe(true);
+    expect(router.url).toBe('/b#x');
+    expect(window.history.length).toBe(length);
+  });
+
+  it('keeps the position of an entry read after a reload', async () => {
+    const first = createBrowserHistory(window);
+    first.push('/b');
+    first.push('/c');
+    first.dispose();
+    const reloaded = createBrowserHistory(window);
+
+    expect(reloaded.back!()).toBe(true);
+    await settled();
+    expect(window.location.pathname).toBe('/b');
+    reloaded.dispose();
+  });
+});
+
 describe('hash strategy', () => {
   it('replays a held Back without writing an entry', async () => {
     window.history.replaceState(null, '', '/#/a');
@@ -266,16 +315,19 @@ describe('hash strategy', () => {
     history.push('/b');
     history.push('/c');
     const length = window.history.length;
-    let replay: ɵCraftReplay | undefined;
-    const stop = history.intercept!((next: ɵCraftRefusedLocation) => {
-      replay = next.ɵreplay;
+    let replay: (() => Promise<boolean> | null) | undefined;
+    const stop = history.intercept!((next) => {
+      replay = () =>
+        (
+          next as { ɵreplay?: (arriving: () => void) => Promise<boolean> | null }
+        ).ɵreplay!(() => undefined);
       return false;
     });
 
     window.history.back();
     await settled();
     expect(history.get().pathname).toBe('/c');
-    await expect(replay!(() => undefined)).resolves.toBe(true);
+    await expect(replay!()).resolves.toBe(true);
     await settled();
 
     expect(history.get().pathname).toBe('/b');
