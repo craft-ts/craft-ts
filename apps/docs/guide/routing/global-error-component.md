@@ -92,17 +92,29 @@ the route's `errorComponent`, or else the global one.
 The failure is still reported: `navigateByUrl` rejects with the thrown error. It is not a typed
 exception, so `CraftGlobalError()` yields `null`.
 
-- If the error component throws too, the outlet stays empty. It does not try again. A server
-  render rejects with the first failure, and `CraftErrorHandler` receives what the component threw.
+- If the error component throws too, the outlet stays empty. It does not try again, and
+  `CraftErrorHandler` receives what the component threw.
 - A layout that mounts its nested page along with itself fails with it: the outer outlet shows the
   error screen. A page that fails inside a layout already on screen replaces only that page.
 - The first page an application mounts has no navigation to reject: the mount itself fails, with no
   error screen.
-- A server request still fails. Its status never becomes a `200` with an error screen. While the
-  client takes over server HTML, that HTML is left in place.
+- A server request still fails, and draws no error screen. Its status never becomes a `200` with
+  one. While the client takes over server HTML, that HTML is left in place.
 
 The same clean-up applies outside the router: a failed `bootstrapCraft` or `mountCraftComponent`
 leaves the host as it found it.
+
+## An error component that throws
+
+The outlet stays empty, whether the screen is a route's `errorComponent`, the one given to
+`withErrorComponent()` (also when a handler answers `globalError()`) or the one a handler renders
+with `renderComponent()`. Who receives what the screen threw depends on where it was drawn:
+
+- in a server render, `CraftErrorHandler` does, and `renderCraft` rejects with the failure the
+  screen was to show;
+- in the browser, nothing catches it: it is an unhandled promise rejection, and `CraftErrorHandler`
+  does not receive it. The screen of a [page that fails to render](#a-page-that-fails-to-render) is
+  the exception: there, `CraftErrorHandler` does.
 
 ## Default behaviour
 

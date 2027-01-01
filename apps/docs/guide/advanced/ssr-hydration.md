@@ -93,7 +93,8 @@ The error screen must be an error component. A handler that answers
 `CraftGlobalError`, leaves the render with no page, and it rejects.
 
 The server waits for a lazy error component. One that has not answered after
-`timeoutMs` makes the render reject with the timeout. The client loads it again
+`timeoutMs` makes the render reject with the timeout, even when another
+navigation has replaced the one that failed. The client loads it again
 while it takes over the HTML, so the error screen is drawn a second time.
 
 Failures are still reported to `CraftErrorHandler` as before. A handler that
