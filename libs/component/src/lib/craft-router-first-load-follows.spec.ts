@@ -89,12 +89,16 @@ describe.each([
       return div([
         ifNode(
           'one',
-          () => router.url.includes('s=1'),
+          function* () {
+            return router.url.includes('s=1');
+          },
           () => A({}),
         ),
         ifNode(
           'two',
-          () => router.url.includes('s=2'),
+          function* () {
+            return router.url.includes('s=2');
+          },
           () => B({}),
         ),
       ]);
