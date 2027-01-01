@@ -3,6 +3,7 @@ import { ɵcraftRouteStep } from './craft-route-step';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
+import { ɵCRAFT_DRAWN_WRITES } from './craft-drawing';
 import {
   CraftErrorHandler,
   DestroyRef,
@@ -1336,6 +1337,22 @@ function provideCraftRouterRuntime(
       const errorHandler =
         inject(CraftErrorHandler, { optional: true }) ??
         new CraftErrorHandler();
+      const tracker = ɵinjectCraftRouteActivationTracker();
+      const allows = craftNavigationBounds(
+        tracker,
+        ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
+        (error) => errorHandler.handleError(error),
+      );
+      // The addresses drawings write by themselves count as their navigations
+      // do, and are waited for until they are written.
+      ɵinjectCraftAppState(ɵCRAFT_DRAWN_WRITES).hold = (url, shown) => {
+        const write = {};
+        const release = () => tracker.release(write);
+        tracker.hold(write);
+        if (allows(url, () => shown, undefined)) return release;
+        release();
+        return null;
+      };
       const router = createNativeCraftRouter(
         injectCraftHistory(),
         injectCraftLocation(),
@@ -1346,16 +1363,11 @@ function provideCraftRouterRuntime(
         inject(CraftInjector),
         ɵinjectCraftRouteChainRunner(),
         ɵinjectCraftTemporalRuntime(),
-        craftNavigationBounds(
-          ɵinjectCraftRouteActivationTracker(),
-          ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
-          (error) => errorHandler.handleError(error),
-        ),
+        allows,
         ɵinjectCraftAppState(ɵCRAFT_NAVIGATION_SETTLE),
       );
       const win = ɵinjectCraftPlatform()?.window ?? globalThis.window;
       if (scrollRestoration && win) {
-        const tracker = ɵinjectCraftRouteActivationTracker();
         const stop = installCraftScrollRestoration(router, win, (listener) =>
           tracker.subscribe(listener),
         );

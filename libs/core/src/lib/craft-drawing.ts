@@ -1,3 +1,5 @@
+import { ɵcraftAppState } from './host/craft-app-state';
+
 /**
  * Whether a component body is running: what it asks of the router is asked
  * while a page is being drawn, not by someone.
@@ -30,3 +32,13 @@ export function ɵcraftNextPage(): void {
 export function ɵcraftPageNumber(): number {
   return pages;
 }
+
+/**
+ * What the router of an application says about an address a drawing is about to
+ * write by itself: `null` once it is past the bound, else what to call when the
+ * address is written. Absent without a router.
+ */
+export const ɵCRAFT_DRAWN_WRITES = ɵcraftAppState(
+  'CraftDrawnWrites',
+  (): { hold?: (url: string, shown: string) => (() => void) | null } => ({}),
+);

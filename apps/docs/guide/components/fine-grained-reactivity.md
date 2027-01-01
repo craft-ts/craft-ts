@@ -286,6 +286,10 @@ and reported once to the error handler. All the calls of one page count for one:
 a list whose rows each write their query is not a loop. Going to the address
 already shown does not count either.
 
+The typed query params follow the same rule. A page that writes them while it is
+drawn is not written again for the same values, and writes that change them at
+every drawing are cut after 20 pages, with the same error.
+
 A page behind a guard is drawn again when its query changes. If its components
 write different queries at every drawing, such a page never stays, and it is cut
 in the same way: write the query from an event, a method or the guard.
