@@ -81,6 +81,10 @@ interface Setup {
   readonly deep?: boolean;
   /** What the live guard of the page creates fails to end. */
   readonly guardEndThrows?: boolean;
+  /** Only the ends of these judgements fail. */
+  readonly failingEnds?: readonly number[];
+  /** A parent with no component guards the page too, on the same outlet. */
+  readonly twoGuards?: boolean;
 }
 
 async function mount({
@@ -95,10 +99,14 @@ async function mount({
   errorScreen = false,
   deep = false,
   guardEndThrows = false,
+  failingEnds,
+  twoGuards = false,
 }: Setup = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const allowed = signal(true);
+  /** What the guard of the parent answers, under `twoGuards`. */
+  const parentAllowed = signal(true);
   const departure = gate();
   const second = gate();
   /** Holds the children of `/late` back before they fail to load. */
@@ -143,7 +151,9 @@ async function mount({
         // The first judgement is the entry: what it creates goes with the route.
         // The next ones belong to the live guard.
         log.push(run === 1 ? '-route' : '-judgement');
-        if (guardEndThrows && run > 1) throw new Error('guard end failed');
+        if (failingEnds?.includes(run) ?? (guardEndThrows && run > 1)) {
+          throw new Error('guard end failed');
+        }
       });
       if (allowed()) return true;
       if (refusal === 'throw') throw new Error('guard boom');
@@ -200,6 +210,24 @@ async function mount({
         : {},
     ),
     held('q', Second, second),
+    ...(twoGuards
+      ? [
+          {
+            path: 'g',
+            canActivate: function* () {
+              return parentAllowed()
+                ? true
+                : craftException({ _tag: 'Closed' as const });
+            },
+            handleExceptions: {
+              Closed: craftExceptionHandler(function* ({ redirectUrl }) {
+                return redirectUrl(redirection);
+              }),
+            },
+            children: compile({ path: 'n', ...guarded }),
+          },
+        ]
+      : []),
   ];
   const inner = deep
     ? compile({ path: 's', component: Layout, children: compile(...pages) })
@@ -215,6 +243,7 @@ async function mount({
           { path: 'other', component: Other },
           { path: 'login', component: Login },
           { path: 'gone', redirectTo: () => null },
+          { path: 'closed', component: Other, canActivate: () => false },
           {
             path: 'late',
             loadChildren: () =>
@@ -270,7 +299,7 @@ async function mount({
       await rendered.flush();
     }
   };
-  const base = deep ? '/s/s' : nested ? '/s' : '';
+  const base = deep ? '/s/s' : nested ? '/s' : twoGuards ? '/g' : '';
   await settle();
   void router.navigateByUrl(`${base}/n`);
   await settle();
@@ -292,6 +321,7 @@ async function mount({
   return {
     router,
     allowed,
+    parentAllowed,
     departure,
     second,
     late,
@@ -1068,4 +1098,109 @@ describe('a guard of the page left that fails to end', () => {
       expect([...app.live]).toEqual([]);
     },
   );
+});
+
+describe('a refused page its guard allows again', () => {
+  it.each([
+    ['at the top, towards a guard still waiting', {}, '/held', 'SECRET'],
+    [
+      'in a child outlet, towards a guard still waiting',
+      { nested: true },
+      '/held',
+      'LAYOUT SECRET',
+    ],
+    ['at the top, towards children still loading', {}, '/late/child', 'SECRET'],
+    [
+      'in a child outlet, towards children still loading',
+      { nested: true },
+      '/late/child',
+      'LAYOUT SECRET',
+    ],
+  ] as const)(
+    'stays when a departure then leads nowhere, %s',
+    async (_, options, redirection, shown) => {
+      const app = await mount({ ...options, redirection });
+      app.allowed.set(false);
+      await app.settle();
+      app.allowed.set(true);
+      await app.settle();
+      await app.leave('/gone');
+
+      expect(app.screen()[1]).toBe(shown);
+      expect(app.answered).toEqual(['/gone false']);
+      expect(app.live.size).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    ['its own guard', 'allowed'],
+    ['the guard of its parent', 'parentAllowed'],
+  ] as const)(
+    'goes while another guard still refuses it, %s open again',
+    async (_, reopened) => {
+      const app = await mount({ twoGuards: true, redirection: '/held' });
+      app.allowed.set(false);
+      await app.settle();
+      app.parentAllowed.set(false);
+      await app.settle();
+      app[reopened].set(true);
+      await app.settle();
+      await app.leave('/gone');
+
+      expect(app.screen()[1]).toBe('');
+    },
+  );
+
+  it('stays when both guards allow it again', async () => {
+    const app = await mount({ twoGuards: true, redirection: '/held' });
+    app.allowed.set(false);
+    await app.settle();
+    app.parentAllowed.set(false);
+    await app.settle();
+    app.allowed.set(true);
+    app.parentAllowed.set(true);
+    await app.settle();
+    await app.leave('/gone');
+
+    expect(app.screen()[1]).toBe('SECRET');
+  });
+});
+
+describe('a refused page whose redirection is refused too', () => {
+  it('goes back to the page before it', async () => {
+    const app = await mount({ redirection: '/closed' });
+
+    app.allowed.set(false);
+    await app.settle();
+
+    expect(app.screen()[1]).toBe('START');
+  });
+});
+
+describe('a refused page asked again once allowed, its guard failing to end', () => {
+  it.each([
+    ['at the top', {}, 'SECRET'],
+    ['in a child outlet', { nested: true }, 'LAYOUT SECRET'],
+  ] as const)('comes back %s', async (_, options, shown) => {
+    const app = await mount({
+      ...options,
+      redirection: '/gone',
+      // The end of a refusal's own judgement would also reject out of reach:
+      // an older defect, not the one proved here.
+      failingEnds: [2, 4],
+    });
+    const attempt = async (step: () => unknown) => {
+      try {
+        await step();
+        await app.settle();
+      } catch {
+        // The failure of a guard that ends while it is judged again.
+      }
+    };
+    await attempt(() => app.allowed.set(false));
+    await attempt(() => app.allowed.set(true));
+    await attempt(() => app.go('/n'));
+
+    expect(app.screen()[1]).toBe(shown);
+  });
 });

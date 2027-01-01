@@ -392,6 +392,10 @@ export class CraftRouterOutletController {
   private _deadEnd: 'refused' | number | null = null;
   /** The page on screen is refused, and awaits where its refusal sends. */
   private _refusedOnScreen = false;
+  /** The live guards whose last answer refuses their page. */
+  private readonly _refusing = new Set<object>();
+  /** The page being left is refused: its guards only keep `_refusing` true. */
+  private _leftRefused = false;
 
   get isActivated(): boolean {
     return this._match !== null;
@@ -597,7 +601,7 @@ export class CraftRouterOutletController {
     }
     this._deadEnd = this._routeNavigationId ?? null;
     // Where a refusal sends may be this dead end: the page it refused goes.
-    if (this._refusedOnScreen) return this.clearTarget();
+    if (this._refusedOnScreen && this._refusing.size) return this.clearTarget();
     const displayed = this.displayedInjector();
     this._returnedTo = null;
     for (const scope of this._heldScopes) {
@@ -649,10 +653,17 @@ export class CraftRouterOutletController {
       return;
     }
 
-    if (this._match && this._admission === 'admitted') {
-      this._previousUrl = serializeLocation(this._match);
-      // The page stays on screen until the next one replaces it: still guarded.
+    const admitted = this._admission === 'admitted';
+    if (
+      this._match &&
+      (admitted || (this._refusedOnScreen && this._appeared))
+    ) {
+      // Where a refusal goes back to is a page that was admitted.
+      if (admitted) this._previousUrl = serializeLocation(this._match);
+      // The page stays on screen until the next one replaces it: still guarded,
+      // and so is a refused one, which its guards may allow again.
       this._leftGuards = this._liveGuards;
+      this._leftRefused = !admitted;
       this._liveGuards = [];
     }
     this.teardown();
@@ -1499,6 +1510,7 @@ export class CraftRouterOutletController {
     for (const level of levelsToRun(scope.levels)) {
       const { guard, reactiveGuards } = level.meta;
       if (reactiveGuards === false || !guard) continue;
+      const self = {};
       const watch = ɵwatchCraftLiveGuard(
         () => {
           const { route, state } = stepSnapshots(
@@ -1510,9 +1522,13 @@ export class CraftRouterOutletController {
         level.injector,
         level.awaited,
         (result) => {
+          if (result.kind === 'refused' || result.kind === 'exception') {
+            this._refusing.add(self);
+          } else this._refusing.delete(self);
           // The outlet has gone on to another page, and this one is still on
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {
+            if (this._leftRefused) return;
             if (result.kind === 'refused' || result.kind === 'exception') {
               untracked(() => {
                 this.removeLeftPage(result);
@@ -1540,7 +1556,10 @@ export class CraftRouterOutletController {
           );
         },
       );
-      this._liveGuards.push(() => watch.destroy());
+      this._liveGuards.push(() => {
+        this._refusing.delete(self);
+        watch.destroy();
+      });
     }
   }
 
