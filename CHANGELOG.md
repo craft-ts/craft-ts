@@ -52,6 +52,26 @@
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.
+- **core: an error component that throws is heard in the browser.** What an
+  error screen threw while drawing was an unhandled promise rejection, or went
+  to `reportError` under a view transition. `CraftErrorHandler` now receives it,
+  once, and the outlet stays empty as before.
+- **core: a lazy error component that fails to load is heard.** Its loading
+  error appeared nowhere. `CraftErrorHandler` now receives it, once, in the
+  browser and in a server render. The render still rejects with the failure the
+  screen was to show.
+- **core: a server render rejects a guard that redirects to another host.** It
+  resolved with an empty page and reported nothing. The error names the refused
+  address and the target, and goes to `CraftErrorHandler` once. An absolute
+  address of the origin declared with `provideCraftPublicOrigin()` now renders
+  its page; without that declaration, every absolute address is rejected.
+- **core: a guard redirecting to a refused address is heard in the browser.**
+  What the history does not write, such as another host, was an unhandled
+  promise rejection. `CraftErrorHandler` now receives it once, with the
+  refusal as `cause`; the address and the outlet stay as before. With
+  `withHashLocation()`, the target is written behind `#` as before.
+- **core: a server render tells `CraftErrorHandler` of a guard redirecting to
+  its own address.** The render rejected and the handler received nothing.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.

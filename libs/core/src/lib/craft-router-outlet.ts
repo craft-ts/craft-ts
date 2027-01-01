@@ -52,6 +52,7 @@ import {
   ɵretryNavigateWhen,
 } from './craft-navigate-when';
 import { ɵCRAFT_HEAD_STORE } from './craft-route-head-host';
+import { ɵinjectCraftPublicOrigin } from './craft-route-head';
 import { CRAFT_ROUTE_SINKS } from './craft-route-sinks';
 import {
   canReuseScope,
@@ -247,6 +248,65 @@ const PAGE_HOLDERS = new WeakMap<
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
 
+/** What `pushState` throws at an address it does not write. */
+const isHistoryRefusal = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'name' in error &&
+  error.name === 'SecurityError';
+
+/**
+ * `target` as `new URL` reads it, and a browser with it: without the spaces and
+ * controls at its ends, nor any tab or line break.
+ */
+const asAddress = (target: string): string =>
+  target.replace(/^[^!-\uffff]+|[^!-\uffff]+$/g, '').replace(/[\t\n\r]/g, '');
+
+/**
+ * For a server: an absolute `target` read against the address the application is
+ * served from, `null` for one relative to it, or why the router cannot go there.
+ */
+function readAbsoluteTarget(
+  target: string,
+  refused: string | null,
+  base: string | null,
+): URL | Error | null {
+  const address = asAddress(target);
+  if (!/^([a-z][a-z\d+.-]*:|[/\\]{2})/i.test(address)) return null;
+  const cannot = (why: string): Error =>
+    new Error(
+      `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
+    );
+  const served = base ? new URL(base) : null;
+  let url: URL;
+  try {
+    // A host nothing has: only to read the address when ours is unknown.
+    url = new URL(address, served ?? 'http://unknown.invalid');
+  } catch {
+    return cannot('is not an address the router can read: redirect to a path');
+  }
+  if (!served) {
+    return cannot(
+      'is an absolute address, and the server does not know the one it is served from: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path',
+    );
+  }
+  // `mailto:` and `blob:` have no host: they do not go to another one.
+  if (url.hostname && url.hostname !== served.hostname) {
+    return cannot(
+      'goes to another host: redirect to a path of the application',
+    );
+  }
+  // `pushState` refuses another scheme, another port and a user name.
+  return url.protocol === served.protocol &&
+    url.port === served.port &&
+    !url.username &&
+    !url.password
+    ? url
+    : cannot(
+        'is not an address of the application: redirect to a path of the application',
+      );
+}
+
 /** Fails with `cause` when there is no screen to show it, and one is still due. */
 async function requireScreen(
   resolving: Promise<unknown>,
@@ -290,6 +350,7 @@ export class CraftRouterOutletController {
   private readonly viewTransitionSkipBlank =
     ɵinjectCraftViewTransitionSkipBlank();
   private readonly startViewTransition = ɵinjectCraftStartViewTransition();
+  private readonly publicOrigin = ɵinjectCraftPublicOrigin();
   private readonly syncTemplateFlush = ɵinjectCraftSyncTemplateFlush();
   private readonly viewTransitionSink =
     ɵinjectCraftViewTransition() as unknown as {
@@ -1124,32 +1185,71 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
-    if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      const loop = ɵredirectLoopError(redirections);
-      ɵfailCraftRender(this.ssrRuntime, loop);
-      ɵhandleCraftError(this.errorHandler, loop);
+    // A browser is not prejudged: its history alone knows what it accepts.
+    const absolute = this.ssrRuntime
+      ? readAbsoluteTarget(target, refused, this.publicOrigin)
+      : null;
+    const broken =
+      redirections.length > ɵCRAFT_MAX_REDIRECTS
+        ? ɵredirectLoopError(redirections)
+        : absolute instanceof Error
+          ? absolute
+          : null;
+    if (broken) {
+      ɵfailCraftRender(this.ssrRuntime, broken);
       redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
+      // Last: a handler that navigates finds the outlet free.
+      ɵhandleCraftError(this.errorHandler, broken);
       return;
     }
+    // The history of a server reads a path only: a browser resolves the rest.
+    const address = !this.ssrRuntime
+      ? target
+      : absolute instanceof URL
+        ? `${absolute.pathname}${absolute.search}${absolute.hash}`
+        : asAddress(target);
     this._redirectedFrom = refused;
     this._redirecting = true;
     let failed = true;
+    let unwritable: Error | null = null;
+    // What a server fails with, its address having stayed: a browser only warns.
+    let stuck: Error | null = null;
+    const from = this.router.url;
     try {
-      await this.router.navigateByUrl(target, this.guardAnswer());
+      await this.router.navigateByUrl(address, this.guardAnswer());
       failed = false;
+    } catch (error) {
+      // Only an address a browser's history did not write: the rest is not ours.
+      if (
+        this.ssrRuntime ||
+        !isHistoryRefusal(error) ||
+        this.router.url !== from
+      ) {
+        throw error;
+      }
+      unwritable = new Error(
+        `[craft router] The redirection of "${refused}" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
+        { cause: error },
+      );
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.settle.fail(this._wait);
         this.clearTarget();
         const stayed = `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`;
-        console.warn(stayed);
         // A redirection that threw says so itself.
-        if (!failed) ɵfailCraftRender(this.ssrRuntime, new Error(stayed));
+        if (!unwritable) console.warn(stayed);
+        if (!failed && this.ssrRuntime) {
+          stuck = new Error(stayed);
+          ɵfailCraftRender(this.ssrRuntime, stuck);
+        }
       }
     }
+    // Last: a handler that navigates finds the outlet free.
+    const said = unwritable ?? stuck;
+    if (said) ɵhandleCraftError(this.errorHandler, said);
   }
 
   /**
@@ -1198,6 +1298,8 @@ export class CraftRouterOutletController {
     onCommit?: () => void,
     /** Set when `component` is the page of the route, not a pending or error one. */
     page?: CraftPageRender,
+    /** Takes what drawing throws, which otherwise goes to the caller. */
+    drawFailed?: (error: unknown) => void,
   ): void {
     // A page left shows nothing new: neither the page of a child route whose
     // guards answer late, nor its pending or error component.
@@ -1206,7 +1308,14 @@ export class CraftRouterOutletController {
       // A page or an error screen, not a pending component: it has answered.
       if (onCommit) {
         this._keptOff = () =>
-          this.showComponent(component, injector, target, onCommit, page);
+          this.showComponent(
+            component,
+            injector,
+            target,
+            onCommit,
+            page,
+            drawFailed,
+          );
       }
       this.routeActivationTracker.release(this);
       return true;
@@ -1261,7 +1370,9 @@ export class CraftRouterOutletController {
       } catch (error) {
         this.settle.fail(this._wait);
         this.routeActivationTracker.release(this);
-        throw error;
+        if (!drawFailed) throw error;
+        drawFailed(error);
+        return false;
       } finally {
         if (page) page.state = 'rendered';
       }
@@ -1470,6 +1581,8 @@ export class CraftRouterOutletController {
       }
       resolved = await resolving;
     } catch (error) {
+      // A screen that does not load is said even when no longer wanted.
+      ɵhandleCraftError(this.errorHandler, error);
       if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
@@ -1507,14 +1620,20 @@ export class CraftRouterOutletController {
         component ? renderedException : undefined,
       );
     };
-    try {
-      this.showComponent(component, injector, target, shown);
-    } catch (thrown) {
-      if (!this.ssrRuntime) throw thrown;
-      // An error screen that throws while drawing leaves the server nothing.
-      ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? thrown);
-      ɵhandleCraftError(this.errorHandler, thrown);
-    }
+    // No caller is left to take what the screen throws, and a view transition
+    // draws it later: the application has it from here.
+    this.showComponent(
+      component,
+      injector,
+      target,
+      shown,
+      undefined,
+      (error) => {
+        // An error screen that throws while drawing leaves the server nothing.
+        ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? error);
+        ɵhandleCraftError(this.errorHandler, error);
+      },
+    );
   }
 
   /** The page of this outlet is on screen: what the head may say of it. */
