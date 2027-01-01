@@ -375,7 +375,7 @@ describe('asked while the browser is on the way', () => {
     const { router, history, blocker, browser } = await agreed();
     const errors: string[] = [];
     // A browser reports what a timer throws; here it would end the test run.
-    const timer = window.setTimeout.bind(window);
+    const timer = globalThis.setTimeout;
     vi.spyOn(window, 'setTimeout').mockImplementation((handler, delay) =>
       timer(() => {
         try {

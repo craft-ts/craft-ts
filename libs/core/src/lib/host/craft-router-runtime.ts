@@ -25,7 +25,9 @@ type RefusedMove = { index: number; url: string; gone: boolean };
 type Replay = {
   readonly index: number;
   readonly arriving: () => void;
-  readonly done: (arrived: boolean | Promise<boolean>) => void;
+  readonly done: (arrived: boolean) => void;
+  /** What a listener of the arrival threw. */
+  readonly fail: (error: unknown) => void;
   readonly timer: number;
   /** The application asked for another page since. */
   superseded?: boolean;
@@ -364,11 +366,12 @@ export function createBrowserHistory(
         return serializeLocation(current) === move.url ? alreadyThere : null;
       }
       endReplay(false);
-      return new Promise<boolean>((done) => {
+      return new Promise<boolean>((done, fail) => {
         replaying = {
           index: move.index,
           arriving,
           done,
+          fail,
           timer: win.setTimeout(() => {
             const started = restoring === move.index;
             endReplay(false);
@@ -395,13 +398,13 @@ export function createBrowserHistory(
     current = next;
     currentState = state;
     restored();
-    replay.done(
-      (async () => {
-        replay.arriving();
-        notify('browser');
-        return true;
-      })(),
-    );
+    try {
+      replay.arriving();
+      notify('browser');
+      replay.done(true);
+    } catch (error) {
+      replay.fail(error);
+    }
   };
 
   // The browser has already moved: ask the interceptors, and if one refuses,
@@ -414,7 +417,7 @@ export function createBrowserHistory(
         : 0;
     // Claimed before asking: an interceptor may navigate right away.
     if (delta) restoring = currentIndex;
-    const move =
+    const move: RefusedMove | undefined =
       delta && index !== undefined
         ? { index, url: serializeLocation(next), gone: false }
         : undefined;
