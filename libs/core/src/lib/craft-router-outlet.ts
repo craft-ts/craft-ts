@@ -524,7 +524,7 @@ export class CraftRouterOutletController {
   }
 
   deactivate(): void {
-    this.teardown();
+    this.replacePage();
     this.headStore.remove(this);
     this._match = null;
     this._scope = null;
@@ -564,7 +564,7 @@ export class CraftRouterOutletController {
       return;
     }
     const state = this.state();
-    this.teardown();
+    this.replacePage();
     // Nothing was admitted: the next match activates again, even for this route.
     this._admission = 'refused';
     this._adoptedOutcome = null;
@@ -663,7 +663,7 @@ export class CraftRouterOutletController {
       this._leftRefused = !admitted && this._refusing.size > 0;
       this._liveGuards = [];
     }
-    this.teardown();
+    this.replacePage();
     // The page left stays on screen for now: its head stays as it is.
     this.headStore.freezeWithin(this);
     this._match = activated;
@@ -1321,7 +1321,7 @@ export class CraftRouterOutletController {
     // Read from the top: the routes of the page being left have no say.
     const component = this.routeLoadErrorComponentFor(this.rootInjector);
     if (!component) return;
-    this.teardown();
+    this.replacePage();
     this._match = null;
     this._scope = null;
     this._adoptedOutcome = null;
@@ -1609,12 +1609,22 @@ export class CraftRouterOutletController {
     const guards = this._leftGuards;
     if (guards.length === 0) return;
     this._leftGuards = [];
-    // Often in the middle of a swap: what fails to end stops nothing else.
+    this.releaseGuards(guards);
+  }
+
+  /** Often in the middle of a swap: what fails to end stops nothing else. */
+  private releaseGuards(guards: (() => void)[]): void {
     try {
       runCraftCleanups(guards);
     } catch (error) {
       this.errorHandler.handleError(error);
     }
+  }
+
+  /** `teardown` for an outlet that goes on: a guard failing to end is reported. */
+  private replacePage(): void {
+    this.releaseGuards(this._liveGuards.splice(0));
+    this.teardown();
   }
 
   /** The page is there: follows the reasons its routes give to leave it. */

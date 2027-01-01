@@ -1293,11 +1293,8 @@ describe('a refused page asked again once allowed, its guard failing to end', ()
         // The failure of a guard that ends while it is judged again.
       }
     };
-    // Allowed again while the refusal is still taking the page away.
-    await attempt(() => {
-      app.allowed.set(false);
-      app.allowed.set(true);
-    });
+    await attempt(() => app.allowed.set(false));
+    await attempt(() => app.allowed.set(true));
     await attempt(() => app.go('/n'));
 
     expect(app.screen()[1]).toBe(shown);
@@ -1343,5 +1340,46 @@ describe.each([
     await app.settle();
 
     expect(reported()).toEqual(['Error: guard boom']);
+  });
+});
+
+describe('a guard that fails to end as its refused page is replaced', () => {
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+  ])('answers, and shows the page asked again, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      redirection: '/gone',
+      failingEnds: [2, 4],
+    });
+    app.allowed.set(false);
+    await app.settle();
+    app.allowed.set(true);
+    await app.settle();
+
+    await app.go('/n');
+
+    const layout = app.base ? 'LAYOUT ' : '';
+    expect(app.answered).toEqual(['/n true']);
+    expect(app.screen()).toEqual([`${app.base}/n`, `${layout}SECRET`]);
+  });
+
+  it.each([
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+  ])('answers, and shows the next page, %s', async (_, options) => {
+    const app = await mount({
+      ...options,
+      redirection: '/gone',
+      failingEnds: [2, 3],
+    });
+    app.allowed.set(false);
+    await app.settle();
+
+    await app.leave('/other');
+
+    expect(app.answered).toEqual(['/other true']);
+    expect(app.screen()).toEqual(['/other', 'OTHER']);
   });
 });
