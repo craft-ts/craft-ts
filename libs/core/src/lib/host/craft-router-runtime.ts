@@ -25,6 +25,9 @@ type RefusedMove = { index: number; url: string; gone: boolean };
  * A move the browser was asked to make and has not made yet: a refused move
  * being undone, a Back of the application, or a refused move made again.
  */
+/** An entry the browser stands on: its position, when it says, and its address. */
+type Seen = { readonly position: number | undefined; readonly href: string };
+
 type Flight = {
   /** The index of the entry it leads to. */
   readonly to: number;
@@ -362,7 +365,7 @@ export function createBrowserHistory(
     }
   }
   // The entry the browser stands on, as it was last seen.
-  const look = () => ({
+  const look = (): Seen => ({
     position: readEntryPosition(win),
     href: win.location.href,
   });
@@ -371,7 +374,7 @@ export function createBrowserHistory(
   // A fragment link makes the browser add an entry the router did not write.
   const numberAnchorEntry = (
     event: PopStateEvent,
-    before: ReturnType<typeof look>,
+    before: Seen,
   ): void => {
     // jsdom says `undefined` where a browser says `null`.
     if ((event.state ?? null) !== null || currentIndex === undefined) return;
