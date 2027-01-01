@@ -131,10 +131,8 @@ describe.each([
       async (size) => {
         const app = await visit(size, (_, index) => `/w?s=${index}`);
 
-        // At the first load nothing draws them again, so nothing loops.
-        const loops = !(load && !guard);
-        expect(app.errors()).toHaveLength(loops ? 1 : 0);
-        if (loops) expect(app.errors()[0]).toContain('while being drawn');
+        expect(app.errors()).toHaveLength(1);
+        expect(app.errors()[0]).toContain('while being drawn');
         expect(app.url()).toMatch(/^\/w\?s=\d$/);
         expect(app.view()).toBe('k'.repeat(size));
       },

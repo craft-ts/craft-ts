@@ -3,7 +3,11 @@ import { ɵcraftRouteStep } from './craft-route-step';
 import { ɵinjectCraftSsrRuntime } from './craft-ssr';
 import { isQueryDefaults } from './query-params-defaults';
 import { ɵinjectCraftAppState } from './host/craft-app-state';
-import { ɵCRAFT_DRAWN_WRITES, ɵcraftIsDrawing } from './craft-drawing';
+import {
+  ɵCRAFT_DRAWN_WRITES,
+  ɵcraftIsDrawing,
+  ɵcraftNextPage,
+} from './craft-drawing';
 import {
   CraftErrorHandler,
   DestroyRef,
@@ -1055,6 +1059,9 @@ function provideRouterActivatedRoute(): CraftServiceProvider {
   });
 }
 
+/** The addresses published a second time, for those drawn before. */
+const PUBLISHED_AGAIN = new WeakSet<object>();
+
 function provideCraftRouterRuntime(
   routes: readonly CraftCompiledRoute[] = [],
   useHashLocation = false,
@@ -1083,18 +1090,51 @@ function provideCraftRouterRuntime(
     provideCraftLocation((() => {
       const history = injectCraftHistory();
       const location = craftSignal(history.get());
+      const tracker = ɵinjectCraftRouteActivationTracker();
+      let again = false;
+      let disposed = false;
+      const onServer = ɵinjectCraftPlatform()?.kind === 'server';
+      // What a drawing writes does not reach those being drawn for the first
+      // time: they have read the address before. It is published once more.
+      const publishAgain = () => {
+        // A server draws once: it answers with what it has drawn.
+        if (again || onServer) return;
+        again = true;
+        const publication = {};
+        tracker.hold(publication);
+        queueMicrotask(() => {
+          again = false;
+          // Each turn counts as a page for the bound, or it could go on for ever.
+          ɵcraftNextPage();
+          try {
+            if (disposed) return;
+            const copy = { ...untracked(location) };
+            PUBLISHED_AGAIN.add(copy);
+            location.set(copy);
+          } finally {
+            tracker.release(publication);
+          }
+        });
+      };
       const stop = history.listen((next) => {
+        if (!ɵcraftIsDrawing()) {
+          location.set(next);
+          return;
+        }
         // A drawing that writes the address already shown changes nothing:
         // what reads it would be drawn again, and write it again, for ever.
         if (
-          ɵcraftIsDrawing() &&
           serializeLocation(next) === serializeLocation(untracked(location))
         ) {
           return;
         }
         location.set(next);
+        publishAgain();
       });
-      inject(DestroyRef).onDestroy(stop);
+      inject(DestroyRef).onDestroy(() => {
+        disposed = true;
+        stop();
+      });
       return location;
     }) as unknown as CraftWritableSignal<RuntimeCraftLocation>) as unknown as Provider,
     provideCraftMatch((() => {
@@ -1231,9 +1271,11 @@ function provideCraftRouterRuntime(
       // there: the address it writes is matched once this run is over.
       const matchAddress = (nextLocation: CraftLocation) => {
         // One pass only: the same object may come back for a later visit.
+        settle.handled(nextLocation);
+        // Matched already: only its readers are told again.
+        if (PUBLISHED_AGAIN.has(nextLocation)) return;
         const own = rewritten;
         rewritten = undefined;
-        settle.handled(nextLocation);
         if (nextLocation === own) return;
         const current = ++generation;
         leaveNavigation?.();

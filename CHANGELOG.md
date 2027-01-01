@@ -2,6 +2,11 @@
 
 ### 🩹 Fixes
 
+- **core: the view follows the address a page moved to while drawn.** A
+  component calling `navigateByUrl` to another query of its own page changed the
+  address and stayed on the previous view, as two `ifNode` blocks could. The
+  address is now published once more after such a drawing, so what reads
+  `router.url` is drawn once more. A server render is unchanged.
 - **core: components that write the address already shown while drawn no longer
   raise a reactive cycle.** Two components of one page that read `router.url`
   and write their query key at every drawing woke each other until
