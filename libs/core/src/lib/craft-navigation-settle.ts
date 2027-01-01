@@ -32,6 +32,8 @@ function createWait(address: string): ɵCraftNavigationWait {
 /** What an application does with its wait. */
 export interface ɵCraftNavigationSettle {
   readonly pending: ɵCraftNavigationWait | null;
+  /** The router has stopped with the application: nothing is left to tell. */
+  readonly destroyed: boolean;
   redirections: string[];
   readonly returns: readonly string[];
   newRow(): void;
@@ -136,6 +138,9 @@ function createCraftNavigationSettle(): ɵCraftNavigationSettle {
   return {
     get pending() {
       return pending;
+    },
+    get destroyed() {
+      return destroyed;
     },
     redirections,
     returns: returns as readonly string[],

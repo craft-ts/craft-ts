@@ -242,13 +242,6 @@ type CraftRouteLoadErrorComponentReader = () => CraftRouteTargetInput | null;
  */
 const GUARD_ANSWER = { replaceUrl: true, ɵignoreBlockers: true } as const;
 
-/** Outlets come and go with their pages: this tells when the application goes. */
-const APPLICATION_LIFE = ɵcraftAppState('craftRouterApplicationLife', () => {
-  const life = { alive: true };
-  inject(DestroyRef).onDestroy(() => (life.alive = false));
-  return life;
-});
-
 let builtOutlets = 0;
 
 const hasNavigateWhen = (
@@ -292,7 +285,6 @@ export class CraftRouterOutletController {
   private readonly errorHandler =
     inject(CraftErrorHandler, { optional: true }) ?? new CraftErrorHandler();
   private readonly temporalRuntime = ɵinjectCraftTemporalRuntime();
-  private readonly application = ɵinjectCraftAppState(APPLICATION_LIFE);
 
   private readonly defaultPendingComponent: CraftRouteTargetInput;
   private readonly defaultErrorComponent = ɵinjectCraftErrorComponent();
@@ -1030,7 +1022,7 @@ export class CraftRouterOutletController {
   private reportOutdated(outcome: RouteChainOutcome): void {
     if (
       outcome.kind !== 'thrownError' ||
-      !this.application.alive ||
+      this.settle.destroyed ||
       isCraftException(outcome.error) ||
       outcome.error instanceof TemporalCancelledError
     ) {
