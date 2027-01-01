@@ -364,10 +364,10 @@ export class CraftRouterOutletController {
   private _pendingDeactivation = false;
   /** Whether the page of the activation under way, or what answers in its place, is on screen. */
   private _appeared = false;
-  /** The live guards of the page of the activation under way. */
-  private _liveGuards: { destroy(): void }[] = [];
+  /** What ends the live guards of the page of the activation under way. */
+  private _liveGuards: (() => void)[] = [];
   /** Those of the page being left, active for as long as it stays on screen. */
-  private _leftGuards: { destroy(): void }[] = [];
+  private _leftGuards: (() => void)[] = [];
   /** The `navigateWhen` watches of the page of the activation under way. */
   private _reactiveWatches: { destroy(): void }[] = [];
   private _matchWatch: { destroy(): void } | null = null;
@@ -578,10 +578,12 @@ export class CraftRouterOutletController {
       return;
     }
     const displayed = this.displayedInjector();
-    this._returnedTo =
-      [...this._heldScopes].find((scope) =>
-        this.isShownFrom(scope, displayed),
-      ) ?? null;
+    this._returnedTo = null;
+    for (const scope of this._heldScopes) {
+      if (!this.isShownFrom(scope, displayed)) continue;
+      this._returnedTo = scope;
+      break;
+    }
     const show = this._keptOff;
     if (!show || this.isInLeftPage()) return;
     this._keptOff = null;
@@ -1013,10 +1015,13 @@ export class CraftRouterOutletController {
     const holder = this._childMatch && PAGE_HOLDERS.get(this._childMatch);
     return (
       !!holder &&
-      ((holder.outlet._scope !== holder.scope &&
-        holder.outlet._returnedTo !== holder.scope) ||
-        holder.outlet.isInLeftPage())
+      (!holder.outlet.isShowing(holder.scope) || holder.outlet.isInLeftPage())
     );
+  }
+
+  /** Whether the page of `scope` is the one this outlet is on, or returned to. */
+  private isShowing(scope: CraftRouteScope): boolean {
+    return this._scope === scope || this._returnedTo === scope;
   }
 
   private guardAnswer() {
@@ -1496,7 +1501,7 @@ export class CraftRouterOutletController {
           );
         },
       );
-      this._liveGuards.push(watch);
+      this._liveGuards.push(() => watch.destroy());
     }
   }
 
@@ -1524,10 +1529,10 @@ export class CraftRouterOutletController {
 
   /** Ends the live guards of the page being left: it goes off the screen. */
   private dropLeftGuards(): void {
-    const watches = this._leftGuards;
-    if (watches.length === 0) return;
+    const guards = this._leftGuards;
+    if (guards.length === 0) return;
     this._leftGuards = [];
-    runCraftCleanups(watches.map((watch) => () => watch.destroy()));
+    runCraftCleanups(guards);
   }
 
   /** The page is there: follows the reasons its routes give to leave it. */
@@ -1586,6 +1591,8 @@ export class CraftRouterOutletController {
   /** Takes off what is on screen, and leaves a swap asked for to come. */
   private clearDisplay(): void {
     this.dropLeftGuards();
+    // Nothing of a page returned to is on screen any more.
+    this._returnedTo = null;
     this.displayedComponent.set(null);
     this.displayedTarget.set(null);
     this.displayedInjector.set(undefined);
@@ -1609,7 +1616,7 @@ export class CraftRouterOutletController {
       this._releaseScheduled = false;
       const displayed = this.displayedInjector();
       for (const scope of [...this._heldScopes]) {
-        if (scope === this._scope || this.isShownFrom(scope, displayed)) {
+        if (this.isShowing(scope) || this.isShownFrom(scope, displayed)) {
           continue;
         }
         this._heldScopes.delete(scope);
@@ -1762,12 +1769,14 @@ export class CraftRouterOutletController {
     this._redirectedFrom = null;
     this._keptOff = null;
     this._returnedTo = null;
-    const watches = [...this._liveGuards, ...this._reactiveWatches];
+    const guards = this._liveGuards;
+    const watches = this._reactiveWatches;
     this._liveGuards = [];
     this._reactiveWatches = [];
     this._frozen = false;
     runCraftCleanups([
       () => this.clearTimers(),
+      ...guards,
       ...watches.map((watch) => () => watch.destroy()),
       () => this.clearExceptionSinks(),
     ]);
