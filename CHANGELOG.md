@@ -2,6 +2,24 @@
 
 ### 🩹 Fixes
 
+- **core: a page being left no longer shows anything new.** A nested guard
+  accepting late showed its page and its title under the next address, and so
+  did a pending component. A nested guard that threw or rendered a component,
+  or a failed `loadComponent`, put an error screen there. None of them appears
+  now. The error is still reported, and a refused page still leaves the screen.
+  When the navigation is given up for an address that leads nowhere, the page
+  that stays shows what its nested outlets answered meanwhile.
+- **core: the live guards of a page being left stay active until it is
+  replaced.** They were dropped as soon as the next navigation started: a
+  session lost while the next page was checked left the protected page on screen
+  until the wait replaced it. A refusal now takes the page off the screen,
+  without changing the address or the wait. The outlet leaving the page does not
+  run `handleExceptions`; a nested outlet inside it runs its own, and the answer
+  is dropped. If the departure then ends nowhere, or already has, the router goes
+  back to that page and its guards and handlers answer, instead of leaving the
+  screen empty. A guard whose dependencies change during a departure is therefore run
+  again, with its requests, and what it created is released when the page is
+  replaced instead of when the departure starts.
 - **core: a late refusal inside a page being left no longer moves the
   address.** The guard of a nested outlet, answering after a navigation had gone
   elsewhere, brought the address back and made that navigation answer `false`.

@@ -140,6 +140,8 @@ const NOT_RENDERED: CraftNodeChildren = [];
 export class ComponentRenderedNode implements RenderedNode {
   readonly kind = 'component';
   private destroyed = false;
+  /** Told before this is taken down. */
+  beforeDestroy: (() => void) | undefined;
   private environmentInjector: CraftInjector | undefined;
   private readonly propKeys: string[];
   // Renderer-private cells: application code receives the values they hold
@@ -1221,6 +1223,12 @@ export class ComponentRenderedNode implements RenderedNode {
     this.destroyed = true;
     // Every release runs, in this order, before any failure surfaces.
     let errors: unknown[] | undefined;
+    // While everything it holds is still there.
+    try {
+      this.beforeDestroy?.();
+    } catch (error) {
+      errors = keepCleanupError(errors, error);
+    }
     if (this.traceCreated) {
       try {
         // Nothing traces outside development: no trace to build then.

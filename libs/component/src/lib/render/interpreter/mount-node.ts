@@ -4,7 +4,11 @@
  * it through the late binding of `rendered-children.ts`.
  */
 
-import type { CraftNode, CraftTextBinding } from '../vnode';
+import {
+  type CraftNode,
+  type CraftTextBinding,
+  ɵunmountNotices,
+} from '../vnode';
 import {
   type NativeNode,
   type NativeParent,
@@ -163,6 +167,7 @@ export function mountNode(
           [],
           node.declarationContext as RenderContext | undefined,
         );
+        instance.beforeDestroy = ɵunmountNotices.get(node);
         // Only what a template writes: a forwarded inputs object and the page
         // an outlet mounts are given more than they have to read.
         if (typeof node.props === 'object' && !node.ɵroutedInputs) {

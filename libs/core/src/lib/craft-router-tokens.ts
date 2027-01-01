@@ -283,6 +283,16 @@ export const CRAFT_ADDRESS_LEFT_LISTENERS = ɵcraftAppState(
   () => new Set<() => void>(),
 );
 
+/**
+ * The outlets of one application, told when what replaced the address turns out
+ * to end on no route (a `loadChildren` that failed, a computed `redirectTo`
+ * that sends nowhere): the page left on screen is the page again.
+ */
+export const CRAFT_ADDRESS_ENDED_NOWHERE_LISTENERS = ɵcraftAppState(
+  'CraftAddressEndedNowhereListeners',
+  () => new Set<(cause: 'children' | 'redirection') => void>(),
+);
+
 /** Where the page of an activation is in its first render. */
 export interface CraftPageRender {
   state: 'awaited' | 'rendering' | 'rendered';
