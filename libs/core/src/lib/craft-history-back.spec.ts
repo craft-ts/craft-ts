@@ -50,7 +50,12 @@ describe('an address the history refuses', () => {
   it('does not count the entry it did not write', async () => {
     const history = createBrowserHistory(window);
 
-    expect(() => history.push('/b', { run: () => undefined })).toThrow();
+    // A browser refuses a foreign origin, or too many writes; jsdom does not
+    // refuse what it should.
+    vi.spyOn(window.history, 'pushState').mockImplementationOnce(() => {
+      throw new DOMException('refused', 'SecurityError');
+    });
+    expect(() => history.push('/b')).toThrow('refused');
 
     expect(history.back!()).toBe(false);
     expect(history.getState()).toBeNull();
