@@ -69,9 +69,7 @@ async function mount({
       path: 'n',
       component: page('SECRET'),
       canActivate: function* () {
-        return allowed()
-          ? true
-          : craftException({ _tag: 'Denied' as const });
+        return allowed() ? true : craftException({ _tag: 'Denied' as const });
       },
       handleExceptions: {
         Denied: craftExceptionHandler(function* ({ redirectUrl }) {
@@ -85,9 +83,9 @@ async function mount({
   const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
     providers: [
       provideCraftRouter(
-        (
-          routes as unknown as Record<string, { toRoutes(): never[] }>
-        )[`${name}Routes`]!.toRoutes(),
+        (routes as unknown as Record<string, { toRoutes(): never[] }>)[
+          `${name}Routes`
+        ]!.toRoutes(),
       ),
       ...(transitions ? [provideCraftViewTransitionsEnabled(true)] : []),
     ] as never,
