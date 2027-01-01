@@ -167,6 +167,7 @@ import {
   ɵinjectCraftHistory,
   ɵinjectCraftLocation,
   ɵinjectCraftCompiledRoutes,
+  CRAFT_ADDRESS_ENDED_NOWHERE_LISTENERS,
   CRAFT_ADDRESS_LEFT_LISTENERS,
 } from './craft-router-tokens';
 
@@ -1163,6 +1164,13 @@ function provideCraftRouterRuntime(
         untracked(() => {
           for (const leave of addressLeft) leave();
         });
+      const endedNowhere = ɵinjectCraftAppState(
+        CRAFT_ADDRESS_ENDED_NOWHERE_LISTENERS,
+      );
+      const endNowhere = (cause: 'children' | 'redirection') =>
+        untracked(() => {
+          for (const end of endedNowhere) end(cause);
+        });
       let generation = 0;
       // What a navigation awaits before its match is committed: the wait ends
       // with its work, or as soon as another navigation replaces it.
@@ -1257,6 +1265,7 @@ function provideCraftRouterRuntime(
             if (current === generation && !moved) {
               state.navigation.current = null;
               settle.fail();
+              endNowhere('redirection');
             }
             redirected();
           });
@@ -1347,6 +1356,7 @@ function provideCraftRouterRuntime(
                   }),
               environmentInjector,
             );
+            if (current === generation) endNowhere('children');
           });
           return;
         }

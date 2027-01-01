@@ -570,3 +570,164 @@ it('still reports the load error of a child whose page is being left', async () 
 
   expect(app.reported).toBeDefined();
 });
+
+const deadEnds = [
+  'children that cannot be loaded',
+  'a redirection to children that cannot be loaded',
+  'a redirectTo that answers nothing',
+  'children that cannot be loaded, between two pages of a nested outlet',
+] as const;
+
+const answersBefore = [
+  'an acceptance',
+  'a thrown error',
+  'a rendered exception',
+  'a load error',
+  'an acceptance after its pending component',
+] as const;
+
+describe.each(deadEnds)(
+  'a departure abandoned for %s, the page left still on screen',
+  (deadEnd) => {
+    it.each(answersBefore)(
+      'shows what its child outlet answered meanwhile: %s',
+      async (late) => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const child = gate();
+        const departure = gate();
+        const redirects = deadEnd.startsWith('a redirection');
+        const nested = deadEnd.endsWith('a nested outlet');
+        const base = nested ? '/s' : '';
+        const frame = nested ? 'MIDDLE ' : '';
+        const slow = late === 'an acceptance after its pending component';
+        const route =
+          late === 'a load error'
+            ? {
+                path: 'child',
+                errorComponent: { component: Failed },
+                loadComponent: async () => {
+                  await child.promise;
+                  throw new Error('no chunk');
+                },
+              }
+            : {
+                path: 'child',
+                component: Child,
+                errorComponent: { component: Failed },
+                ...(slow
+                  ? {
+                      pendingComponent: craftRouteTarget(Waiting),
+                      blankMs: 0,
+                      stayMs: 0,
+                      pendingMinMs: 0,
+                    }
+                  : {}),
+                canActivate: function* () {
+                  yield* child.wait();
+                  if (late === 'a thrown error') throw new Error('boom');
+                  return late === 'a rendered exception'
+                    ? craftException({ _tag: 'Denied' as const })
+                    : true;
+                },
+                ...(late === 'a rendered exception'
+                  ? {
+                      handleExceptions: {
+                        Denied: craftExceptionHandler(function* ({
+                          renderComponent,
+                        }) {
+                          return renderComponent({ component: Failed });
+                        }),
+                      },
+                    }
+                  : {}),
+              };
+        window.history.replaceState(null, '', '/other');
+        const pages = [
+          {
+            path: 'n',
+            component: Parent,
+            children: compile(route),
+          },
+          {
+            path: 'p',
+            component: Page,
+            canActivate: function* () {
+              yield* departure.wait();
+              return redirects
+                ? craftException({ _tag: 'Away' as const })
+                : true;
+            },
+            handleExceptions: {
+              Away: craftExceptionHandler(function* ({ redirectUrl }) {
+                return redirectUrl('/broken/child');
+              }),
+            },
+          },
+          {
+            path: 'broken',
+            loadChildren: () => Promise.reject(new Error('no chunk')),
+          },
+          { path: 'gone', redirectTo: () => null },
+        ];
+        const rendered = await renderCraftComponent(
+          CraftRouterOutlet as never,
+          {
+            providers: [
+              provideCraftRouter(
+                compile(
+                  { path: 'other', component: Other },
+                  ...(nested
+                    ? [
+                        {
+                          path: 's',
+                          component: Middle,
+                          children: compile(...pages),
+                        },
+                      ]
+                    : pages),
+                ) as never,
+              ),
+            ] as never,
+          },
+        );
+        destroy = () => rendered.destroy();
+        const router = runInCraftContext(
+          rendered.injector,
+          () => ɵinjectCraftRouterRuntime()!,
+        );
+        const settle = async () => {
+          for (let turn = 0; turn < 4; turn++) {
+            await sleep();
+            await rendered.flush();
+          }
+        };
+        await settle();
+        void router.navigateByUrl(`${base}/n/child`);
+        await settle();
+        void router.navigateByUrl(`${base}/p`);
+        await settle();
+        child.open();
+        await settle();
+        // Not while the departure is still under way.
+        expect(rendered.element.textContent).toBe(
+          `${frame}PARENT ${slow ? 'WAITING' : ''}`,
+        );
+
+        if (redirects) departure.open();
+        else {
+          void router.navigateByUrl(
+            deadEnd.startsWith('children') ? `${base}/broken/child` : '/gone',
+          );
+        }
+        await settle();
+
+        expect(rendered.element.textContent).toBe(
+          `${frame}PARENT ${
+            late === 'an acceptance' || slow ? 'CHILD' : 'FAILED'
+          }`,
+        );
+      },
+    );
+  },
+);
