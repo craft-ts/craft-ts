@@ -92,6 +92,17 @@
   the other re-renders do: the errors go to `CraftErrorHandler`, grouped in an
   `AggregateError` when a removed row holds several, the write does not throw,
   and what a handler throws reaches `reportError`.
+- **core: a page refused by a live guard leaves the screen at once.** It stayed
+  readable while the page its refusal redirects to, or its lazy error screen,
+  was waited for; left while its handler had yet to answer, it could stay under
+  the next address, most of all with View Transitions. The outlet is now empty
+  until something takes its place. A page its guards allow again before that
+  (the pending component, or the blank screen once `stayMs` is over, counts) is
+  asked for once more when nothing is on the way, whatever answered the
+  refusal; where the visitor is going comes first. Refused again, or dropped on
+  the way, it does not come back. A navigation held by `block()` stays held. A
+  navigation still waiting for a page of a refused layout now answers `true`, as
+  for any redirection.
 - **core: a page allowed again is refused anew.** A page refused, allowed again
   and kept while a navigation led nowhere stayed on screen when its live guard
   refused a second time.

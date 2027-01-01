@@ -29,12 +29,48 @@ function createWait(address: string): ɵCraftNavigationWait {
   return { address, value: true, answer, resolve };
 }
 
+/** What an application does with its wait. */
+export interface ɵCraftNavigationSettle {
+  readonly pending: ɵCraftNavigationWait | null;
+  redirections: string[];
+  readonly returns: readonly string[];
+  newRow(): void;
+  /** Calls `then`, once, when nothing is on the way any more. */
+  atRest(then: () => void): void;
+  admit(url: string): void;
+  redirect(url: string): string[];
+  refuse(url: string): void;
+  backTo(outlet: number, url: string): string | undefined;
+  watch(
+    read: () => unknown,
+    tracker: {
+      subscribeWaiting(listener: (waiting: boolean) => void): () => void;
+    },
+  ): () => void;
+  handled(value: unknown): void;
+  fail(wait?: ɵCraftNavigationWait | null): void;
+  close(value: boolean): void;
+  abandon(wait: ɵCraftNavigationWait | null): void;
+  resume(wait: ɵCraftNavigationWait | null): void;
+  allows(
+    url: string,
+    shown: () => string,
+    report: (error: Error) => void,
+    answers: ɵCraftNavigationWait | null | undefined,
+  ): boolean;
+  begin(
+    url: string,
+    shown: string,
+    answers: ɵCraftNavigationWait | null | undefined,
+  ): () => Promise<boolean>;
+}
+
 /**
  * The one wait under way of an application. It ends once the router has handled
  * the address it shows and nothing holds any more, at the next navigation, or
  * with the application.
  */
-function createCraftNavigationSettle() {
+function createCraftNavigationSettle(): ɵCraftNavigationSettle {
   let pending: ɵCraftNavigationWait | null = null;
   let waiting = false;
   let scheduled = false;
@@ -72,13 +108,15 @@ function createCraftNavigationSettle() {
     wait?.resolve(value);
   };
   const idle = () => !waiting && handled === location?.();
+  /** What is to be done once nothing is on the way any more. */
+  const atRest = new Set<() => void>();
   /**
    * A microtask later: a redirection, or a refusal that goes back, holds nothing
    * for an instant between two addresses.
    */
   const check = () => {
     const row = redirected.size + redirections.length + returns.length;
-    if ((!pending && !inARow && !row) || scheduled) return;
+    if ((!pending && !inARow && !row && !atRest.size) || scheduled) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
@@ -86,6 +124,12 @@ function createCraftNavigationSettle() {
       inARow = 0;
       newRow();
       if (pending) close(pending.value && !pending.abandoned);
+      for (const then of atRest) {
+        // One that navigates leaves the others to the next rest.
+        if (!idle()) break;
+        atRest.delete(then);
+        then();
+      }
     });
   };
 
@@ -96,6 +140,10 @@ function createCraftNavigationSettle() {
     redirections,
     returns: returns as readonly string[],
     newRow,
+    atRest(then: () => void): void {
+      atRest.add(then);
+      check();
+    },
     admit(url: string): void {
       admitted = [...admitted.filter((other) => other !== url), url].slice(
         -ɵCRAFT_MAX_REDIRECTS,
@@ -235,10 +283,6 @@ function createCraftNavigationSettle() {
     },
   };
 }
-
-export type ɵCraftNavigationSettle = ReturnType<
-  typeof createCraftNavigationSettle
->;
 
 export const ɵCRAFT_NAVIGATION_SETTLE = ɵcraftAppState(
   'CraftNavigationSettle',

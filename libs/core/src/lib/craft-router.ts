@@ -1594,6 +1594,9 @@ function createNativeCraftRouter(
     return { toString: () => url, __craftUrlTree: true as const };
   };
 
+  /** The move `proceed()` asked the browser for, until it answers. */
+  let moving: Promise<boolean> | null = null;
+
   // What `proceed()` does: a held Back or Forward is made again, and answers
   // like a navigation would; anything else is navigated to.
   const proceedTo = (
@@ -1606,6 +1609,8 @@ function createNativeCraftRouter(
       let fallback: Promise<boolean> | undefined;
       const landed = replay(
         () => {
+          // Arrived: what comes next is judged as after any navigation.
+          moving = null;
           replaying = true;
           answer = settle?.begin(
             url,
@@ -1618,8 +1623,16 @@ function createNativeCraftRouter(
         () => (fallback = (async () => commitNow(url, extras))()),
       );
       if (landed) {
+        // Unless the move was given up before it even started.
+        if (!fallback) moving = landed;
         return (async () => {
-          const arrived = await landed;
+          let arrived: boolean;
+          try {
+            arrived = await landed;
+          } finally {
+            // An arrival may throw: nothing is on the way all the same.
+            if (moving === landed) moving = null;
+          }
           if (fallback) return fallback;
           return arrived && (answer?.() ?? true);
         })();
@@ -1660,7 +1673,13 @@ function createNativeCraftRouter(
     if (!allows(url, shown, extras?.ɵanswers)) return Promise.resolve(false);
     if (extras?.ɵignoreBlockers) {
       // Whatever was held was about the page the guard has just answered for.
-      gate.release();
+      // Not so for a page coming back: the visitor has yet to answer.
+      if (extras.ɵignoreBlockers !== 'keeps-held') gate.release();
+      // Nor may it take over from where the visitor is going.
+      else if (moving) {
+        extras.ɵonHeld?.();
+        return Promise.resolve(false);
+      }
     } else if (
       url !== serializeLocation(location()) &&
       gate.hold(url, extras)
@@ -1675,6 +1694,8 @@ function createNativeCraftRouter(
     url: string,
     extras?: CraftNavigationExtras,
   ): Promise<boolean> => {
+    // The application goes elsewhere: it wins over the move under way.
+    moving = null;
     const withVt = extras
       ? {
           ...extras,

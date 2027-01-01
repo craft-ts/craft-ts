@@ -54,13 +54,16 @@ export type CraftNavigationExtras = {
   fragment?: string | null;
   preserveFragment?: boolean;
   /** Internal: the answer of a guard, which no navigation blocker may hold. */
-  ɵignoreBlockers?: true;
+  ɵignoreBlockers?: true | 'keeps-held';
   /**
    * Internal: the answer of a guard, with the wait of the activation it answers
    * for. It does not open a wait of its own.
    */
   ɵanswers?: ɵCraftNavigationWait | null;
-  /** Internal: called when a navigation blocker holds this navigation. */
+  /**
+   * Internal: called when this navigation is not made for now: a blocker holds
+   * it, or, for a page coming back, a move of `proceed()` is on its way.
+   */
   ɵonHeld?: () => void;
 };
 
