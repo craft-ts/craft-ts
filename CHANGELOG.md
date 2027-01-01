@@ -2,6 +2,10 @@
 
 ### 🩹 Fixes
 
+- **core: a late refusal inside a page being left no longer moves the
+  address.** The guard of a nested outlet, answering after a navigation had gone
+  elsewhere, brought the address back and made that navigation answer `false`.
+  What is refused under a page left is now ignored, live guards included.
 - **core: the view follows the address a page moved to while drawn.** A
   component calling `navigateByUrl` to another query of its own page changed the
   address and stayed on the previous view, as two `ifNode` blocks could. The
