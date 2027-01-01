@@ -1042,13 +1042,24 @@ export class CraftRouterOutletController {
     // The page holding this outlet is left: what is refused inside it still
     // goes off the screen, but nothing moves the address any more. An error is
     // still reported below, without its screen.
-    if (this.isInLeftPage()) {
+    // The same goes once that page is back for want of another one, where the
+    // refused page is then asked for again, as at the top.
+    const returned = this.isInReturnedPage();
+    if (returned || this.isInLeftPage()) {
+      const appeared = this._appeared ? this._match : null;
+      if (appeared) this._previousUrl = serializeLocation(appeared);
       this.clearTarget();
-      if (outcome.kind === 'redirect' || outcome.kind === 'stay') {
+      const back = returned && !!appeared;
+      if (back && outcome.kind === 'thrownError') {
+        this.publishThrownError(outcome.error);
+      }
+      if (back || outcome.kind === 'redirect' || outcome.kind === 'stay') {
         this._admission = 'refused';
         this.routeActivationTracker.release(this);
+        if (appeared) this.returnOnDeadEnd();
         return;
       }
+      if (appeared) this.returnOnDeadEnd();
     }
     this._admission = 'refused';
     this._refusedRoute = level.route;
@@ -1147,6 +1158,17 @@ export class CraftRouterOutletController {
   /** Whether the page of `scope` is the one this outlet is on, or returned to. */
   private isShowing(scope: CraftRouteScope): boolean {
     return this._scope === scope || this._returnedTo === scope;
+  }
+
+  /** Whether the page holding this was left, and is on screen again. */
+  private isInReturnedPage(): boolean {
+    const holder = this._childMatch && PAGE_HOLDERS.get(this._childMatch);
+    if (!holder) return false;
+    const { outlet, scope } = holder;
+    return (
+      (outlet._scope !== scope && outlet._returnedTo === scope) ||
+      outlet.isInReturnedPage()
+    );
   }
 
   private admit(): void {
@@ -1740,11 +1762,7 @@ export class CraftRouterOutletController {
             if (result.kind === 'refused' || result.kind === 'exception') {
               untracked(() => {
                 this.removeLeftPage(result);
-                if (this._deadEnd === this._routeNavigationId) {
-                  this.returnToRefusedPage();
-                } else {
-                  this._deadEnd = 'refused';
-                }
+                this.returnOnDeadEnd();
               });
             }
             return undefined;
@@ -1790,6 +1808,12 @@ export class CraftRouterOutletController {
     if (result.kind === 'refused' && result.outcome.kind === 'thrownError') {
       this.publishThrownError(result.outcome.error);
     }
+  }
+
+  /** A page refused once left: gone back to if the departure ends nowhere. */
+  private returnOnDeadEnd(): void {
+    if (this._deadEnd === this._routeNavigationId) this.returnToRefusedPage();
+    else this._deadEnd = 'refused';
   }
 
   /**

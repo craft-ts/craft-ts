@@ -298,6 +298,12 @@ export function ɵwatchCraftLiveGuard(
 ): { destroy(): void } {
   const restarts = craftSignal(0);
   let current: LiveGuardRun | undefined;
+  // Whoever wrote the signal has nothing to do with a run that fails to end.
+  const reportEnd = (error: unknown) =>
+    ɵhandleCraftError(
+      injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler(),
+      error,
+    );
   const giveUp = () => {
     const run = current;
     current = undefined;
@@ -315,7 +321,12 @@ export function ɵwatchCraftLiveGuard(
   const settle = (run: LiveGuardRun, result: CraftGuardSyncResult) => {
     const decided = (kept: boolean) => {
       run.deciding = kept;
-      if (!kept && run !== current) run.scope.destroy();
+      if (kept || run === current) return;
+      try {
+        run.scope.destroy();
+      } catch (error) {
+        reportEnd(error);
+      }
     };
     let decision: Promise<boolean> | undefined;
     run.deciding = true;
@@ -386,12 +397,8 @@ export function ɵwatchCraftLiveGuard(
       try {
         giveUp();
       } catch (error) {
-        // Whoever wrote the signal has nothing to do with it, and the guard
-        // is judged again all the same.
-        ɵhandleCraftError(
-          injector.get(CraftErrorHandler, null) ?? new CraftErrorHandler(),
-          error,
-        );
+        // The guard is judged again all the same.
+        reportEnd(error);
       }
       current = {
         scope: CraftInjector.create({

@@ -597,6 +597,89 @@ describe.each(refusals)(
   },
 );
 
+describe.each(refusals)(
+  'a live refusal (%s) in a child outlet of a page left for nowhere',
+  (refusal) => {
+    const expected = returns[refusal];
+
+    it.each([
+      ['in a child outlet', { nested: true }],
+      ['two layouts down', { nested: true, deep: true }],
+      ['in two outlets at once', { nested: true, twin: true }],
+      ['with view transitions', { nested: true, transitions: true }],
+      ['its guard failing to end', { nested: true, guardEndThrows: true }],
+      ['at the top, its guard failing to end', { guardEndThrows: true }],
+      [
+        'on a layout, its guard failing to end',
+        { nested: true, guardedLayout: true, guardEndThrows: true },
+      ],
+    ])('ends as at the top, %s', async (_, options) => {
+      for (const order of ['before', 'after'] as const) {
+        const app = await mount({ refusal, ...options });
+        await app.leave('/held');
+        if (order === 'before') {
+          app.allowed.set(false);
+          await app.settle();
+        }
+        await app.leave('/gone');
+        if (order === 'after') {
+          app.allowed.set(false);
+          await app.settle();
+        }
+
+        const [url, text] = app.screen();
+        expect([url, text!.replace(/LAYOUT /g, '')], order).toEqual([
+          expected.url === '/n' ? `${app.base}/n` : expected.url,
+          'twin' in options && refusal === 'render'
+            ? expected.shows + expected.shows
+            : expected.shows,
+        ]);
+        expect(app.answered, order).toEqual(['/held false', '/gone false']);
+        try {
+          destroy?.();
+        } catch (error) {
+          // Unmounting the application throws what fails to end.
+          expect((error as Error).message).toBe('guard end failed');
+        }
+        destroy = undefined;
+      }
+    });
+  },
+);
+
+it.each([
+  ['at the top', {}],
+  ['at the top, its guard failing to end', { guardEndThrows: true }],
+  ['in a child outlet', { nested: true }],
+  [
+    'in a child outlet, its guard failing to end',
+    { nested: true, guardEndThrows: true },
+  ],
+])('stays on the dead end a refusal redirects to, %s', async (_, options) => {
+  for (const order of ['before', 'after'] as const) {
+    const app = await mount({ ...options, redirection: '/gone' });
+    await app.leave('/held');
+    if (order === 'before') {
+      app.allowed.set(false);
+      await app.settle();
+    }
+    await app.leave('/gone');
+    if (order === 'after') {
+      app.allowed.set(false);
+      await app.settle();
+    }
+
+    const [url, text] = app.screen();
+    expect([url, text!.replace(/LAYOUT /g, '')], order).toEqual(['/gone', '']);
+    try {
+      destroy?.();
+    } catch (error) {
+      expect((error as Error).message).toBe('guard end failed');
+    }
+    destroy = undefined;
+  }
+});
+
 it('runs the handler of a nested outlet in a page left, and drops its answer', async () => {
   const app = await mount({ nested: true });
   await app.leave('/held');

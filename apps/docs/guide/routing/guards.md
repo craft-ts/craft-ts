@@ -282,7 +282,10 @@ Here `?preview=1` checks the access again, and `?page=2` does not.
   off the screen, before or after the navigation was given up, the router goes back to it,
   replacing the address, as for a refused departure: its guards judge it again and their
   `handleExceptions` answers. With `false`, `stay()` or an error and no other page to go back to,
-  the outlet stays empty. An error component for the failed load stays, with no return.
+  the outlet stays empty. An error component for the failed load stays, with no return. A nested
+  page refused this way follows its redirection or its error component, as a first-level one does.
+  The guard judges it again on the way back: its exception handler runs a second time, and a guard
+  that throws is reported twice.
 - A page left before it appeared never appears under the next address, also while that address is
   still loading its children (`loadChildren`) or computing its `redirectTo`, or when that loading
   fails. The screen keeps the page it showed; once the pending component or a blank screen has
