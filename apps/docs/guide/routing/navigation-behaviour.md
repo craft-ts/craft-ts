@@ -30,7 +30,8 @@ It is `true` when a page is reached, the one a redirection leads to included, an
 - a `NavigationStart` listener calls it: the navigation the listener was told
   about writes its address last;
 - a blocker holds it: the answer comes at once, and `proceed()` returns a new
-  promise that waits;
+  promise that waits. For a held Back or Forward, it answers once the browser has
+  moved;
 - the address asked for is already on the way (same path and query): the first
   call keeps the outcome. A double click answers `true` then `false`;
 - a page navigates while drawn, or a guard or a `redirectTo` navigates, for
@@ -104,19 +105,38 @@ it. `when` cannot be asynchronous: answer `true`, ask the question, then call
 The returned `CraftNavigationBlocker` is what the view renders a « Stay / Leave »
 confirmation from:
 
-| Member      | Meaning                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------- |
-| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                                |
-| `next()`    | The URL the held navigation was heading to, `null` when nothing is held                   |
-| `proceed()` | Agrees to leave; the navigation goes through once every holder agreed, `false` until then |
-| `reset()`   | Drops the held navigation and stays on the page                                           |
-| `dispose()` | Stops blocking; also called when the component or service that made it dies               |
+| Member      | Meaning                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `status()`  | `'blocked'` while a navigation is held, `'idle'` otherwise                          |
+| `next()`    | The URL the held navigation was heading to, `null` when nothing is held             |
+| `proceed()` | Agrees to leave; the held move is made once every holder agreed, `false` until then |
+| `reset()`   | Drops the held navigation and stays on the page                                     |
+| `dispose()` | Stops blocking; also called when the component or service that made it dies         |
 
 Back/Forward cannot be paused: the browser's move is undone, and `proceed()`
-then navigates to the held URL as a **new** history entry. The move is undone by
-traversing back, so the other entries stay where they were. For this the router
-keeps the position of each entry it writes in `history.state`, under
-`ɵcraftIndex`.
+then **makes it again**, same direction and same distance, without adding an
+entry. The other entries stay where they were, so the opposite button returns to
+the page that was left. The page changes once the browser has moved, and not
+before: wait for the promise.
+
+An agreed departure always reaches the held address. When `proceed()` cannot
+make the move again, it navigates to it, as a new entry and without asking
+again:
+
+- the entry no longer exists (a new navigation was written over it);
+- an entry was added outside the router during the question: a modal that calls
+  `history.pushState`, an `href="#"`, an `iframe`;
+- the browser has not moved after one second.
+
+A held link or `navigate` is still a new entry, and `replaceUrl` still replaces
+the current one.
+
+A navigation asked after `proceed()` and before the browser has moved wins: the
+page changes at once, and the address is written once the browser is there. With
+`skipLocationChange`, no address is written.
+
+For this the router keeps the position of each entry it writes in
+`history.state`, under `ɵcraftIndex`.
 
 `CraftNavigationBlockerOptions` is the shape of the argument (`when`,
 `beforeUnload`); `CraftNavigationBlocker` is the handle above. Several blockers

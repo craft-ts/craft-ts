@@ -2,6 +2,26 @@
 
 ### ⚠️ Breaking Changes
 
+- **core: `proceed()` after a held Back or Forward moves in the history.** It
+  pushed the held page as a new entry, so that Back then returned to the page
+  just left. It now makes the refused move again: same direction, same distance,
+  no new entry, and the router address changes once the browser is there, so
+  await the promise before reading it. When it cannot make the move again (an
+  entry was added or removed outside the router during the question, or the
+  browser has not moved after one second), it navigates to the held address as
+  before, as a new entry, without asking again. A held link or `navigate` is
+  unchanged.
+
+  ```ts
+  // Before: the address had changed as soon as proceed() returned.
+  leave.proceed();
+  router.url;
+
+  // After
+  await leave.proceed();
+  router.url;
+  ```
+
 - **core, component: `renderCraft` rejects when a navigation breaks.** A
   `redirectTo`, a guard, a `holdUntil` or a `loadComponent` that failed, a
   redirection loop and a craft exception nothing handles resolved with an empty
@@ -38,6 +58,15 @@
   the navigation without waiting for it: `void router.navigateByUrl(url)`.
 
 ### 🩹 Fixes
+
+- **core: one Back at a time.** Two `back()` calls before the browser had moved
+  went back two pages. A `historyBack` link now also ignores every later click of
+  a multi-click, when the page it reaches shows it again under the pointer.
+- **core: a navigation asked during `proceed()` wins.** It changes the page at
+  once, and its address is written once the browser is there.
+- **core: an address the history refuses** (another origin, a state that cannot
+  be cloned, too many writes) no longer counts as an entry: `historyBack` could
+  then leave the application.
 
 - **core: refusals that send to one another now end.** A guard redirecting to a
   page that refused with `false` or `stay()` was gone back to, refused and

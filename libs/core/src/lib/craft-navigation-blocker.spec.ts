@@ -145,9 +145,8 @@ describe('router.block (F-11)', () => {
     dirty.set(true);
 
     await popstateAfter(() => window.history.back());
-    await blocker.proceed();
-    expect(router.url).toBe('/form');
-    await popstateAfter(() => undefined);
+    // The move is made again once undone: the answer comes when it has landed.
+    await expect(blocker.proceed()).resolves.toBe(true);
 
     expect(window.location.pathname).toBe('/form');
     expect(router.url).toBe('/form');

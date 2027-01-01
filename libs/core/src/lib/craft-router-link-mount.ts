@@ -140,6 +140,9 @@ export function ɵmountCraftRouterLink(
       }
 
       mouseEvent.preventDefault();
+      // A later click of the same multi-click, on a link that goes back: the
+      // page it reaches may show that link again under the pointer.
+      if (mouseEvent.detail > 1 && link.goesBack?.()) return;
       if (link.leave?.()) {
         pendingLinks?.followBack(context.element.ownerDocument.defaultView);
         return;

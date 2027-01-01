@@ -220,6 +220,22 @@ describe('historyBack', () => {
     click(page.link('.back'));
     await expect.poll(() => window.location.pathname).toBe('/nav-list/other');
   });
+
+  it('ignores the second click of a double click', async () => {
+    const page = await open(navPagesRoutes.toRoutes(), '/nav-detail/p1');
+    await expect.poll(() => page.href('.back')).toBe('/nav-list');
+    const second = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 2,
+    });
+
+    page.link('.back')!.dispatchEvent(second);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(second.defaultPrevented).toBe(true);
+    expect(window.location.pathname).toBe('/nav-detail/p1');
+  });
 });
 
 describe('navigate', () => {

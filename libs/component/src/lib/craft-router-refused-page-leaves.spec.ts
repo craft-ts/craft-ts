@@ -821,6 +821,39 @@ describe('a page refused leaves the screen', () => {
         expect(app.view()).toBe('PLAIN');
       });
 
+      it('makes a held Back again once, without a new entry', async () => {
+        const app = await mount({
+          target: '/login',
+          screen: 'fails',
+          nested,
+          transitions,
+        });
+        const blocker = app.block({ when: ({ url }) => url === '/start' });
+        const entries = window.history.length;
+        const moves = vi.spyOn(window.history, 'go');
+        window.history.back();
+        await app.settle();
+        app.allowed.set(false);
+        await app.settle();
+        await app.openScreen();
+        app.allowed.set(true);
+        await app.settle();
+        expect(app.view()).toBe(nested ? 'A SECRET' : 'SECRET');
+        expect(blocker.status()).toBe('blocked');
+        moves.mockClear();
+
+        let left: boolean | undefined;
+        void blocker.proceed().then((value) => (left = value));
+        await app.settle();
+
+        expect(left).toBe(true);
+        expect(moves.mock.calls).toEqual([[-1]]);
+        expect(window.history.length).toBe(entries);
+        expect(window.location.pathname).toBe('/start');
+        expect(app.router.url).toBe('/start');
+        expect(app.view()).toBe('START');
+      });
+
       it('stays there once the navigation held is dropped', async () => {
         const { app, blocker } = await held();
 
