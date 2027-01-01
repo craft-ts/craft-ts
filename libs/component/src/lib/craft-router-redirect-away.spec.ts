@@ -91,11 +91,15 @@ async function mount(
     ] as never,
   });
   destroy = () => view.destroy();
-  const router: { navigateByUrl(url: string): Promise<boolean> } =
-    runInCraftContext(
-      view.injector,
-      () => ɵinjectCraftRouterRuntime()!,
-    ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
+  const router: {
+    navigateByUrl(url: string): Promise<boolean>;
+    events?: {
+      subscribe(next: (event: { type: string; url: string }) => void): unknown;
+    };
+  } = runInCraftContext(
+    view.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  ) as unknown as { navigateByUrl(url: string): Promise<boolean> };
   const settle = async () => {
     for (let turn = 0; turn < 8; turn++) {
       await new Promise((resolve) => setTimeout(resolve, 2));
@@ -205,4 +209,23 @@ it('only warns of a guard redirecting to its own address', async () => {
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not leave'));
   expect(reports).toEqual([]);
   warn.mockRestore();
+});
+
+// Only what the history refused to write is taken: the rest goes on its way.
+it.each([
+  ['another error', 'NavigationStart', new Error('listener broke')],
+  [
+    'a SecurityError once the address has moved',
+    'NavigationEnd',
+    new DOMException('storage blocked', 'SecurityError'),
+  ],
+])('lets through %s', async (_, type, thrown) => {
+  const { router, settle, reports } = await mount('/next');
+  router.events?.subscribe((event) => {
+    if (event.type === type && event.url === '/next') throw thrown;
+  });
+  await router.navigateByUrl('/refused');
+  await settle();
+  expect(unhandled).toEqual([thrown]);
+  expect(reports).toEqual([]);
 });

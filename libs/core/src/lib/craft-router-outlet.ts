@@ -1221,8 +1221,14 @@ export class CraftRouterOutletController {
       await this.router.navigateByUrl(address, this.guardAnswer());
       failed = false;
     } catch (error) {
-      // Only an address the history did not write: the rest is not ours.
-      if (!isHistoryRefusal(error) || this.router.url !== from) throw error;
+      // Only an address a browser's history did not write: the rest is not ours.
+      if (
+        this.ssrRuntime ||
+        !isHistoryRefusal(error) ||
+        this.router.url !== from
+      ) {
+        throw error;
+      }
       unwritable = new Error(
         `[craft router] The redirection of "${refused}" to "${target}" was refused by the browser's history: redirect to a path of the application. The router does not leave the application.`,
         { cause: error },

@@ -98,7 +98,7 @@ function render(
     handlerThrows = false,
     providers = [],
   }: {
-    root?: typeof App | typeof Leaving;
+    root?: typeof App | typeof Leaving | typeof Blocked;
     handlerThrows?: boolean;
     providers?: unknown[];
   } = {},
@@ -805,4 +805,33 @@ describe('renderCraft and a guard that redirects to another host', () => {
       expect(reports).toEqual([]);
     },
   );
+});
+
+const blocked = new DOMException('storage blocked', 'SecurityError');
+/** An application whose listener throws as the guard's redirection starts. */
+const Blocked = craftComponent('RejectBlockedApp', function* () {
+  const { events } = yield* CraftRouter();
+  events?.subscribe((event) => {
+    if (event.type === 'NavigationStart' && event.url === '/target') {
+      throw blocked;
+    }
+  });
+  return div([CraftRouterOutlet()]);
+});
+
+// A server has no history that refuses an address.
+it('rejects with a SecurityError thrown while a guard redirects', async () => {
+  const result = await outcome(
+    render(
+      guarded(denied, {
+        handleExceptions: answers(({ redirectUrl }) => redirectUrl('/target')),
+      }),
+      [],
+      '/go',
+      { root: Blocked },
+    ),
+  );
+
+  expect(result).toEqual({ rejected: blocked });
+  expect(reports).toEqual([blocked]);
 });
