@@ -600,3 +600,82 @@ describe('a failure reported in one render is reported again in another', () => 
     expect(reports).toEqual([down, down]);
   });
 });
+
+const unloaded = new Error('screen chunk');
+const unloadable = (ms = 5) =>
+  after(ms, () => {
+    throw unloaded;
+  });
+const chunkReports = () => reports.filter((error) => error === unloaded);
+
+describe('renderCraft and a lazy error component that fails to load', () => {
+  it.each<[string, () => unknown[], unknown, unknown[]?]>([
+    ['errorComponent', () => guarded(throws, lazyScreen(unloadable())), broken],
+    [
+      'withErrorComponent()',
+      () => guarded(throws),
+      broken,
+      [withErrorComponent({ loadComponent: unloadable() } as never)],
+    ],
+    [
+      'globalError()',
+      () =>
+        guarded(denied, {
+          handleExceptions: answers(({ globalError }) => globalError()),
+        }),
+      isDenied,
+      [withErrorComponent({ loadComponent: unloadable() } as never)],
+    ],
+    [
+      'renderComponent()',
+      () => renders({ loadComponent: unloadable() }),
+      isDenied,
+    ],
+  ])(
+    'reports it once and rejects with the first cause: %s',
+    async (_, routes, cause, features) => {
+      const result = await outcome(render(routes(), features));
+
+      expect(result).toEqual({ rejected: cause });
+      expect(chunkReports()).toHaveLength(1);
+    },
+  );
+
+  it.each<[string, () => unknown[]]>([
+    ['guard throws', () => guarded(throws, lazyScreen(unloadable(25)))],
+    [
+      'child guard throws, then its parent is left',
+      () => layout({ canActivate: throws, ...lazyScreen(unloadable(25)) }),
+    ],
+  ])(
+    'reports it after another navigation replaced the failed one: %s',
+    async (_, routes) => {
+      const result = await outcome(
+        render(routes(), [], '/go', { root: Leaving }),
+      );
+
+      expect(result).toEqual({
+        resolved: expect.stringContaining('page reached'),
+      });
+      expect(chunkReports()).toHaveLength(1);
+    },
+  );
+
+  it('rejects with the first cause when the handler throws', async () => {
+    const written = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    const result = await outcome(
+      render(guarded(throws, lazyScreen(unloadable())), [], '/go', {
+        handlerThrows: true,
+      }),
+    );
+
+    expect(result).toEqual({ rejected: broken });
+    // The handler failed the render at the guard: the screen answers after it.
+    await wait(30);
+    expect(chunkReports()).toHaveLength(1);
+    written.mockRestore();
+  });
+});

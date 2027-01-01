@@ -56,6 +56,10 @@
   error screen threw while drawing was an unhandled promise rejection, or went
   to `reportError` under a view transition. `CraftErrorHandler` now receives it,
   once, and the outlet stays empty as before.
+- **core: a lazy error component that fails to load is heard.** Its loading
+  error appeared nowhere. `CraftErrorHandler` now receives it, once, in the
+  browser and in a server render. The render still rejects with the failure the
+  screen was to show.
 - **core: a guard that throws is heard.** A plain `Error` thrown by
   `canActivate` or a live guard left the outlet empty, or on its error component,
   with nothing reported. It now goes to `CraftErrorHandler`.

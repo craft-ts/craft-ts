@@ -175,6 +175,46 @@ it.each(SCREENS)(
   },
 );
 
+const unloaded = new Error('screen chunk');
+const loadComponent = async (): Promise<never> => {
+  throw unloaded;
+};
+
+it.each<[string, object, unknown[]]>([
+  [
+    'errorComponent',
+    { canActivate: throws, errorComponent: { loadComponent } },
+    [],
+  ],
+  [
+    'withErrorComponent()',
+    { canActivate: throws },
+    [withErrorComponent({ loadComponent } as never)],
+  ],
+  [
+    'globalError()',
+    refusedBy(({ globalError }) => globalError()),
+    [withErrorComponent({ loadComponent } as never)],
+  ],
+  [
+    'renderComponent()',
+    refusedBy(({ renderComponent }) => renderComponent({ loadComponent })),
+    [],
+  ],
+])(
+  'hands CraftErrorHandler why %s did not load',
+  async (_, refused, features) => {
+    const { router, settle, reports } = await mount(refused, features);
+    await expect(router.navigateByUrl('/refused')).resolves.toBe(false);
+    // Nothing was drawn in its place: the page left stays.
+    expect(await settle()).toBe('home');
+    expect(reports.filter((error) => error === unloaded)).toHaveLength(1);
+    expect(unhandled).toEqual([]);
+    await router.navigateByUrl('/next');
+    expect(await settle()).toBe('next');
+  },
+);
+
 it('reports what a handler throws, the screen having thrown first', async () => {
   const uncaught: unknown[] = [];
   vi.stubGlobal('reportError', (error: unknown) => uncaught.push(error));

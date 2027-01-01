@@ -114,6 +114,13 @@ with `renderComponent()`. `CraftErrorHandler` receives what the screen threw, on
 - in the browser, navigating goes on as usual, and what a handler throws is reported with
   [`reportError`](https://developer.mozilla.org/docs/Web/API/Window/reportError).
 
+## A lazy error component that fails to load
+
+`CraftErrorHandler` receives the loading error, once, in the browser and in a server render, even
+when another navigation has replaced the one that failed. Nothing is drawn in place of the screen:
+the browser keeps what the outlet displayed, and `renderCraft` rejects with the failure the screen
+was to show, not with the loading error.
+
 ## Default behaviour
 
 If no error component is configured, `globalError()` and unhandled thrown errors leave the

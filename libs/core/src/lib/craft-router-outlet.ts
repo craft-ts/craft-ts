@@ -1481,6 +1481,8 @@ export class CraftRouterOutletController {
       }
       resolved = await resolving;
     } catch (error) {
+      // A screen that does not load is said even when no longer wanted.
+      ɵhandleCraftError(this.errorHandler, error);
       if (this._navId !== navId) return;
       this.state.set('error');
       this._frozen = true;
