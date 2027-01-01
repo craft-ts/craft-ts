@@ -392,7 +392,7 @@ export class CraftRouterOutletController {
   private _refusedOnScreen = false;
   /** The live guards whose last answer refuses their page. */
   private readonly _refusing = new Set<object>();
-  /** The page being left is refused: its guards only keep `_refusing` true. */
+  /** The page being left is refused: its guards only update `_refusing`. */
   private _leftRefused = false;
 
   get isActivated(): boolean {
@@ -660,7 +660,7 @@ export class CraftRouterOutletController {
       // The page stays on screen until the next one replaces it: still guarded,
       // and so is a refused one, which its guards may allow again.
       this._leftGuards = this._liveGuards;
-      this._leftRefused = !admitted;
+      this._leftRefused = !admitted && this._refusing.size > 0;
       this._liveGuards = [];
     }
     this.teardown();
@@ -1535,7 +1535,11 @@ export class CraftRouterOutletController {
         (result) => {
           if (result.kind === 'refused' || result.kind === 'exception') {
             this._refusing.add(self);
-          } else this._refusing.delete(self);
+          } else {
+            this._refusing.delete(self);
+            // Allowed again: the next refusal is a new one.
+            if (!this._refusing.size) this._leftRefused = false;
+          }
           // The outlet has gone on to another page, and this one is still on
           // screen: a refusal only takes it off. No handler runs.
           if (this._navId !== navId) {

@@ -9,6 +9,9 @@
   to each other did the same. An outlet now goes back to a refused address once,
   then to the last other page admitted, or stays empty. The 20-redirection limit
   counts across outlets.
+- **core: a page allowed again is refused anew.** A page refused, allowed again
+  and kept while a navigation led nowhere stayed on screen when its live guard
+  refused a second time.
 - **core: a page being left no longer shows anything new.** A nested guard
   accepting late showed its page and its title under the next address, and so
   did a pending component. A nested guard that threw or rendered a component,

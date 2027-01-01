@@ -1166,6 +1166,54 @@ describe('a refused page its guard allows again', () => {
   });
 });
 
+describe('a page refused, allowed again, then refused once more', () => {
+  const places = [
+    ['at the top', {}],
+    ['in a child outlet', { nested: true }],
+    ['with its layout guarded too', { nested: true, guardedLayout: true }],
+  ] as const;
+  const reopened = async (options: Setup) => {
+    const app = await mount({ ...options, redirection: '/held' });
+    app.allowed.set(false);
+    await app.settle();
+    app.allowed.set(true);
+    await app.settle();
+    return app;
+  };
+
+  it.each(places)(
+    'goes, after a departure that led nowhere, %s',
+    async (_, options) => {
+      const app = await reopened(options);
+      await app.leave('/gone');
+      app.allowed.set(false);
+      await app.settle();
+      // A child outlet never left: its handler redirects, and the page stays
+      // until the target is there, as at the first refusal.
+      if ('nested' in options && !('guardedLayout' in options)) {
+        app.departure.open();
+        await app.settle();
+      }
+
+      expect(app.screen()[1]).not.toContain('SECRET');
+    },
+  );
+
+  it.each(places)(
+    'goes, during the departure that follows, %s',
+    async (_, options) => {
+      const app = await reopened(options);
+      await app.leave('/gone');
+      void app.router.navigateByUrl('/held?next');
+      await app.settle();
+      app.allowed.set(false);
+      await app.settle();
+
+      expect(app.screen()[1]).not.toContain('SECRET');
+    },
+  );
+});
+
 describe('a refused page whose redirection is refused too', () => {
   it('goes back to the page before it', async () => {
     const app = await mount({ redirection: '/closed' });
