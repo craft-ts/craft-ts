@@ -390,6 +390,8 @@ export class CraftRouterOutletController {
    * the refusal or as the navigation that ended nowhere.
    */
   private _deadEnd: 'refused' | number | null = null;
+  /** The page on screen is refused, and awaits where its refusal sends. */
+  private _refusedOnScreen = false;
 
   get isActivated(): boolean {
     return this._match !== null;
@@ -594,6 +596,8 @@ export class CraftRouterOutletController {
       return;
     }
     this._deadEnd = this._routeNavigationId ?? null;
+    // Where a refusal sends may be this dead end: the page it refused goes.
+    if (this._refusedOnScreen) return this.clearTarget();
     const displayed = this.displayedInjector();
     this._returnedTo = null;
     for (const scope of this._heldScopes) {
@@ -974,6 +978,7 @@ export class CraftRouterOutletController {
 
     switch (outcome.kind) {
       case 'redirect':
+        this._refusedOnScreen = this._appeared;
         this.publishRouteActivation(
           'failed',
           `Route redirected to ${String(outcome.target)}.`,
@@ -1155,6 +1160,7 @@ export class CraftRouterOutletController {
       this.releaseLeftScopes();
       // Before the page they guard goes: what a guard created ends first.
       this.dropLeftGuards();
+      this._refusedOnScreen = false;
       // Before rendering: a page may navigate while it is being drawn.
       if (onCommit) {
         this._appeared = true;
@@ -1634,6 +1640,7 @@ export class CraftRouterOutletController {
   /** Takes off what is on screen, and leaves a swap asked for to come. */
   private clearDisplay(): void {
     this.dropLeftGuards();
+    this._refusedOnScreen = false;
     // Nothing of a page returned to is on screen any more.
     this._returnedTo = null;
     this.displayedComponent.set(null);

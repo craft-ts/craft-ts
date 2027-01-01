@@ -77,6 +77,8 @@ interface Setup {
   readonly redirection?: string;
   /** The application names a screen for children that fail to load. */
   readonly errorScreen?: boolean;
+  /** The nested pages sit under a second layout. */
+  readonly deep?: boolean;
 }
 
 async function mount({
@@ -89,6 +91,7 @@ async function mount({
   guardedLayout = false,
   redirection = '/login',
   errorScreen = false,
+  deep = false,
 }: Setup = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -194,6 +197,9 @@ async function mount({
     ),
     held('q', Second, second),
   ];
+  const inner = deep
+    ? compile({ path: 's', component: Layout, children: compile(...pages) })
+    : compile(...pages);
   const swaps: (() => void)[] = [];
   let holding = false;
   window.history.replaceState(null, '', '/start');
@@ -219,7 +225,7 @@ async function mount({
                 {
                   path: 's',
                   component: Layout,
-                  children: compile(...pages),
+                  children: inner,
                   ...(guardedLayout
                     ? {
                         canActivate: guarded.canActivate,
@@ -260,7 +266,7 @@ async function mount({
       await rendered.flush();
     }
   };
-  const base = nested ? '/s' : '';
+  const base = deep ? '/s/s' : nested ? '/s' : '';
   await settle();
   void router.navigateByUrl(`${base}/n`);
   await settle();
@@ -980,3 +986,56 @@ describe('a guard of the page being left that reads a service of its route', () 
     expect(rendered.element.textContent).toBe('PAGE');
   });
 });
+
+const hollow = ['/gone', '/broken/child'] as const;
+
+describe.each(hollow)(
+  'a live refusal redirected to %s, which leads nowhere',
+  (redirection) => {
+    describe.each([
+      ['in a nested outlet', { nested: true }, 'LAYOUT '],
+      ['two layouts down', { nested: true, deep: true }, 'LAYOUT LAYOUT '],
+    ] as const)('%s', (_, options, layouts) => {
+      it.each(
+        hollow.flatMap((departure) =>
+          (['before', 'after'] as const).map(
+            (order) => [departure, order] as const,
+          ),
+        ),
+      )(
+        'does not leave the page on screen: left for %s, refused %s the dead end',
+        async (departure, order) => {
+          const app = await mount({ ...options, redirection });
+          await app.leave('/held');
+          if (order === 'after') await app.leave(departure);
+          app.allowed.set(false);
+          await app.settle();
+          if (order === 'before') await app.leave(departure);
+          await app.settle();
+
+          expect(app.screen()[1]).toBe(layouts);
+          app.allowed.set(true);
+          await app.settle();
+          expect(app.screen()[1]).toBe(layouts);
+        },
+      );
+    });
+
+    it.each([
+      ['at the top', {}, ''],
+      ['in a nested outlet', { nested: true }, 'LAYOUT '],
+    ] as const)(
+      'does not leave the page on screen %s, without a departure',
+      async (_, options, layouts) => {
+        const app = await mount({ ...options, redirection });
+        app.allowed.set(false);
+        await app.settle();
+        await app.settle();
+
+        expect(app.screen()[1]).toBe(layouts);
+        await app.leave('/start');
+        expect([...app.live]).toEqual([]);
+      },
+    );
+  },
+);
