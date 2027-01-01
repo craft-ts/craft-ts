@@ -1603,7 +1603,7 @@ function createNativeCraftRouter(
   ): Promise<boolean> => {
     if (replay) {
       let answer: (() => Promise<boolean>) | undefined;
-      let missed = false;
+      let fallback: Promise<boolean> | undefined;
       const landed = replay(
         () => {
           replaying = true;
@@ -1613,12 +1613,14 @@ function createNativeCraftRouter(
             undefined,
           );
         },
-        () => (missed = true),
+        // Written at once, before a navigation asked next. `async` keeps what
+        // it throws for the answer.
+        () => (fallback = (async () => commitNow(url, extras))()),
       );
       if (landed) {
         return (async () => {
           const arrived = await landed;
-          if (missed) return commitNow(url, extras);
+          if (fallback) return fallback;
           return arrived && (answer?.() ?? true);
         })();
       }

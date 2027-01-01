@@ -294,6 +294,46 @@ describe('proceed() after a held Back or Forward', () => {
     },
   );
 
+  it.each([
+    ['no state', () => null],
+    ['a state of its own', () => ({ dialog: 1 })],
+  ])(
+    'lets a navigation asked right after proceed() win, past an entry with %s',
+    async (_, state) => {
+      const { router, blocker, dirty, browser } = await between();
+      await browser(-1);
+      window.history.pushState(state(), '', '/c');
+      dirty.set(false);
+
+      const proceeded = blocker.proceed();
+      const navigated = router.navigateByUrl('/d');
+
+      await expect(proceeded).resolves.toBe(true);
+      await expect(navigated).resolves.toBe(true);
+      await settled();
+      expect(router.url).toBe('/d');
+      expect(window.location.pathname).toBe('/d');
+    },
+  );
+
+  it('lets a navigation asked in the turn the move is given up win', async () => {
+    const { router, blocker, dirty, browser } = await between();
+    await browser(-1);
+    dirty.set(false);
+    vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+
+    const proceeded = blocker.proceed();
+    // No microtask runs between the last timer and the navigation.
+    vi.advanceTimersByTime(1000);
+    const navigated = router.navigateByUrl('/d');
+
+    await expect(proceeded).resolves.toBe(true);
+    await expect(navigated).resolves.toBe(true);
+    expect(router.url).toBe('/d');
+    expect(window.location.pathname).toBe('/d');
+  });
+
   it('answers when a popstate that is not the move follows proceed()', async () => {
     const { router, blocker, browser } = await between();
     await browser(-1);

@@ -9,8 +9,8 @@ export type CraftLocation = {
 /**
  * Makes again a Back or Forward that was refused: same entry, no new one.
  * `arriving` runs once the browser is there, before the listeners. Answers
- * whether it got there. `null` at once, or `missed` later, means the move cannot
- * be made again: the address has to be navigated to instead.
+ * whether it got there. `null`, or a call to `missed` (possibly before it
+ * returns), means the move cannot be made again: navigate to the address.
  */
 export type ɵCraftReplay = (
   arriving: () => void,

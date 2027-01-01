@@ -133,7 +133,7 @@ the current one.
 
 A navigation asked after `proceed()` and before the browser has moved wins: the
 page changes at once, and the address is written once the browser is there. With
-`skipLocationChange`, the address is the one the move reaches.
+`skipLocationChange`, no address is written.
 
 For this the router keeps the position of each entry it writes in
 `history.state`, under `ɵcraftIndex`.
