@@ -263,8 +263,11 @@ function readAbsoluteTarget(
   if (url && url.protocol === served?.protocol && url.host === served.host) {
     return url;
   }
+  const why = served
+    ? 'goes to another host: redirect to a path of the application'
+    : 'names a host, and the server does not know its own: declare the address the application is served from with provideCraftPublicOrigin(), or redirect to a path';
   return new Error(
-    `[craft router] The redirection of "${refused}" to "${target}" goes to another host, and the router does not leave the application. Redirect to a path of the application, or declare the address the application is served from with provideCraftPublicOrigin().`,
+    `[craft router] The redirection of "${refused}" to "${target}" ${why}. The router does not leave the application.`,
   );
 }
 

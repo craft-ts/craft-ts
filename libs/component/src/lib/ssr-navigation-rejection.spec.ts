@@ -699,29 +699,35 @@ describe('renderCraft and a guard that redirects to another host', () => {
     });
   const declared = [provideCraftPublicOrigin('https://app.example')];
 
-  it.each<[string, string, unknown[]?]>([
-    ['another host', 'https://other.example/x'],
-    ['another host, without its scheme', '//other.example/x'],
+  const OTHER = /"\/go".*".*\.example\/x" goes to another host.*does not leave/;
+  const UNKNOWN =
+    /"\/go".*".*\.example\/x" names a host, and the server does not know its own.*provideCraftPublicOrigin.*does not leave/;
+
+  it.each<[string, string, RegExp, unknown[]?]>([
+    ['the public origin not declared', 'https://other.example/x', UNKNOWN],
+    ['not declared, without its scheme', '//other.example/x', UNKNOWN],
+    ['another host', 'https://other.example/x', OTHER, declared],
     [
-      'another host, the public one declared',
-      'https://other.example/x',
+      'another scheme of the public host',
+      'http://app.example/x',
+      OTHER,
       declared,
     ],
-    ['another scheme of the public host', 'http://app.example/x', declared],
-  ])('rejects and reports once: %s', async (_, target, providers = []) => {
-    const result = await outcome(
-      render(away(target), [], '/go', { providers }),
-    );
+  ])(
+    'rejects and reports once: %s',
+    async (_, target, said, providers = []) => {
+      const result = await outcome(
+        render(away(target), [], '/go', { providers }),
+      );
 
-    expect(result).toEqual({
-      rejected: expect.objectContaining({
-        message: expect.stringMatching(
-          /"\/go".*".*\.example\/x".*does not leave the application/,
-        ),
-      }),
-    });
-    expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
-  });
+      expect(result).toEqual({
+        rejected: expect.objectContaining({
+          message: expect.stringMatching(said),
+        }),
+      });
+      expect(reports).toEqual([(result as { rejected: unknown }).rejected]);
+    },
+  );
 
   it.each([
     'https://app.example/echo?a=1#b',
