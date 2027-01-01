@@ -159,6 +159,9 @@ module.exports = {
   'craft-ts/require-generator-resource-loader': 'error',
   'craft-ts/no-dead-abort-check-in-query-loader': 'error',
   'craft-ts/no-redundant-craft-await': 'error',
+  // A loader that waits for a navigation to its own routes leaves the outlet
+  // empty with no error, and nothing can tell it at run time.
+  'craft-ts/no-awaited-navigation-in-load-children': 'error',
   'craft-ts/no-throw': 'error',
   'craft-ts/require-assert-exhaustive-route-exceptions': 'warn',
   'craft-ts/require-craft-exception-handler': 'warn',
