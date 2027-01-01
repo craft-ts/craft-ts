@@ -329,12 +329,13 @@ export function createBrowserHistory(
           '',
         );
       }
-      currentIndex += 1;
+      // Counted once written: a refused address adds no entry.
       win.history.pushState(
-        withHistoryIndex(state, currentIndex),
+        withHistoryIndex(state, currentIndex + 1),
         '',
         toExternalCraftRouterUrl(url, useHashLocation),
       );
+      currentIndex += 1;
     } else {
       win.history.replaceState(
         withHistoryIndex(state, currentIndex),
@@ -350,7 +351,6 @@ export function createBrowserHistory(
     state: unknown,
   ): void => {
     const nextState = state === undefined ? null : state;
-    currentState = nextState;
     if (restoring === undefined) {
       writeEntry(mode, url, nextState);
       current = readWindowLocation(win, useHashLocation);
@@ -359,6 +359,7 @@ export function createBrowserHistory(
       waiting.push(() => writeEntry(mode, url, nextState));
       current = parseUrl(url);
     }
+    currentState = nextState;
     notify('programmatic');
   };
 
