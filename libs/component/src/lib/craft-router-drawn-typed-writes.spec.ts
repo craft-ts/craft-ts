@@ -7,10 +7,9 @@ import {
   provideCraftRouter,
   queryParams,
 } from '@craft-ts/core';
-import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
+import { ɵcraftDraw, ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { craftComponent, CraftRouterOutlet, div, p } from '../index';
-import { ɵcraftDraw } from '../../../core/src/lib/craft-drawing';
 import { runInCraftContext } from './host-runtime';
 import { renderCraftComponent } from './testing';
 

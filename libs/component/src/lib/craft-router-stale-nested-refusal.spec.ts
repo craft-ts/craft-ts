@@ -5,13 +5,10 @@ import {
   craftRoutes,
   craftUntilSettled,
   provideCraftRouter,
+  provideCraftViewTransitionsEnabled,
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  provideCraftStartViewTransition,
-  provideCraftViewTransitionsEnabled,
-} from '../../../core/src/lib/craft-view-transition';
 import { craftComponent, CraftRouterOutlet, div, p } from '../index';
 import { runInCraftContext, signal } from './host-runtime';
 import { renderCraftComponent } from './testing';
@@ -211,15 +208,19 @@ async function refusedWhileLeaving(
           },
         ) as never,
       ),
-      ...(transitions
-        ? [
-            provideCraftViewTransitionsEnabled(true),
-            provideCraftStartViewTransition((swap) => void swaps.push(swap)),
-          ]
-        : []),
+      ...(transitions ? [provideCraftViewTransitionsEnabled(true)] : []),
     ] as never,
   });
-  destroy = () => rendered.destroy();
+  if (transitions) {
+    // The swaps are held until the test runs them.
+    Object.assign(document, {
+      startViewTransition: (swap: () => void) => void swaps.push(swap),
+    });
+  }
+  destroy = () => {
+    Reflect.deleteProperty(document, 'startViewTransition');
+    rendered.destroy();
+  };
   const router = runInCraftContext(
     rendered.injector,
     () => ɵinjectCraftRouterRuntime()!,
