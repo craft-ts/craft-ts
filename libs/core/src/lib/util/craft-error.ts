@@ -39,11 +39,30 @@ export function ɵrestoreCraftError(recorded: unknown): Error {
 /** The failures a source has reported, not yet met again by a `redirectTo`. */
 const reportedFailures = new WeakSet<Error>();
 
-export function ɵmarkCraftFailureReported(failure: Error): void {
-  reportedFailures.add(failure);
+/**
+ * A handler, with the record of the reports made to it. A server render gives
+ * its handler one of its own: an error instance that two renders meet is said in
+ * each.
+ */
+type ReportingHandler = {
+  handleError(error: unknown): void;
+  readonly ɵreported?: WeakSet<Error>;
+};
+
+export function ɵmarkCraftFailureReported(
+  failure: Error,
+  handler: ReportingHandler,
+): void {
+  (handler.ɵreported ?? reportedFailures).add(failure);
 }
 
 /** Whether a source has just reported `error`: asked once per report. */
-export function ɵtakeReportedCraftFailure(error: unknown): boolean {
-  return error instanceof Error && reportedFailures.delete(error);
+export function ɵtakeReportedCraftFailure(
+  error: unknown,
+  handler: ReportingHandler,
+): boolean {
+  return (
+    error instanceof Error &&
+    (handler.ɵreported ?? reportedFailures).delete(error)
+  );
 }

@@ -1,4 +1,6 @@
 import { ɵhandleCraftError } from './craft-report-error';
+import { ɵtakeReportedCraftFailure } from './util/craft-error';
+import { ɵfailCraftRender } from './util/craft-render-failure';
 import { destroyCraftOwner, runCraftCleanups } from './lifecycle';
 import { ɵcraftRouteStepProgram } from './craft-route-step';
 import {
@@ -244,6 +246,21 @@ const PAGE_HOLDERS = new WeakMap<
   object,
   { outlet: CraftRouterOutletController; scope: CraftRouteScope }
 >();
+
+/** Fails with `cause` when there is no screen to show it, and one is still due. */
+async function requireScreen(
+  resolving: Promise<unknown>,
+  cause: unknown,
+  stillDue: () => boolean,
+): Promise<void> {
+  let screen: unknown = null;
+  try {
+    screen = await resolving;
+  } catch {
+    // A screen that fails to load is no screen.
+  }
+  if (!screen && stillDue()) throw cause;
+}
 
 /**
  * A non-blocking replacement for `<router-outlet>`. The URL commits immediately
@@ -808,6 +825,10 @@ export class CraftRouterOutletController {
             this._scope?.injector ?? this.rootInjector,
           ) ?? this.errorComponentFor(),
           exception,
+          undefined,
+          undefined,
+          false,
+          { cause: error },
         );
         return;
       }
@@ -1007,7 +1028,7 @@ export class CraftRouterOutletController {
           'failed',
           `Route redirected to ${String(outcome.target)}.`,
         );
-        void this.redirect(String(outcome.target));
+        this.followRefusal(String(outcome.target));
         return;
       case 'stay': {
         this.settle.fail(this._wait);
@@ -1035,6 +1056,8 @@ export class CraftRouterOutletController {
           outcome.exception,
           injector,
           outcome.exception._tag,
+          false,
+          { cause: outcome.exception },
         );
         return;
       }
@@ -1044,6 +1067,9 @@ export class CraftRouterOutletController {
           this.errorComponentFor(level),
           outcome.exception,
           injector,
+          undefined,
+          false,
+          { cause: outcome.exception },
         );
         return;
       case 'thrownError':
@@ -1051,6 +1077,9 @@ export class CraftRouterOutletController {
           this.errorComponentFor(level),
           this.publishThrownError(outcome.error),
           injector,
+          undefined,
+          false,
+          { cause: outcome.error },
         );
         return;
     }
@@ -1090,13 +1119,37 @@ export class CraftRouterOutletController {
     return { ...GUARD_ANSWER, ɵanswers: this._wait };
   }
 
+  /** A server render also waits for the redirection, and fails with it. */
+  private followRefusal(target: string): void {
+    const followed = this.redirect(target);
+    if (!this.ssrRuntime) {
+      void followed;
+      return;
+    }
+    this.ssrRuntime.track(
+      'route guard redirection',
+      this.reportFailure(followed),
+    );
+  }
+
+  private async reportFailure(work: Promise<void>): Promise<void> {
+    try {
+      await work;
+    } catch (error) {
+      ɵhandleCraftError(this.errorHandler, error);
+      throw error;
+    }
+  }
+
   /** Follows the redirection of a refusal; one that leads nowhere else leaves the outlet empty. */
   private async redirect(target: string): Promise<void> {
     const navId = this._navId;
     const refused = this._match ? serializeLocation(this._match) : null;
     const redirections = this.settle.redirect(refused ?? this.router.url);
     if (redirections.length > ɵCRAFT_MAX_REDIRECTS) {
-      ɵhandleCraftError(this.errorHandler, ɵredirectLoopError(redirections));
+      const loop = ɵredirectLoopError(redirections);
+      ɵfailCraftRender(this.ssrRuntime, loop);
+      ɵhandleCraftError(this.errorHandler, loop);
       redirections.length = 0;
       this.settle.fail(this._wait);
       this.clearTarget();
@@ -1104,16 +1157,19 @@ export class CraftRouterOutletController {
     }
     this._redirectedFrom = refused;
     this._redirecting = true;
+    let failed = true;
     try {
       await this.router.navigateByUrl(target, this.guardAnswer());
+      failed = false;
     } finally {
       this._redirecting = false;
       if (this._navId === navId && this.router.url === refused) {
         this.settle.fail(this._wait);
         this.clearTarget();
-        console.warn(
-          `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`,
-        );
+        const stayed = `[craft router] The redirection to "${target}" did not leave "${refused}", the address its guard refuses: the outlet stays empty, since a refused page must not stay on screen. From the exception handler, redirect to another route or answer renderComponent() or globalError().`;
+        console.warn(stayed);
+        // A redirection that threw says so itself.
+        if (!failed) ɵfailCraftRender(this.ssrRuntime, new Error(stayed));
       }
     }
   }
@@ -1396,6 +1452,8 @@ export class CraftRouterOutletController {
     renderedException?: string,
     /** The failure was reported when the screen was kept off a page left. */
     reported = false,
+    /** Why there is an error to show: a server with no screen fails with it. */
+    failure?: { readonly cause: unknown },
   ): Promise<void> {
     // A page left shows no error screen: the failure is only reported.
     const reportedOnly = (): boolean => {
@@ -1407,6 +1465,7 @@ export class CraftRouterOutletController {
           injector,
           renderedException,
           true,
+          failure,
         ).catch((error: unknown) => this.errorHandler.handleError(error));
       this.settle.fail(this._wait);
       this.publishRouteActivation(
@@ -1419,7 +1478,19 @@ export class CraftRouterOutletController {
     const navId = this._navId;
     let resolved: CraftRouteTargetInput | null;
     try {
-      resolved = await resolveComponentInput(input);
+      const resolving = resolveComponentInput(input);
+      if (failure) {
+        this.ssrRuntime?.track(
+          'route error screen',
+          requireScreen(
+            resolving,
+            failure.cause,
+            // Not once another navigation has taken this one's place.
+            () => this._navId === navId && !this.isInLeftPage(),
+          ),
+        );
+      }
+      resolved = await resolving;
     } catch (error) {
       if (this._navId !== navId) return;
       this.state.set('error');
@@ -1443,7 +1514,7 @@ export class CraftRouterOutletController {
       this.errorComponent.set(component);
       this.errorTarget.set(target);
     });
-    this.showComponent(component, injector, target, () => {
+    const shown = (): void => {
       this.state.set('error');
       this._frozen = true;
       // A failed `loadChildren` shows no route at all.
@@ -1457,7 +1528,15 @@ export class CraftRouterOutletController {
         _exception?._tag ?? 'Route activation failed.',
         component ? renderedException : undefined,
       );
-    });
+    };
+    try {
+      this.showComponent(component, injector, target, shown);
+    } catch (thrown) {
+      if (!this.ssrRuntime) throw thrown;
+      // An error screen that throws while drawing leaves the server nothing.
+      ɵfailCraftRender(this.ssrRuntime, failure?.cause ?? thrown);
+      ɵhandleCraftError(this.errorHandler, thrown);
+    }
   }
 
   /** The page of this outlet is on screen: what the head may say of it. */
@@ -1843,7 +1922,10 @@ export class CraftRouterOutletController {
   private publishThrownError(error: unknown): AnyCraftException | null {
     const exception = isCraftException(error) ? error : null;
     this.publishGlobalError(exception);
-    if (!exception) ɵhandleCraftError(this.errorHandler, error);
+    // A server render says a failed source once: the source did already.
+    const said =
+      !!this.ssrRuntime && ɵtakeReportedCraftFailure(error, this.errorHandler);
+    if (!exception && !said) ɵhandleCraftError(this.errorHandler, error);
     return exception;
   }
 
