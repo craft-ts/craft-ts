@@ -8,8 +8,12 @@ import {
 } from '@craft-ts/core';
 import { ɵinjectCraftRouterRuntime } from '@craft-ts/core/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  provideCraftStartViewTransition,
+  provideCraftViewTransitionsEnabled,
+} from '../../../core/src/lib/craft-view-transition';
 import { craftComponent, CraftRouterOutlet, div, p } from '../index';
-import { runInCraftContext } from './host-runtime';
+import { runInCraftContext, signal } from './host-runtime';
 import { renderCraftComponent } from './testing';
 
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 15));
@@ -144,6 +148,143 @@ describe.each(Object.entries(refusals))(
         true,
         'PAGE',
       ]);
+    });
+  },
+);
+
+const Secret = craftComponent('StaleSecret', () => p('SECRET'));
+const Login = craftComponent('StaleLogin', () => p('LOGIN'));
+
+const liveOutcomes = ['redirect', 'stay', 'false'] as const;
+
+/** A child already on screen whose live guard refuses while `/p` is checked. */
+async function refusedWhileLeaving(
+  outcome: (typeof liveOutcomes)[number],
+  {
+    depth = 1,
+    next = true,
+    transitions = false,
+  }: { depth?: number; next?: boolean; transitions?: boolean } = {},
+) {
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const allowed = signal(true);
+  const departure = gate();
+  const leaf = compile({
+    path: 'child',
+    component: Secret,
+    canActivate: function* () {
+      if (allowed()) return true;
+      return outcome === 'false'
+        ? false
+        : craftException({ _tag: 'Denied' as const });
+    },
+    ...(outcome === 'false'
+      ? {}
+      : {
+          handleExceptions: {
+            Denied: craftExceptionHandler(function* ({ redirectUrl, stay }) {
+              return outcome === 'redirect' ? redirectUrl('/login') : stay();
+            }),
+          },
+        }),
+  });
+  const children =
+    depth === 1
+      ? leaf
+      : compile({ path: 'm', component: Middle, children: leaf });
+  const swaps: (() => void)[] = [];
+  window.history.replaceState(null, '', '/other');
+  const rendered = await renderCraftComponent(CraftRouterOutlet as never, {
+    providers: [
+      provideCraftRouter(
+        compile(
+          { path: 'other', component: Other },
+          { path: 'login', component: Login },
+          { path: 'n', component: Parent, children },
+          {
+            path: 'p',
+            component: Page,
+            canActivate: function* () {
+              yield* departure.wait();
+              return next;
+            },
+          },
+        ) as never,
+      ),
+      ...(transitions
+        ? [
+            provideCraftViewTransitionsEnabled(true),
+            provideCraftStartViewTransition((swap) => void swaps.push(swap)),
+          ]
+        : []),
+    ] as never,
+  });
+  destroy = () => rendered.destroy();
+  const router = runInCraftContext(
+    rendered.injector,
+    () => ɵinjectCraftRouterRuntime()!,
+  );
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) {
+      await sleep();
+      swaps.splice(0).forEach((swap) => swap());
+      await rendered.flush();
+    }
+  };
+  await settle();
+  void router.navigateByUrl(depth === 1 ? '/n/child' : '/n/m/child');
+  await settle();
+  expect(rendered.element.textContent).toContain('SECRET');
+
+  let answer: boolean | undefined;
+  void router.navigateByUrl('/p').then((value) => (answer = value));
+  await settle();
+  allowed.set(false);
+  await settle();
+  const during = {
+    url: router.url,
+    secret: rendered.element.textContent!.includes('SECRET'),
+    answer,
+  };
+  departure.open();
+  await settle();
+  return {
+    during,
+    after: {
+      url: router.url,
+      view: rendered.element.textContent,
+      answer,
+    },
+  };
+}
+
+describe.each(liveOutcomes)(
+  'a live refusal (%s) in an outlet whose page is being left',
+  (outcome) => {
+    it.each([
+      ['one outlet down', {}],
+      ['two outlets down', { depth: 2 }],
+      ['with view transitions', { transitions: true }],
+    ])('takes the child off the screen at once, %s', async (_, options) => {
+      const app = await refusedWhileLeaving(outcome, options);
+
+      expect(app.during).toEqual({
+        url: '/p',
+        secret: false,
+        answer: undefined,
+      });
+      expect(app.after).toEqual({ url: '/p', view: 'PAGE', answer: true });
+    });
+
+    it('still refuses the child when the departure is refused', async () => {
+      const app = await refusedWhileLeaving(outcome, { next: false });
+
+      expect(app.during.secret).toBe(false);
+      expect(app.after.view).not.toContain('SECRET');
+      expect(app.after.answer).toBe(false);
+      expect(app.after.url).toBe(
+        outcome === 'redirect' ? '/login' : '/n/child',
+      );
     });
   },
 );

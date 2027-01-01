@@ -875,10 +875,14 @@ export class CraftRouterOutletController {
     this.clearTimers();
     // A live guard whose exception is ignored: the page is already there.
     if (outcome.kind === 'data' || outcome.kind === 'noop') return;
-    // The page holding this outlet is left: what is refused inside it changes
-    // nothing any more, and above all not the address.
-    if (this.isInLeftPage()) {
+    // The page holding this outlet is left: what is refused inside it still
+    // goes off the screen, but nothing moves the address any more.
+    if (
+      (outcome.kind === 'redirect' || outcome.kind === 'stay') &&
+      this.isInLeftPage()
+    ) {
       this._admission = 'refused';
+      this.clearTarget();
       this.routeActivationTracker.release(this);
       return;
     }
