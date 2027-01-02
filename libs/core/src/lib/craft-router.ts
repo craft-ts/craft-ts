@@ -121,6 +121,7 @@ import {
   type CraftProgramSettledStep,
 } from './craft-program-runtime';
 import { ɵentryPumpOptions } from './craft-guard-runtime';
+import { ɵidleWaitOfRoute } from './craft-idle-wait';
 import { isCraftNotSettled, type CraftNotSettled } from './craft-settled';
 import {
   assertCompiledSteps,
@@ -980,8 +981,9 @@ async function resolveFunctionRedirectTo(
       args: [],
       invalidYieldErrorMessage:
         'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, reactive reads, or an craftUntilSettled/craftUntilDefined await request.',
-      readReactive: ɵentryPumpOptions(injector, undefined, url).readReactive,
-      route: url,
+      readReactive: ɵentryPumpOptions(injector, undefined, url, stopSignal)
+        .readReactive,
+      reportIdleWait: ɵidleWaitOfRoute(url),
       stopSignal,
     });
   } catch (error) {

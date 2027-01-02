@@ -2,6 +2,7 @@
 import {
   craftRoute,
   craftRoutes,
+  craftComputed,
   craftRouteTarget,
   craftService,
   craftSignal,
@@ -55,10 +56,55 @@ const { IdleOther } = craftService(
   },
 );
 
+// An identifier may refuse params which are there.
+const { IdleById } = craftService(
+  { name: 'IdleById', providedIn: 'global' },
+  function* () {
+    yield* query(
+      'idleById',
+      {
+        params: () => 'ada',
+        identifier: () => undefined as string | undefined as string,
+        loader: async () => ({ who: 'ada' }),
+      },
+      function* ({ settledState }) {
+        yield* craftComputed('who', function* () {
+          return (yield* settledState()).who;
+        });
+      },
+    );
+  },
+);
+
+// A healthy application: a loader waits for something nobody started yet.
+const { IdleSave } = craftService(
+  { name: 'IdleSave', providedIn: 'global' },
+  function* () {
+    const draft = yield* query('idleDraft', {
+      params: () => undefined as string | undefined,
+      loader: async ({ params }) => params,
+    });
+    yield* query('idleAfterSave', {
+      params: () => 'ada',
+      loader: function* () {
+        return yield* craftUntilSettled(draft);
+      },
+    });
+  },
+);
+
 const Home = craftComponent('IdleHome', () => p('home'));
 const Page = craftComponent('IdlePage', () => p('page'));
 const Loading = craftComponent('IdleLoading', () => p('pending'));
 const App = craftComponent('IdleApp', () => div([CraftRouterOutlet()]));
+const afterSave = {
+  component: Page,
+  canActivate: function* () {
+    yield* IdleSave();
+    return true;
+  },
+};
+
 const { idleChildRoutes } = craftRoutes('idleChild', [
   { path: '', component: Page },
 ]);
@@ -78,6 +124,13 @@ const waits = {
       return true;
     },
   },
+  canMatch: {
+    component: Page,
+    canMatch: function* () {
+      yield* craftUntilSettled((yield* IdleMe()).idleProfile);
+      return true;
+    },
+  },
   holdUntil: {
     component: Page,
     holdUntil: function* () {
@@ -88,6 +141,21 @@ const waits = {
     loadChildren: function* () {
       yield* craftUntilSettled((yield* IdleMe()).idleProfile);
       return idleChildRoutes;
+    },
+  },
+};
+
+const redirects = {
+  craftUntilSettled: {
+    redirectTo: function* () {
+      yield* craftUntilSettled((yield* IdleMe()).idleProfile);
+      return '/away';
+    },
+  },
+  'settledValue()': {
+    redirectTo: function* () {
+      yield* (yield* IdleMe()).idleProfile.settledValue();
+      return '/away';
     },
   },
 };
@@ -174,7 +242,8 @@ describe('a route waiting for an idle query', () => {
     if (how === 'preload') void router.preload('/x');
     else go('/x');
     const text = () => view.element.textContent;
-    return { warn, reports, after, go, text, navigation };
+    const preload = () => void router.preload('/x');
+    return { warn, reports, after, go, preload, text, navigation };
   };
 
   it.each(Object.entries(waits))(
@@ -188,7 +257,7 @@ describe('a route waiting for an idle query', () => {
       const [message] = page.warn.mock.calls[0]!;
       expect(message).toContain('"idleProfile"');
       expect(message).toContain(`route "${routeIn(_name)}"`);
-      expect(message).toContain('has no params');
+      expect(message).toContain('it is idle, so nothing is loading it');
       await page.after(60_000);
       expect(page.warn).toHaveBeenCalledTimes(1);
       expect(page.navigation.result).toBeUndefined();
@@ -244,6 +313,96 @@ describe('a route waiting for an idle query', () => {
     },
   );
 
+  it.each(Object.entries(redirects))(
+    'a redirectTo waiting by %s says it once',
+    async (_name, extra) => {
+      const page = await open(extra);
+      await page.after(60_000);
+      expect(page.warn).toHaveBeenCalledTimes(1);
+      expect(page.warn.mock.calls[0]![0]).toContain('route "/x"');
+    },
+  );
+
+  it.each(Object.entries(redirects))(
+    'a redirectTo waiting by %s says nothing once left, however often',
+    async (_name, extra) => {
+      const page = await open(extra);
+      for (let visit = 0; visit < 3; visit++) {
+        await page.after(1_000);
+        page.go('/away');
+        await page.after(10);
+        page.go('/x');
+      }
+      await page.after(1_000);
+      page.go('/away');
+      await page.after(60_000);
+      expect(page.text()).toBe('home');
+      expect(page.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  // Nothing of it is left behind by the preload which replaces it.
+  it('says it once of a preload asked twice', async () => {
+    const page = await open(waits.craftUntilSettled, [], '/away', 'preload');
+    await page.after(1_000);
+    page.preload();
+    await page.after(60_000);
+    expect(page.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing of a wait no route asked for', async () => {
+    const page = await open(afterSave);
+    await page.after(60_000);
+    expect(page.text()).toBe('page');
+    expect(page.warn).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of it while the route waits for the loader', async () => {
+    const page = await open({
+      component: Page,
+      canActivate: function* () {
+        yield* craftUntilSettled((yield* IdleSave()).idleAfterSave);
+        return true;
+      },
+    });
+    await page.after(60_000);
+    expect(page.text()).toBe('pending');
+    expect(page.warn).not.toHaveBeenCalled();
+  });
+
+  it('says of a query by identifier that nothing is loading it', async () => {
+    const page = await open({
+      component: Page,
+      canActivate: function* () {
+        yield* (yield* IdleById()).idleById.who();
+        return true;
+      },
+    });
+    await page.after(6_000);
+    expect(page.warn).toHaveBeenCalledTimes(1);
+    const [message] = page.warn.mock.calls[0]!;
+    expect(message).toContain('"idleById"');
+    expect(message).toContain('nothing is loading it');
+    expect(message).toContain('identifier()');
+    expect(message).not.toContain('has no params');
+  });
+
+  // The diagnostic belongs to the routes: a resource does not carry it.
+  it('a server render does not name a wait no route asked for', async () => {
+    vi.useRealTimers();
+    await expect(
+      serverRender(
+        routesWith({
+          component: Page,
+          canActivate: function* () {
+            yield* craftUntilSettled((yield* IdleSave()).idleAfterSave);
+            return true;
+          },
+        }),
+      ),
+    ).rejects.toThrow(/^Craft SSR timed out after 200ms\.$/);
+  });
+
   // The load of a collection is kept for the next visit: it still waits.
   it('still says the wait of a loadChildren left for another page', async () => {
     const page = await open(waits.loadChildren);
@@ -291,7 +450,7 @@ describe('a route waiting for an idle query', () => {
     async (_name, extra) => {
       vi.useRealTimers();
       await expect(serverRender(routesWith(extra))).rejects.toThrow(
-        /"idleProfile".*is idle: it has no params/,
+        /"idleProfile".*is idle: nothing is loading it/,
       );
     },
   );
@@ -302,7 +461,7 @@ describe('a route waiting for an idle query', () => {
       serverRender(routesWith(waits.craftUntilSettled), [
         provideCraftProduction(),
       ]),
-    ).rejects.toThrow(/"idleProfile".*is idle: it has no params/);
+    ).rejects.toThrow(/"idleProfile".*is idle: nothing is loading it/);
   });
 
   // A hold above and a guard below wait at once, for queries of one name.
@@ -327,7 +486,7 @@ describe('a route waiting for an idle query', () => {
     ).idleTwiceRoutes.toRoutes();
     setTimeout(() => otherId.set('grace'), 50);
     await expect(serverRender(routes)).rejects.toThrow(
-      /"idleProfile".*is idle: it has no params/,
+      /"idleProfile".*is idle: nothing is loading it/,
     );
     expect(otherId()).toBe('grace');
   });

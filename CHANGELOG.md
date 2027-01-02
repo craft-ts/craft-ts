@@ -59,10 +59,10 @@
 
 ### 🩹 Fixes
 
-- **core: a route waiting for a query with no params says so.** A guard, a `holdUntil` or a
-  `loadChildren` waiting for an `idle` query still waits, and in development warns once after 5
-  seconds, naming the query and the route. A server render that times out on such a wait names them
-  too.
+- **core: a route waiting for a query nothing is loading says so.** A guard, a `holdUntil`, a
+  `redirectTo` or a `loadChildren` waiting for an `idle` query still waits, and in development warns
+  once after 5 seconds, naming the query and the route. A server render that times out on such a wait
+  names the query too.
 - **core: a bare component given as pending screen is shown.** `pendingComponent: MyScreen` and
   `withPendingComponent(MyScreen)` were accepted by the types and left the screen blank: the component
   was called as a lazy import.

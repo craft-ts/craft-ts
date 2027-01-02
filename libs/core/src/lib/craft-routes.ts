@@ -62,6 +62,7 @@ import {
   runCraftGenerator,
 } from './craft-generator-runtime';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import { ɵidleWaitOfRoute } from './craft-idle-wait';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type {
   CraftErasedRoutesNeed,
@@ -4052,7 +4053,7 @@ async function runLoadChildren(
     thisArg: undefined,
     getInjector: () => injector,
     args: [helpers],
-    route,
+    reportIdleWait: ɵidleWaitOfRoute(route),
     invalidYieldErrorMessage:
       'loadChildren can only yield craftService dependencies, exposed dependency helpers, or a craftUntilSettled/craftUntilDefined await request.',
   });
