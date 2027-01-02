@@ -13,6 +13,8 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     { readonly source: string; readonly timer?: ReturnType<typeof setTimeout> }
   >();
   private readonly listeners = new Set<() => void>();
+  /** What holds the render, to say when it times out. */
+  readonly ɵwaits = new Set<object>();
   /** Boxed: `undefined` may be what was thrown. */
   private failure: { readonly error: unknown } | undefined;
   private readonly decideResource:

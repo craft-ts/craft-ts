@@ -24,6 +24,7 @@ import {
   type ReactiveReadRequest,
 } from './reactive-read';
 import { isCraftNotSettled } from './craft-settled';
+import type { CraftIdleWaitReporter } from './craft-idle-wait';
 import { injectFnWrapper } from './fn-wrapper';
 import {
   isTemporalAwaitRequest,
@@ -143,6 +144,11 @@ export type CraftProgramPumpOptions = {
   requestSignal?: AbortSignal;
   /** Clock captured by the owning runtime (for example, a stream context). */
   temporalRuntime?: CraftTemporalRuntime;
+  /**
+   * Says a wait which stays idle. Given by the routes alone, so that a resource
+   * does not carry the diagnostic.
+   */
+  reportIdleWait?: CraftIdleWaitReporter;
   /** Told the {@link RuntimeGuardAwaitRequest} key of each resource waited for. */
   onSettleAwait?: (key: object) => void;
   /**
@@ -413,6 +419,7 @@ export function awaitCraftProgramRequest(
   injector: CraftInjector,
   abortSignal?: AbortSignal,
   temporalRuntime?: CraftTemporalRuntime,
+  reportIdleWait?: CraftIdleWaitReporter,
 ): Promise<unknown> {
   if (isTemporalAwaitRequest(request)) {
     const runtime =
@@ -452,10 +459,19 @@ export function awaitCraftProgramRequest(
     )?.serverResources?.decide(request.source, 'block');
   }
 
-  return waitUntilTrue(
+  const settled = waitUntilTrue(
     computed(() => isResourceSettled(request.resource)),
     injector,
-  ).then(() => undefined);
+  );
+  if (!reportIdleWait) return settled;
+  const stopReporting = reportIdleWait({
+    injector,
+    idle: () => request.resource.status() === 'idle',
+    source: request.source,
+    abortSignal,
+    temporalRuntime,
+  });
+  return settled.finally(stopReporting);
 }
 
 // Resumes `iterator` across every await it hits until it settles (completes or
@@ -482,6 +498,7 @@ export async function driveCraftProgramAsync(
         ? (options.sleepSignal ?? options.abortSignal)
         : options.abortSignal,
       options.temporalRuntime,
+      options.reportIdleWait,
     );
     if (options.abortSignal?.aborted) {
       throw new TemporalCancelledError();
@@ -517,6 +534,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
   sleepSignal,
   readReactive,
   stopSignal,
+  reportIdleWait,
 }: {
   factory: (this: This, ...args: Args) => Result;
   thisArg: This;
@@ -532,6 +550,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
    * {@link abortSignal} cancels those too.
    */
   stopSignal?: AbortSignal;
+  reportIdleWait?: CraftIdleWaitReporter;
 }): Promise<CraftProgramSettledStep> {
   const injector = getInjector();
   const load = abortSignal && followUntilReleased(abortSignal);
@@ -542,6 +561,7 @@ export async function executeGeneratorCompatibleFactoryAsync<
     sleepSignal,
     requestSignal: load?.signal,
     readReactive,
+    reportIdleWait,
   };
   const wrappedFactory = runInCraftContext(injector, () =>
     injectFnWrapper()(factory),

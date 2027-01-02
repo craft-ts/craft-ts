@@ -30,6 +30,7 @@ import {
 } from './craft-route-exceptions';
 import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
 import { isCraftNotSettled } from './craft-settled';
+import { ɵidleWaitOfRoute } from './craft-idle-wait';
 import { craftSignal, craftWatch } from './host/craft-signal';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import {
@@ -72,9 +73,16 @@ function suspensionOf({ identity, read }: ReactiveReadRequest) {
 export function ɵentryPumpOptions(
   injector: CraftInjector,
   awaited: Set<object> | undefined,
+  /** Without it, the wait says nothing: the router always has an address. */
+  route: string | undefined,
+  /** Aborted once the wait is given up, which only the diagnostic hears. */
+  abortSignal?: AbortSignal,
 ): CraftProgramPumpOptions {
+  const reportIdleWait =
+    route === undefined ? undefined : ɵidleWaitOfRoute(route);
   return {
     ...GUARD_PUMP_OPTIONS,
+    reportIdleWait,
     onSettleAwait: (key) => awaited?.add(key),
     readReactive: (request, resolve) => {
       try {
@@ -93,7 +101,19 @@ export function ɵentryPumpOptions(
           const now = suspensionOf(request);
           return !now || now.source !== error.source;
         });
-        return { retryAfter: waitUntilTrue(moved, injector) };
+        const retry = waitUntilTrue(moved, injector);
+        const stopReporting = reportIdleWait?.({
+          injector,
+          idle: () => {
+            const now = suspensionOf(request);
+            return now?.source === error.source && now.reason === 'idle';
+          },
+          source: error.source,
+          abortSignal,
+        });
+        return {
+          retryAfter: stopReporting ? retry.finally(stopReporting) : retry,
+        };
       }
     },
   };
@@ -547,9 +567,10 @@ function* resolveRouteException(
 async function driveStageToSettled(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
-  awaited?: Set<object>,
+  awaited: Set<object> | undefined,
+  route: string | undefined,
 ): Promise<CraftProgramSettledStep> {
-  const options = ɵentryPumpOptions(injector, awaited);
+  const options = ɵentryPumpOptions(injector, awaited, route);
   const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, options),
   );
@@ -628,7 +649,12 @@ async function driveDataStage(
 ): Promise<{ outcome: RouteChainOutcome } | { data: unknown }> {
   let settled: CraftProgramSettledStep;
   try {
-    settled = await driveStageToSettled(iterator, injector, awaited);
+    settled = await driveStageToSettled(
+      iterator,
+      injector,
+      awaited,
+      router.url,
+    );
   } catch (error) {
     // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
     // `handleExceptions` when a matching handler exists; anything else (a real

@@ -163,6 +163,10 @@ craftRoute('user/:userId', {
 }),
 ```
 
+`pendingComponent` and `withPendingComponent` take the screen itself, `UserSkeleton` or
+`craftRouteTarget(UserSkeleton)`, or a lazy import, `() => import('./user-skeleton')`, whose default
+export is the screen.
+
 ## View Transitions
 
 The default view-transition feature brackets **only the synchronous URL commit**

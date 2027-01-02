@@ -118,7 +118,14 @@ async function renderCraftApp(
   const timeoutMs = options.timeoutMs ?? defaultPolicy.ssr.timeoutMs;
   const timeout = setTimeout(
     () =>
-      controller.abort(new Error(`Craft SSR timed out after ${timeoutMs}ms.`)),
+      controller.abort(
+        new Error(
+          [
+            `Craft SSR timed out after ${timeoutMs}ms.`,
+            ...coordinator.ɵwaits,
+          ].join(' '),
+        ),
+      ),
     timeoutMs,
   );
   const dom = createStringDomAdapter();

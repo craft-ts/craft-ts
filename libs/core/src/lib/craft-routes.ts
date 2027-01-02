@@ -62,6 +62,7 @@ import {
   runCraftGenerator,
 } from './craft-generator-runtime';
 import { executeGeneratorCompatibleFactoryAsync } from './craft-program-runtime';
+import { ɵidleWaitOfRoute } from './craft-idle-wait';
 import type { CraftRouteExceptionHandlerMap } from './craft-guard-runtime';
 import type {
   CraftErasedRoutesNeed,
@@ -4038,6 +4039,7 @@ async function runLoadChildren(
   loadChildren: AnyCraftLazyRouteDefinition['loadChildren'],
   helpers: CraftRouteLazyLoadHelpers,
   injector: CraftInjector | null,
+  route: string,
 ): Promise<unknown> {
   if (!injector) {
     const loaded = loadChildren(helpers);
@@ -4051,6 +4053,7 @@ async function runLoadChildren(
     thisArg: undefined,
     getInjector: () => injector,
     args: [helpers],
+    reportIdleWait: ɵidleWaitOfRoute(route),
     invalidYieldErrorMessage:
       'loadChildren can only yield craftService dependencies, exposed dependency helpers, or a craftUntilSettled/craftUntilDefined await request.',
   });
@@ -4065,7 +4068,7 @@ function createLoadChildren(
   return () => {
     const injector = currentInjector();
     return loadRouteWithRetry(
-      (helpers) => runLoadChildren(loadChildren, helpers, injector),
+      (helpers) => runLoadChildren(loadChildren, helpers, injector, routePath),
       'children',
       routePath,
     ).then((childRoutes) => {
