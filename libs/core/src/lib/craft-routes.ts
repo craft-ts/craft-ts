@@ -89,7 +89,6 @@ import {
 } from './craft-route-meta';
 import { CRAFT_ROUTE_SINKS, type CraftRouteSink } from './craft-route-sinks';
 import { craftUntilSettled, type ResourceLike } from './craft-until-settled';
-import { CRAFT_REGISTRATION_TARGET } from './craft-register-for-runtime';
 import { ɵinjectCraftViewTransition } from './craft-view-transition';
 import type { ViewTransitionPayloadDef } from './craft-view-transition';
 import type {
@@ -3913,21 +3912,6 @@ function assertRouteHead(
   }
 }
 
-// A Craft component is a function too: it would be called as the lazy form and
-// give no screen.
-function assertPendingComponent(routePath: string, value: unknown): void {
-  const target = (
-    value as
-      | { [CRAFT_REGISTRATION_TARGET]?: { kind: string; name: string } }
-      | undefined
-  )?.[CRAFT_REGISTRATION_TARGET];
-  if (target?.kind === 'component') {
-    throw new Error(
-      `Route "${routePath}": pendingComponent takes craftRouteTarget(${target.name}) or a lazy import, \`() => import('./screen')\`. A bare component would never show.`,
-    );
-  }
-}
-
 // `holdUntil` names the query the target needs; the chain waits on it here. The
 // generator is delegated to so its yields (DI requests) reach the driver, then
 // every named query is settled — a business exception short-circuits to the
@@ -4582,7 +4566,6 @@ export function craftRoutes<
       navigateWhen,
       ...hostRoute
     } = route;
-    assertPendingComponent(route.path, pendingComponent);
     const factoryProviders = providersFn
       ? providersFn(buildRouteProviderHelpers(route))
       : [];

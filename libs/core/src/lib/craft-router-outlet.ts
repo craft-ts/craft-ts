@@ -85,6 +85,7 @@ import {
   ɵinjectCraftTemporalRuntime,
   type TemporalTaskHandle,
 } from './temporal-runtime';
+import { CRAFT_REGISTRATION_TARGET } from './craft-register-for-runtime';
 import {
   craftRouteTarget,
   ɵinjectCraftRouteTargetIn,
@@ -2259,8 +2260,11 @@ async function resolvePendingComponentInput(
 function isLazyPendingComponent(
   input: CraftPendingComponentInput,
 ): input is () => Promise<{ default: CraftRouteTargetInput }> {
+  // A Craft component is an arrow function too: it carries its registration,
+  // which an import does not.
   return (
     typeof input === 'function' &&
+    !(CRAFT_REGISTRATION_TARGET in input) &&
     !isCraftRouteTarget(input) &&
     input.prototype === undefined
   );

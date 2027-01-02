@@ -44,7 +44,10 @@ export function ɵreportIdleWait({
   const where = route === undefined ? '' : ` by route "${route}"`;
   let timer: TemporalTaskHandle | undefined;
   let warned = false;
-  const held = `${name}, awaited${where}, is idle: it has no params.`;
+  // One entry per wait: two of them may be worded alike, and one may end first.
+  const held = {
+    toString: () => `${name}, awaited${where}, is idle: it has no params.`,
+  };
   let server: CraftSsrRuntime | null = null;
 
   const quiet = () => {
@@ -63,11 +66,10 @@ export function ɵreportIdleWait({
         return;
       }
       server?.ɵwaits?.add(held);
-      if (warned || timer) return;
+      if (warned || timer || !isCraftDevelopment(injector)) return;
       timer = clock.schedule(
         () => {
           warned = true;
-          if (!isCraftDevelopment(injector)) return;
           console.warn(
             `[craft] Still waiting after ${IDLE_WAIT_WARNING_MS / 1000}s for ${name}, awaited${where}: it is idle because it has no params (params() returns undefined, or its method was never called), so nothing loads. Give it params, or do not wait for it: read value() and answer for the missing value.`,
           );

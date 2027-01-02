@@ -33,7 +33,7 @@ export const ɵinjectCraftSsrPolicy = () => {
 export type CraftSsrRuntime = Readonly<{
   track(source: string, work: PromiseLike<unknown>): void;
   /** What holds the render, read by the error of one that times out. */
-  ɵwaits?: Set<string>;
+  ɵwaits?: Set<object>;
 }>;
 
 type SsrRuntimeHelper = () => Generator<unknown, CraftSsrRuntime, unknown>;
