@@ -163,6 +163,10 @@ craftRoute('user/:userId', {
 }),
 ```
 
+`pendingComponent` takes a screen in one of two forms: `craftRouteTarget(UserSkeleton)`, or a lazy
+import, `() => import('./user-skeleton')`, whose default export is the screen. A bare component is
+refused when the routes are built: a component is a function, and would be called as the lazy form.
+
 ## View Transitions
 
 The default view-transition feature brackets **only the synchronous URL commit**

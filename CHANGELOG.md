@@ -59,6 +59,13 @@
 
 ### 🩹 Fixes
 
+- **core: a route waiting for a query with no params says so.** A guard, a `holdUntil` or a
+  `loadChildren` waiting for an `idle` query still waits, and in development warns once after 5
+  seconds, naming the query and the route. A server render that times out on such a wait names them
+  too.
+- **core: a bare component given to `pendingComponent` is refused.** It was accepted by the types and
+  never shown; building the routes now throws. Write `craftRouteTarget(MyScreen)` or
+  `() => import('./my-screen')`.
 - **core: a guard that throws once its navigation has been replaced is no longer
   silent.** Its answer is still ignored: the screen and the address do not move.
   Its error now reaches `CraftErrorHandler`, once. A cancelled wait, and what

@@ -30,6 +30,7 @@ import {
 } from './craft-route-exceptions';
 import { isGenerator, isGuardAwaitRequest } from './craft-generator-runtime';
 import { isCraftNotSettled } from './craft-settled';
+import { ɵreportIdleWait } from './craft-idle-wait';
 import { craftSignal, craftWatch } from './host/craft-signal';
 import { ɵinjectCraftPlatform } from './craft-platform';
 import {
@@ -72,9 +73,11 @@ function suspensionOf({ identity, read }: ReactiveReadRequest) {
 export function ɵentryPumpOptions(
   injector: CraftInjector,
   awaited: Set<object> | undefined,
+  route?: string,
 ): CraftProgramPumpOptions {
   return {
     ...GUARD_PUMP_OPTIONS,
+    route,
     onSettleAwait: (key) => awaited?.add(key),
     readReactive: (request, resolve) => {
       try {
@@ -93,7 +96,17 @@ export function ɵentryPumpOptions(
           const now = suspensionOf(request);
           return !now || now.source !== error.source;
         });
-        return { retryAfter: waitUntilTrue(moved, injector) };
+        const retry = waitUntilTrue(moved, injector);
+        const stopReporting = ɵreportIdleWait({
+          injector,
+          idle: () => {
+            const now = suspensionOf(request);
+            return now?.source === error.source && now.reason === 'idle';
+          },
+          source: error.source,
+          route,
+        });
+        return { retryAfter: retry.finally(stopReporting) };
       }
     },
   };
@@ -548,8 +561,9 @@ async function driveStageToSettled(
   iterator: Generator<unknown, unknown, unknown>,
   injector: CraftInjector,
   awaited?: Set<object>,
+  route?: string,
 ): Promise<CraftProgramSettledStep> {
-  const options = ɵentryPumpOptions(injector, awaited);
+  const options = ɵentryPumpOptions(injector, awaited, route);
   const first = runInCraftContext(injector, () =>
     pumpCraftProgramSync(iterator, injector, options),
   );
@@ -628,7 +642,12 @@ async function driveDataStage(
 ): Promise<{ outcome: RouteChainOutcome } | { data: unknown }> {
   let settled: CraftProgramSettledStep;
   try {
-    settled = await driveStageToSettled(iterator, injector, awaited);
+    settled = await driveStageToSettled(
+      iterator,
+      injector,
+      awaited,
+      router.url,
+    );
   } catch (error) {
     // A rethrown `craftException` (e.g. the generic `HttpError`) routes through
     // `handleExceptions` when a matching handler exists; anything else (a real

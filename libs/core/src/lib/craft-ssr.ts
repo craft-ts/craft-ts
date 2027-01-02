@@ -32,6 +32,11 @@ export const ɵinjectCraftSsrPolicy = () => {
 /** Request-scoped bridge used by core async work such as lazy route loading. */
 export type CraftSsrRuntime = Readonly<{
   track(source: string, work: PromiseLike<unknown>): void;
+  /**
+   * Says what the render is held by, for the error of one that times out.
+   * Returns what takes it back.
+   */
+  ɵwaiting?(description: string): () => void;
 }>;
 
 type SsrRuntimeHelper = () => Generator<unknown, CraftSsrRuntime, unknown>;

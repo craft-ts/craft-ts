@@ -13,6 +13,7 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     { readonly source: string; readonly timer?: ReturnType<typeof setTimeout> }
   >();
   private readonly listeners = new Set<() => void>();
+  private readonly waits = new Set<{ readonly description: string }>();
   /** Boxed: `undefined` may be what was thrown. */
   private failure: { readonly error: unknown } | undefined;
   private readonly decideResource:
@@ -72,6 +73,19 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     );
   }
 
+  ɵwaiting(description: string): () => void {
+    const wait = { description };
+    this.waits.add(wait);
+    return () => this.waits.delete(wait);
+  }
+
+  /** To end a timeout message with: empty when nothing is said to wait. */
+  waitingNote(): string {
+    return [...new Set([...this.waits].map((wait) => wait.description))]
+      .map((description) => ` ${description}.`)
+      .join('');
+  }
+
   unhandled(source: string, route?: string): never {
     throw new CraftUnhandledSsrResolutionError(source, route);
   }
@@ -82,7 +96,7 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
       this.throwFailure();
       const remaining = timeoutMs - (Date.now() - startedAt);
       if (remaining <= 0) {
-        throw new CraftSsrTimeoutError(timeoutMs, this.sources());
+        throw this.timedOut(timeoutMs);
       }
       await this.nextChange(remaining, signal);
     }
@@ -102,6 +116,12 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
     }
     this.pending.clear();
     this.listeners.clear();
+  }
+
+  private timedOut(timeoutMs: number): CraftSsrTimeoutError {
+    const error = new CraftSsrTimeoutError(timeoutMs, this.sources());
+    error.message += this.waitingNote();
+    return error;
   }
 
   private throwFailure(): void {
@@ -124,7 +144,7 @@ export class CraftSsrCoordinator implements CraftSsrRuntime {
       };
       const timer = setTimeout(() => {
         cleanup();
-        reject(new CraftSsrTimeoutError(timeoutMs, this.sources()));
+        reject(this.timedOut(timeoutMs));
       }, timeoutMs);
       const cleanup = () => {
         clearTimeout(timer);

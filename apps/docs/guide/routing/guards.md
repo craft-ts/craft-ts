@@ -529,6 +529,19 @@ Use `craftUntilSettled` instead:
 - when the guard must judge the **next** answer. While a query loads again and keeps its previous value,
   `settledValue()` gives that value at once; `craftUntilSettled` waits for the new one.
 
+### A query with no params {#idle-wait}
+
+A query without params is `idle`: it does not load. A guard, a `holdUntil` or a `loadChildren` that
+waits for it keeps waiting, since the params may depend on something that comes later, such as a
+session restored at startup. The page starts as soon as they come.
+
+- After 5 seconds, in development, one `console.warn` names the query, the route and the cause. It
+  says nothing of a query that is loading, however long.
+- A server render fails at its timeout, and the message names the query and the cause.
+
+If the params may never come, do not wait: read `value()` and answer for the missing value, for
+instance with a redirection.
+
 ### `craftUntilSettled` — await a resource or an HTTP call
 
 `craftUntilSettled` takes either a craft **resource** (`query` / `mutation` / `asyncProcess`) or a

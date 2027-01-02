@@ -950,6 +950,8 @@ async function resolveFunctionRedirectTo(
   match: CraftMatch,
   parent: CraftInjector,
   stopSignal: AbortSignal,
+  /** The address whose redirection this is. */
+  url: string,
 ): Promise<string | AnyCraftException | CraftNotSettled | null> {
   const redirectTo = match.route.redirectTo;
   if (typeof redirectTo !== 'function') {
@@ -978,7 +980,8 @@ async function resolveFunctionRedirectTo(
       args: [],
       invalidYieldErrorMessage:
         'craft redirectTo can only yield craftService dependencies, exposed dependency helpers, reactive reads, or an craftUntilSettled/craftUntilDefined await request.',
-      readReactive: ɵentryPumpOptions(injector, undefined).readReactive,
+      readReactive: ɵentryPumpOptions(injector, undefined, url).readReactive,
+      route: url,
       stopSignal,
     });
   } catch (error) {
@@ -1234,7 +1237,12 @@ function provideCraftRouterRuntime(
         const redirection = Promise.resolve().then(() =>
           signal.aborted
             ? null
-            : resolveFunctionRedirectTo(matched, environmentInjector, signal),
+            : resolveFunctionRedirectTo(
+                matched,
+                environmentInjector,
+                signal,
+                url,
+              ),
         );
         const redirected = holdNavigation(redirection);
         // After the hold above, so that the wait never looks over in between.
