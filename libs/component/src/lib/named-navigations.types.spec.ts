@@ -557,7 +557,7 @@ describe('the screens of a route', () => {
       ),
       craftRoute('waiting', {
         ...loadCraftComponent(async () => Empty),
-        pendingComponent: Refused,
+        pendingComponent: craftRouteTarget(Refused),
         handleNavigations: { openRow: parentRoute },
       }),
     ]);

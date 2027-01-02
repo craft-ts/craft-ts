@@ -4,7 +4,7 @@
  * so.
  */
 import { isCraftDevelopment } from './craft-runtime-mode';
-import { ɵinjectCraftSsrRuntime } from './craft-ssr';
+import { ɵinjectCraftSsrRuntime, type CraftSsrRuntime } from './craft-ssr';
 import { DestroyRef, runInCraftContext } from './host/craft-compat';
 import type { CraftInjector } from './host/craft-injector';
 import { craftWatch } from './host/craft-signal';
@@ -43,28 +43,26 @@ export function ɵreportIdleWait({
   const name = source ? `"${source}"` : 'a source';
   const where = route === undefined ? '' : ` by route "${route}"`;
   let timer: TemporalTaskHandle | undefined;
-  let release: (() => void) | undefined;
   let warned = false;
+  const held = `${name}, awaited${where}, is idle: it has no params.`;
+  let server: CraftSsrRuntime | null = null;
 
   const quiet = () => {
     timer?.cancel();
     timer = undefined;
-    release?.();
-    release = undefined;
+    server?.ɵwaits?.delete(held);
   };
 
   const report = () => {
     const destroyRef = injector.get(DestroyRef, null) ?? undefined;
     const clock = temporalRuntime ?? ɵinjectCraftTemporalRuntime();
-    const server = ɵinjectCraftSsrRuntime();
+    server = ɵinjectCraftSsrRuntime();
     const watch = craftWatch(() => {
       if (!idle() || abortSignal?.aborted) {
         quiet();
         return;
       }
-      release ??= server?.ɵwaiting?.(
-        `${name}, awaited${where}, is idle: it has no params`,
-      );
+      server?.ɵwaits?.add(held);
       if (warned || timer) return;
       timer = clock.schedule(
         () => {

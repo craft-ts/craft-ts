@@ -468,7 +468,7 @@ export function awaitCraftProgramRequest(
     abortSignal,
     temporalRuntime,
   });
-  return settled.finally(stopReporting).then(() => undefined);
+  return settled.finally(stopReporting);
 }
 
 // Resumes `iterator` across every await it hits until it settles (completes or

@@ -120,7 +120,10 @@ async function renderCraftApp(
     () =>
       controller.abort(
         new Error(
-          `Craft SSR timed out after ${timeoutMs}ms.${coordinator.waitingNote()}`,
+          [
+            `Craft SSR timed out after ${timeoutMs}ms.`,
+            ...coordinator.ɵwaits,
+          ].join(' '),
         ),
       ),
     timeoutMs,

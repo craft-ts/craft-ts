@@ -48,7 +48,7 @@ const Page = craftComponent('IdlePage', () => p('page'));
 const Loading = craftComponent('IdleLoading', () => p('pending'));
 const App = craftComponent('IdleApp', () => div([CraftRouterOutlet()]));
 const { idleChildRoutes } = craftRoutes('idleChild', [
-  craftRoute('', { component: Page }),
+  { path: '', component: Page },
 ]);
 
 const waits = {
